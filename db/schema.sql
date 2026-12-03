@@ -373,3 +373,6 @@ CREATE INDEX IF NOT EXISTS alertas_servidor_tipo_idx ON alertas_servidor (tipo, 
 -- v1.35.0 – Preferências de tela por usuário, guardadas no servidor (valem em qualquer navegador até a pessoa mudar):
 -- Kanban: ordenação de cada coluna, busca rápida e filtro de período.
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS preferencias JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+-- v1.36.0 – Erro da triagem na Voalle: se o relato/envio da triagem falhar, guarda o motivo (ao concluir, a tela avisa e pede confirmação)
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS triagem_voalle_erro TEXT;

@@ -308,6 +308,9 @@ router.post('/:id/triagem', async (req, res) => {
   }
   const syncs = [syncResp, syncRelato, syncEnvio].filter(Boolean);
   const falha = syncs.find((s) => !s.ok);
+  // Erro da triagem na Voalle (relato ou envio): guarda o motivo, ou limpa se deu certo. Ao concluir, a tela avisa.
+  const falhaTriagem = [syncRelato, syncEnvio].find((s) => s && !s.ok);
+  await db.query('UPDATE demandas SET triagem_voalle_erro = $1 WHERE id = $2', [falhaTriagem ? falhaTriagem.msg : null, demanda.id]);
   const confirmacoes = syncs.filter((s) => s.ok && s.msg).map((s) => s.msg).join(' ');
   voltarComMensagem(req, res, demanda.id, falha ? 'erro' : 'ok', comVoalle(msg, falha || (confirmacoes ? { ok: true, msg: confirmacoes } : null)));
 });
@@ -401,6 +404,10 @@ router.post('/:id/andamento', async (req, res) => {
   if (!tipo) return voltarComMensagem(req, res, demanda.id, 'erro', 'Escolha o tipo de andamento.');
   if (tipo.encerra && !triagemFeita(demanda)) {
     return voltarComMensagem(req, res, demanda.id, 'erro', 'Faça a triagem antes de concluir: a demanda precisa de categoria e prazo.');
+  }
+  // Triagem salva aqui, mas não concluída na Voalle: só encerra com a confirmação do aviso
+  if (tipo.encerra && demanda.triagem_voalle_erro && req.body.confirmar_triagem_voalle !== '1') {
+    return voltarComMensagem(req, res, demanda.id, 'erro', `A triagem não foi concluída na Voalle: ${demanda.triagem_voalle_erro}. Para encerrar mesmo assim, confirme o aviso.`);
   }
   if (novoPrazo && !DATA_RE.test(novoPrazo)) return voltarComMensagem(req, res, demanda.id, 'erro', 'Prazo inválido.');
   const erroImg = validarImagens(req);

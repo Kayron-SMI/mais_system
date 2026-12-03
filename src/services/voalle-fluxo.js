@@ -379,7 +379,7 @@ async function enviarPelaTriagem(demandaId, autorId, { reenvio = false } = {}) {
       await client.query(
         `UPDATE demandas SET voalle_protocolo = $1, voalle_assignment_id = $2, voalle_enviado_em = now(),
                 voalle_status_integracao = 'enviado', precisa_voalle = TRUE, sem_voalle = FALSE,
-                voalle_matriz_aplicada = NULL, voalle_encerrada_em = NULL WHERE id = $3`,
+                voalle_matriz_aplicada = NULL, voalle_encerrada_em = NULL, triagem_voalle_erro = NULL WHERE id = $3`,
         [protocolo, assignmentId, d.id]
       );
       await registrarEvento(client, {

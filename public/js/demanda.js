@@ -45,6 +45,8 @@
   form.addEventListener('submit', function (e) {
     var op = form.elements.status_id.options[form.elements.status_id.selectedIndex];
     if (decidido || !op || !op.hasAttribute('data-encerra')) return;
+    // Triagem com erro na Voalle: o aviso dessa triagem vem primeiro (ver abaixo)
+    if (form.hasAttribute('data-triagem-erro') && form.elements.confirmar_triagem_voalle.value !== '1') return;
     if (!form.checkValidity()) return;
     e.preventDefault();
     if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
@@ -60,6 +62,32 @@
     if (form.requestSubmit) form.requestSubmit(); else form.submit();
   });
   dlg.addEventListener('close', function () { if (!decidido) campo.value = ''; });
+})();
+
+// Concluir com a triagem não concluída na Voalle (erro guardado): aviso com o motivo e opção de encerrar mesmo assim.
+// Depois da confirmação, o formulário é reenviado e segue para o modal de integração (se houver).
+(function () {
+  var form = document.getElementById('form-andamento');
+  var dlg = document.getElementById('dlg-triagem-voalle');
+  if (!form || !dlg || !form.hasAttribute('data-triagem-erro')) return;
+  var campo = form.elements.confirmar_triagem_voalle;
+  var confirmado = false;
+  form.addEventListener('submit', function (e) {
+    var op = form.elements.status_id.options[form.elements.status_id.selectedIndex];
+    if (confirmado || !op || !op.hasAttribute('data-encerra')) return;
+    if (!form.checkValidity()) return;
+    e.preventDefault();
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+  });
+  dlg.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-triagem-voalle]');
+    if (!b && e.target !== dlg) return;
+    dlg.close();
+    if (!b || b.dataset.triagemVoalle !== '1') return; // Cancelar, X ou clique fora: não conclui
+    campo.value = '1';
+    confirmado = true;
+    if (form.requestSubmit) form.requestSubmit(); else form.submit();
+  });
 })();
 
 // Diálogos simples (triagem, andamento, apontamento, solicitante, excluir): [data-abrir-dialogo="id"] abre;

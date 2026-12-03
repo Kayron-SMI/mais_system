@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **03/12/2026** · Versão **1.35.4**
+> Última atualização: **03/12/2026** · Versão **1.36.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -330,6 +330,7 @@ Define: **responsável** (só membros da **mesma equipe**, ou *Sem atendente*), 
 - As categorias mostradas são as da equipe da demanda mais as comuns a todas as equipes. A categoria aparece completa na demanda, no histórico e na Voalle: *Categoria › Subcategoria › Item*.
 - A triagem pode ser refeita quantas vezes for preciso. Cada vez gera um evento.
 - A data da **primeira** triagem fica guardada em `triada_em`.
+- **Erro na Voalle ao salvar a triagem:** se o relato da triagem (ou o envio pela triagem) falhar, a triagem continua salva no Mais System, e o motivo fica guardado em `demandas.triagem_voalle_erro`. Quando uma triagem seguinte der certo, o erro é apagado. Ao **concluir** a demanda com esse erro, a tela mostra o aviso *Triagem não concluída na Voalle* com o motivo, e a conclusão só segue com **Sim, encerrar mesmo assim** (a conclusão é registrada, mas a triagem não chega à Voalle). O servidor exige a mesma confirmação.
 - **"Precisa ir para a Voalle"** marcado numa demanda **sem protocolo**: ao salvar, a demanda é **enviada à Voalle na hora**, com os dados desta triagem (tipo pela categoria, prioridade pelo peso e o prazo; seção 7.3). O modal avisa isso embaixo do check. Se o envio falhar, a triagem fica salva, a mensagem mostra o motivo e a integração fica como *Falha no envio*. Sem solicitante, nada é enviado e a mensagem pede para definir o solicitante. Desmarcado, nada vai para a Voalle; o envio continua possível pelo botão.
 - O solicitante recebe o e-mail **Triagem feita** com responsável, prazo e link.
 - O **peso** só a equipe vê.
@@ -349,6 +350,7 @@ Escolhe o tipo de andamento, escreve uma mensagem ao solicitante e, se quiser, a
 
   Esses textos entram na descrição enviada à Voalle e, se a demanda já estiver lá, viram **relatos automáticos** (ver 7.3).
 - Um tipo marcado como "encerra" fecha a demanda e grava `concluida_em`.
+- **Triagem não concluída na Voalle:** se a triagem salva deu erro na Voalle (seção 4.2), o modal *Triagem não concluída na Voalle* mostra o motivo e pede confirmação para encerrar. *Cancelar* não conclui; salve a triagem de novo para tentar outra vez.
 - **Concluir só com triagem:** enquanto a triagem não estiver feita (primeira triagem salva, com **categoria** e **prazo**), os tipos que encerram aparecem **desabilitados** no modal, com *"(faça a triagem antes)"* e o aviso com cadeado *"Para concluir, faça a triagem antes"*. O servidor também recusa (*"Faça a triagem antes de concluir…"*), inclusive em *Vincular à Voalle*, e nada vai para a Voalle. Os andamentos que não encerram continuam livres. A regra é a mesma que libera o envio à Voalle (`triagemFeita()` em [src/helpers.js](src/helpers.js)).
 - O status define a **coluna do Kanban** (seção 3.3). Ao mudar de status, a posição do card no Kanban é zerada (ele vai para o fim da nova coluna).
 - Demanda encerrada não aceita andamento. É preciso reabrir antes.
@@ -1319,6 +1321,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 03/12/2026 | 1.36.0 | **Triagem com erro na Voalle:** se o relato ou o envio da triagem falhar, o motivo fica guardado na demanda (`triagem_voalle_erro`, limpo quando uma triagem seguinte der certo). Ao concluir, o modal *Triagem não concluída na Voalle* mostra o erro e pede confirmação para encerrar mesmo assim; o servidor também exige a confirmação. |
 | 03/12/2026 | 1.35.4 | **Documentação de operação da VM:** novo [docs/OPERACAO-VM.md](docs/OPERACAO-VM.md) (subir, atualizar com `git pull` e `docker compose up -d --build`, mudar o `.env`, senha do banco, parar e reiniciar, voltar versão, backup e restauração, rotina de manutenção, problemas comuns, regras de ouro). Especificação da VM ajustada para atualização manual (`COMPOSE_PROFILES` vazio, sem o serviço `atualizador`). |
 | 03/12/2026 | 1.35.3 | **Dashboards:** saiu a tabela *Demandas do filtro* do fim da tela (a lista de demandas já existe em *Demandas*); a tela fica só com indicadores, gráficos e quebras. |
 | 03/12/2026 | 1.35.2 | **Menu lateral:** *Servidor* passou para cima de *Cadastros*. |

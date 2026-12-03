@@ -5,7 +5,9 @@
    // Menu "⋯" dos dados: alterar solicitante (quem já tem) e excluir (admin)
    const podeAlterarSol = equipeVe && !demanda.sem_solicitante;
    const podeExcluir = equipeVe && usuario.perfil === 'admin';
-   const podeReenviar = equipeVe && voalleAtiva && !!demanda.voalle_protocolo; %>
+   const podeReenviar = equipeVe && voalleAtiva && !!demanda.voalle_protocolo;
+   // Triagem salva no sistema, mas não concluída na Voalle (erro guardado): ao concluir, a tela avisa
+   const triagemErro = equipeVe && !!demanda.triagem_voalle_erro; %>
 <div class="titulo-acao">
   <h1>#<%= demanda.id %> · <%= demanda.titulo %></h1>
   <a href="<%= equipeVe ? '/painel' : '/demandas/minhas' %>">← Voltar</a>
@@ -208,8 +210,9 @@
 
 <% if (!demanda.encerrada) { %>
 <dialog class="dialogo" id="dlg-andamento" aria-labelledby="dlg-andamento-titulo">
-  <form method="post" action="/demandas/<%= demanda.id %>/andamento" enctype="multipart/form-data" class="dialogo-corpo form-imagens" id="form-andamento" <%- perguntarIntegracao ? 'data-perguntar-integracao' : '' %>>
+  <form method="post" action="/demandas/<%= demanda.id %>/andamento" enctype="multipart/form-data" class="dialogo-corpo form-imagens" id="form-andamento" <%- perguntarIntegracao ? 'data-perguntar-integracao' : '' %> <%- triagemErro ? 'data-triagem-erro' : '' %>>
     <input type="hidden" name="integrar_voalle" value="">
+    <input type="hidden" name="confirmar_triagem_voalle" value="">
     <%- include('partials/csrf') %>
     <h2 id="dlg-andamento-titulo"><span class="material-symbols-outlined">sync</span>Novo andamento</h2>
     <label>Status
@@ -282,6 +285,21 @@
 <% } %>
 <% } %>
 
+<% if (triagemErro && !demanda.encerrada) { %>
+<dialog class="dialogo dialogo-pergunta" id="dlg-triagem-voalle" aria-labelledby="dlg-triagem-voalle-titulo" aria-describedby="dlg-triagem-voalle-texto">
+  <button type="button" class="icone-botao escuro dialogo-fechar" data-triagem-voalle="" title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
+  <div class="dialogo-corpo">
+    <h2 id="dlg-triagem-voalle-titulo" class="titulo-alerta"><span class="material-symbols-outlined">warning</span> Triagem não concluída na Voalle</h2>
+    <p id="dlg-triagem-voalle-texto">A triagem foi salva no Mais System, mas <strong>não foi concluída na Voalle</strong> por causa deste erro:</p>
+    <p class="dica"><strong><%= demanda.triagem_voalle_erro %></strong></p>
+    <p>Deseja encerrar mesmo assim? A demanda fica encerrada no Mais System sem a triagem na Voalle. Para tentar de novo, salve a triagem outra vez.</p>
+    <div class="dialogo-acoes">
+      <button type="button" class="botao" data-triagem-voalle="1"><span class="material-symbols-outlined">check</span>Sim, encerrar mesmo assim</button>
+      <button type="button" class="botao secundario" data-triagem-voalle="">Cancelar</button>
+    </div>
+  </div>
+</dialog>
+<% } %>
 <% if (perguntarIntegracao && !demanda.encerrada) { %>
 <dialog class="dialogo dialogo-pergunta" id="dlg-integrar" aria-labelledby="dlg-integrar-titulo" aria-describedby="dlg-integrar-texto">
   <button type="button" class="icone-botao escuro dialogo-fechar" data-integrar="" title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
