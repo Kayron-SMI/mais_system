@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **03/12/2026** · Versão **1.33.2**
+> Última atualização: **03/12/2026** · Versão **1.33.3**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -743,6 +743,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 ├── .mcp.json                  # MCP do Material UI para o Claude Code
 ├── db/schema.sql              # Tabelas (idempotente)
 ├── docs/ROTEIRO.md            # Roteiro original do projeto
+├── docs/ESPECIFICACAO-VM.md   # Especificação da VM de produção (recursos, rede, instalação, backup)
 ├── docs/categorias-voalle.csv # Planilha das categorias × matrizes da Voalle
 ├── docs/voalle-categorias-a-criar.txt # O que criar na Voalle: categorias e matrizes, com códigos sugeridos
 ├── scripts/
@@ -822,6 +823,8 @@ Tipos de evento aceitos: `abertura`, `triagem`, `assumir`, `andamento`, `comenta
 ## 11. Instalação e execução
 
 ### ⭐ Forma recomendada: Docker
+> **VM de produção:** especificação (CPU, memória, disco, rede, portas, instalação no Ubuntu, backup e monitoramento) em [docs/ESPECIFICACAO-VM.md](docs/ESPECIFICACAO-VM.md).
+
 Tudo roda em dois contêineres ([docker-compose.yml](docker-compose.yml)):
 - **`db`**: PostgreSQL 17, com os dados no volume `pedidos-sistemas_dados_banco`;
 - as imagens anexadas ficam no volume `pedidos-sistemas_anexos`;
@@ -1277,6 +1280,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 03/12/2026 | 1.33.3 | Documentação nova [docs/ESPECIFICACAO-VM.md](docs/ESPECIFICACAO-VM.md): especificação da VM de produção (mínimo 1 vCPU/2 GB/20 GB; recomendado Ubuntu Server 24.04, 2 vCPU, 4 GB, 40 GB SSD), consumo medido, crescimento do disco, portas de entrada e saída, instalação do zero no Ubuntu com Docker Engine, migração de dados, backup diário, monitoramento, limite de logs, segurança e checklist de entrega. |
 | 03/12/2026 | 1.33.2 | README: passo a passo de **instalação do zero** no PC servidor (Git, clone, `.env`, começar vazio ou levar os dados deste PC, firewall, conferência, teste da atualização e desligar o PC antigo). Backup e restauração do banco passam a usar `pg_dump -Fc` + `docker compose cp` + `pg_restore` (o `>` do PowerShell gravava em UTF-16). |
 | 03/12/2026 | 1.33.1 | README: passo a passo (resumido e completo) para instalar ou migrar o PC servidor com a atualização automática, e a referência técnica de como o atualizador funciona por dentro. |
 | 03/12/2026 | 1.33.0 | **Atualização automática pelo GitHub:** serviço opcional `atualizador` no `docker-compose.yml` (perfil `atualizacao`, ligado com `COMPOSE_PROFILES=atualizacao` no `.env` do servidor). A cada 2 minutos consulta o `main`; com commit novo, baixa e reconstrói `db` e `app`. Pula (com aviso) se houver alteração ou commit local; tenta de novo se o build falhar; recria a si mesmo quando muda. Variáveis novas: `ATUALIZAR_INTERVALO`, `ATUALIZAR_RAMO`, `ATUALIZAR_GIT_TOKEN`. `.gitattributes` força LF nos scripts `.sh`. |
