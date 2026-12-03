@@ -30,6 +30,10 @@
         { href: '/painel/kanban', icone: 'view_kanban', rotulo: 'Kanban', ativo: caminho.startsWith('/painel/kanban') },
         { href: '/painel/excluidas', icone: 'delete', rotulo: 'Excluídas', ativo: caminho.startsWith('/painel/excluidas') },
       ] });
+  }
+  // Organização pessoal: logo abaixo de Demandas (quem não é de equipe: logo abaixo de Meus chamados)
+  itens.push({ href: '/organizacao', icone: 'dashboard_customize', rotulo: 'Organização pessoal', ativo: caminho.startsWith('/organizacao') });
+  if (daEquipe) {
     itens.push({ href: '/painel/dashboards', icone: 'monitoring', rotulo: 'Dashboards', ativo: caminho.startsWith('/painel/dashboards') });
   }
   if (ehAdmin) {
@@ -43,7 +47,6 @@
       ] });
     itens.push({ href: '/admin/servidor', icone: 'dns', rotulo: 'Servidor', ativo: caminho.startsWith('/admin/servidor') });
   }
-  itens.push({ href: '/organizacao', icone: 'dashboard_customize', rotulo: 'Organização pessoal', ativo: caminho.startsWith('/organizacao') });
   itens.push({ href: '/notificacoes', icone: 'notifications', rotulo: 'Notificações', ativo: caminho.startsWith('/notificacoes'), qtd: notifQtdTopo });
   itens.push({ href: '/conta', icone: 'account_circle', rotulo: 'Minha conta', ativo: caminho === '/conta' });
 %>
