@@ -7,7 +7,7 @@ const db = require('../db');
 const voalle = require('./voalle');
 const { registrarEvento } = require('./eventos');
 const { buscarDemanda } = require('./demandas');
-const { fmtData, fmtDataHora, fmtCpf } = require('../helpers');
+const { fmtData, fmtDataHora, fmtCpf, triagemFeita } = require('../helpers');
 
 const { VoalleErro } = voalle;
 
@@ -311,7 +311,7 @@ async function abrirAutomatico(demandaId, autorId, { introducao = '', forcar = f
 // Por isso só dá para enviar depois da triagem (e com solicitante). Devolve o motivo do bloqueio ou null.
 function faltaParaEnviar(d) {
   if (d.sem_solicitante) return 'A demanda está sem solicitante. Defina o solicitante (Dados > Definir solicitante) antes de enviar à Voalle.';
-  if (!d.triada_em || !d.categoria_id || !d.prazo) return 'Faça a triagem primeiro: o tipo, a prioridade e o prazo da solicitação na Voalle vêm dela.';
+  if (!triagemFeita(d)) return 'Faça a triagem primeiro: o tipo, a prioridade e o prazo da solicitação na Voalle vêm dela.';
   return null;
 }
 
@@ -441,7 +441,72 @@ async function aposExclusao(d, autorId, motivo) {
   return r ? { ...r, cancelada: !!(r.ok && statusId) } : r;
 }
 
+// ---------- Verificação dos vínculos categoria × matriz (Cadastros > Categorias) ----------
+// A API da Voalle não lista as matrizes, então não dá para perguntar se um código existe. A prova é o resultado
+// real das vezes em que a triagem aplicou a matriz numa solicitação (voalle_logs, operação manutencao_matriz).
+// Também confere o cadastro: código repetido e código de tipo que não existe na Voalle.
+// Devolve { porId: { [id]: { situacao: 'ok'|'erro'|'pendente'|'sem', texto, detalhe } }, resumo, avisos }.
+async function verificarMatrizes(categorias, ctx = {}) {
+  const ativas = categorias.filter((c) => c.ativo);
+  const cod = (v) => String(v || '').trim();
+  const { rows: usos } = await db.query(
+    `SELECT DISTINCT ON (requisicao->>'solicitationServiceMatrixCode')
+            requisicao->>'solicitationServiceMatrixCode' AS codigo, sucesso, erro, criado_em
+       FROM voalle_logs
+      WHERE operacao = 'manutencao_matriz' AND requisicao ? 'solicitationServiceMatrixCode'
+      ORDER BY requisicao->>'solicitationServiceMatrixCode', criado_em DESC`
+  );
+  const ultimoUso = new Map(usos.map((u) => [cod(u.codigo), u]));
+
+  const porCodigo = new Map();
+  for (const c of ativas) {
+    const m = cod(c.voalle_matriz_codigo);
+    if (m) porCodigo.set(m, (porCodigo.get(m) || []).concat(c));
+  }
+
+  // Tipos: só consulta a Voalle se alguma categoria tiver código de tipo (a lista fica em cache por 10 minutos)
+  const avisos = [];
+  let tiposVoalle = null;
+  if (ativas.some((c) => cod(c.voalle_tipo_codigo))) {
+    if (!voalle.estaConfigurada()) avisos.push('A integração com a Voalle não está configurada: os códigos de tipo não foram conferidos.');
+    else {
+      try {
+        tiposVoalle = new Set((await voalle.listarTiposSolicitacao(ctx)).map((t) => cod(t.codigo).toUpperCase()));
+      } catch (err) {
+        avisos.push(`Não foi possível consultar os tipos de solicitação na Voalle: ${err.message}`);
+      }
+    }
+  }
+
+  const porId = {};
+  const resumo = { ok: 0, erro: 0, pendente: 0, sem: 0 };
+  for (const c of ativas) {
+    const m = cod(c.voalle_matriz_codigo);
+    const tipo = cod(c.voalle_tipo_codigo);
+    let r;
+    if (!m) {
+      r = { situacao: 'sem', texto: 'Sem código', detalhe: 'A triagem usa o código do nível acima, se houver; senão vai só como relato.' };
+    } else if (porCodigo.get(m).length > 1) {
+      const outras = porCodigo.get(m).filter((x) => x.id !== c.id).map((x) => x.nome).join(', ');
+      r = { situacao: 'erro', texto: 'Código repetido', detalhe: `O código ${m} também está em: ${outras}. Cada categoria precisa da sua matriz.` };
+    } else if (tipo && tiposVoalle && !tiposVoalle.has(tipo.toUpperCase())) {
+      r = { situacao: 'erro', texto: 'Tipo inexistente', detalhe: `O tipo ${tipo} não existe (ou não é interno/ativo) na Voalle.` };
+    } else if (ultimoUso.has(m)) {
+      const u = ultimoUso.get(m);
+      r = u.sucesso
+        ? { situacao: 'ok', texto: 'Vinculada', detalhe: `Confirmada pela Voalle em ${fmtDataHora(u.criado_em)}.` }
+        : { situacao: 'erro', texto: 'Erro na Voalle', detalhe: `Última tentativa em ${fmtDataHora(u.criado_em)}: ${u.erro || 'erro sem mensagem'}` };
+    } else {
+      r = { situacao: 'pendente', texto: 'Não testada', detalhe: 'Nenhuma triagem aplicou esta matriz ainda. A confirmação vem na primeira triagem que usar a categoria.' };
+    }
+    porId[c.id] = r;
+    resumo[r.situacao] += 1;
+  }
+  return { porId, resumo, avisos };
+}
+
 module.exports = {
+  verificarMatrizes,
   pessoaIdDoUsuario, solicitanteDe, responsavelDe, montarDescricao,
   sincronizarResponsavel, aposMudarResponsavel, aposTriagem, aposAndamento, aposComentario, aposApontamento,
   aposReabertura, aposMudarSolicitante, abrirAutomatico,

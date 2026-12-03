@@ -80,6 +80,11 @@ function hoje() {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
 }
 
+// Triagem feita = primeira triagem salva, com categoria e prazo. Sem ela, a demanda não pode ser concluída nem enviada à Voalle.
+function triagemFeita(demanda) {
+  return !!(demanda.triada_em && demanda.categoria_id && demanda.prazo);
+}
+
 function prazoVencido(demanda) {
   return !!demanda.prazo && !demanda.encerrada && demanda.prazo < hoje();
 }
@@ -130,5 +135,5 @@ function texto(valor) {
 
 module.exports = {
   PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
-  ehEquipe, podeAtender, cpfValido, fmtCpf, fmtData, fmtDataHora, hoje, prazoVencido, inteiro, texto,
+  ehEquipe, podeAtender, cpfValido, fmtCpf, fmtData, fmtDataHora, hoje, prazoVencido, triagemFeita, inteiro, texto,
 };

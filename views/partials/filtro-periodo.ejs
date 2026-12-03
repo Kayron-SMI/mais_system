@@ -1,0 +1,40 @@
+<%
+  // Filtro por período (lista da equipe e Kanban). Precisa estar dentro de um <form method="get">.
+  // Recebe: periodo (lerPeriodo), rotulosPeriodo, limparPeriodo, dicaPeriodo (opcional)
+  const qtdPeriodo = periodo.ativos.length;
+%>
+<button type="button" class="botao secundario botao-periodo" data-abrir-periodo aria-haspopup="dialog" aria-controls="dlg-periodo">
+  <span class="material-symbols-outlined">date_range</span>Período<% if (qtdPeriodo) { %><span class="filtro-qtd" aria-label="<%= qtdPeriodo %> filtro(s) de período ativo(s)"><%= qtdPeriodo %></span><% } %>
+</button>
+<dialog class="dialogo dialogo-pergunta" id="dlg-periodo" aria-labelledby="dlg-periodo-titulo">
+  <button type="button" class="icone-botao escuro dialogo-fechar" data-fechar-periodo title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
+  <div class="dialogo-corpo">
+    <h2 id="dlg-periodo-titulo"><span class="material-symbols-outlined">date_range</span> Filtrar por período</h2>
+    <p class="dica">Preencha só o que precisar; os períodos se somam. Deixe "até" vazio para "a partir de".<% if (locals.dicaPeriodo) { %> <%= dicaPeriodo %><% } %></p>
+    <% Object.keys(rotulosPeriodo).forEach(function (c) { %>
+    <fieldset class="periodo-campo">
+      <legend><%= rotulosPeriodo[c] %><% if (c === 'conclusao') { %> <small>(só demandas concluídas)</small><% } %></legend>
+      <div class="periodo-linha">
+        <label>De <input type="date" name="<%= c %>_de" value="<%= periodo[c + '_de'] %>"></label>
+        <label>Até <input type="date" name="<%= c %>_ate" value="<%= periodo[c + '_ate'] %>"></label>
+        <label>Atalho
+          <select data-atalho-periodo="<%= c %>" aria-label="Atalho para <%= rotulosPeriodo[c] %>" form="sem-envio">
+            <option value="">Escolher…</option>
+            <option value="hoje">Hoje</option>
+            <option value="7">Últimos 7 dias</option>
+            <option value="30">Últimos 30 dias</option>
+            <option value="mes">Este mês</option>
+            <option value="mes-passado">Mês passado</option>
+            <option value="ano">Este ano</option>
+            <option value="limpar">Sem filtro</option>
+          </select>
+        </label>
+      </div>
+    </fieldset>
+    <% }) %>
+    <div class="dialogo-acoes">
+      <button class="botao"><span class="material-symbols-outlined">filter_alt</span>Aplicar</button>
+      <button type="button" class="botao secundario" data-limpar-periodo>Limpar período</button>
+    </div>
+  </div>
+</dialog>

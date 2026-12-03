@@ -115,6 +115,53 @@
     window.addEventListener('resize', medir);
   });
 
+  // ---------- Filtro por período (lista da equipe e Kanban) ----------
+  // Botão "Período" abre o modal; atalhos preenchem De/Até; "Limpar período" esvazia e aplica; X/Esc/fundo fecham sem aplicar
+  var dlgPeriodo = document.getElementById('dlg-periodo');
+  if (dlgPeriodo) {
+    var formPeriodo = dlgPeriodo.closest('form');
+    var guardados = null;
+    var campos = function () { return dlgPeriodo.querySelectorAll('input[type=date]'); };
+    var iso = function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    var restaurar = function () { if (guardados) campos().forEach(function (c, i) { c.value = guardados[i]; }); dlgPeriodo.querySelectorAll('[data-atalho-periodo]').forEach(function (s) { s.value = ''; }); };
+    document.querySelectorAll('[data-abrir-periodo]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        guardados = Array.prototype.map.call(campos(), function (c) { return c.value; });
+        if (typeof dlgPeriodo.showModal === 'function') dlgPeriodo.showModal(); else dlgPeriodo.setAttribute('open', '');
+        var primeiro = campos()[0];
+        if (primeiro) primeiro.focus();
+      });
+    });
+    var fechar = function () { restaurar(); dlgPeriodo.close(); };
+    dlgPeriodo.addEventListener('click', function (e) {
+      if (e.target === dlgPeriodo || e.target.closest('[data-fechar-periodo]')) fechar();
+      if (e.target.closest('[data-limpar-periodo]')) {
+        campos().forEach(function (c) { c.value = ''; });
+        guardados = null;
+        if (formPeriodo.requestSubmit) formPeriodo.requestSubmit(); else formPeriodo.submit();
+      }
+    });
+    dlgPeriodo.addEventListener('cancel', function () { restaurar(); });
+    dlgPeriodo.addEventListener('change', function (e) {
+      var s = e.target.closest('[data-atalho-periodo]');
+      if (!s || !s.value) return;
+      var c = s.dataset.atalhoPeriodo;
+      var de = dlgPeriodo.querySelector('[name="' + c + '_de"]');
+      var ate = dlgPeriodo.querySelector('[name="' + c + '_ate"]');
+      var h = new Date(); var ini = new Date(h); var fim = new Date(h);
+      if (s.value === '7' || s.value === '30') ini.setDate(h.getDate() - Number(s.value) + 1);
+      else if (s.value === 'mes') ini = new Date(h.getFullYear(), h.getMonth(), 1);
+      else if (s.value === 'mes-passado') { ini = new Date(h.getFullYear(), h.getMonth() - 1, 1); fim = new Date(h.getFullYear(), h.getMonth(), 0); }
+      else if (s.value === 'ano') ini = new Date(h.getFullYear(), 0, 1);
+      if (s.value === 'limpar') { de.value = ''; ate.value = ''; } else { de.value = iso(ini); ate.value = iso(fim); }
+      s.value = '';
+    });
+    // Ao aplicar, campos vazios do período não vão para o endereço
+    formPeriodo.addEventListener('formdata', function (e) {
+      ['abertura', 'conclusao', 'prazo'].forEach(function (c) { ['_de', '_ate'].forEach(function (s) { if (!e.formData.get(c + s)) e.formData.delete(c + s); }); });
+    });
+  }
+
   // ---------- Confirmação (data-confirmar) ----------
   // Formulários com data-confirmar pedem confirmação antes de enviar (texto já escapado no HTML)
   document.addEventListener('submit', function (e) {

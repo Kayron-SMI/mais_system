@@ -10,7 +10,7 @@ const {
 const { negar } = require('../middleware/auth');
 const { salvarAnexos, validarImagens } = require('../services/anexos');
 const { moverParaLixeira } = require('../services/lixeira');
-const { podeAtender, ehEquipe, fmtData, inteiro, texto } = require('../helpers');
+const { podeAtender, ehEquipe, fmtData, inteiro, texto, triagemFeita } = require('../helpers');
 
 const router = express.Router();
 
@@ -160,7 +160,7 @@ router.post('/', async (req, res) => {
     if (setorSemAuto) {
       await registrarEvento(client, {
         demandaId: rows[0].id, autorId: req.usuario.id, tipo: 'voalle_sync', interno: true,
-        texto: `O setor ${setorRegra.nome} está sem abertura automática na Voalle (Cadastros > Setores): a demanda fica só no sistema. Para levar à Voalle, use "Enviar para a Voalle" ou "Integrar e concluir" ao concluir.`,
+        texto: `O setor ${setorRegra.nome} está sem abertura automática na Voalle (Cadastros > Setores): a demanda fica só no sistema. Para levar à Voalle, use "Enviar para a Voalle" ou "Vincular à Voalle" ao concluir.`,
       });
     }
     return rows[0].id;
@@ -399,6 +399,9 @@ router.post('/:id/andamento', async (req, res) => {
   const msg = texto(req.body.texto);
   const novoPrazo = texto(req.body.prazo);
   if (!tipo) return voltarComMensagem(req, res, demanda.id, 'erro', 'Escolha o tipo de andamento.');
+  if (tipo.encerra && !triagemFeita(demanda)) {
+    return voltarComMensagem(req, res, demanda.id, 'erro', 'Faça a triagem antes de concluir: a demanda precisa de categoria e prazo.');
+  }
   if (novoPrazo && !DATA_RE.test(novoPrazo)) return voltarComMensagem(req, res, demanda.id, 'erro', 'Prazo inválido.');
   const erroImg = validarImagens(req);
   if (erroImg) return voltarComMensagem(req, res, demanda.id, 'erro', erroImg);

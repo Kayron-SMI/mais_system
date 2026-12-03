@@ -31,11 +31,15 @@
   <label>Busca rápida
     <input type="search" id="kanban-busca" placeholder="Título, nº, solicitante, protocolo" autocomplete="off">
   </label>
+  <form method="get" class="form-periodo">
+    <%- include('partials/filtro-periodo', { dicaPeriodo: 'Com período, Finalizadas segue o período escolhido (e não os últimos ' + diasFinalizadas + ' dias).' }) %>
+  </form>
 </div>
+<%- include('partials/resumo-periodo') %>
 <p class="dica kanban-ajuda">
   <span class="material-symbols-outlined">drag_indicator</span>
   <span>Este quadro é <strong>só seu</strong>: mostra apenas as demandas em que você é o <strong>responsável</strong> (as sem responsável ficam na lista da equipe, no menu Demandas). Arraste os cards para organizar a ordem <strong>dentro da coluna</strong> (ou use Alt + ↑/↓ no teclado). A coluna muda sozinha conforme o <strong>status</strong> da demanda.
-  Finalizadas mostra os últimos <%= diasFinalizadas %> dias. Clique num card para ver o resumo.</span>
+  <% if (periodo.ativos.length) { %>Com o filtro de período, as colunas mostram só as demandas do período.<% } else { %>Finalizadas mostra os últimos <%= diasFinalizadas %> dias.<% } %> Clique num card para ver o resumo.</span>
 </p>
 
 <div class="kanban tela-corpo" id="kanban" data-csrf="<%= csrfToken %>">
@@ -78,6 +82,13 @@
         <div class="kcard-topo">
           <span class="kcard-num">#<%= d.id %></span>
           <span class="prio <%= p.classe %>"><%= p.nome %></span>
+          <details class="menu-pontos kcard-menu">
+            <summary class="icone-botao escuro" aria-label="Mover o card #<%= d.id %>" title="Mover o card"><span class="material-symbols-outlined">more_vert</span></summary>
+            <div class="menu-pontos-lista" role="menu">
+              <button type="button" role="menuitem" data-mover="topo"><span class="material-symbols-outlined">vertical_align_top</span>Levar ao topo</button>
+              <button type="button" role="menuitem" data-mover="fim"><span class="material-symbols-outlined">vertical_align_bottom</span>Levar para o último</button>
+            </div>
+          </details>
         </div>
         <strong class="kcard-titulo"><%= d.titulo %></strong>
         <% if (categoria) { %><span class="kcard-cat"><%= categoria %></span><% } %>

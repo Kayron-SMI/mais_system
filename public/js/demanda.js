@@ -34,7 +34,8 @@
   atualizar();
 })();
 
-// Concluir uma demanda que não está na Voalle: pergunta se deseja integrar antes (Integrar e concluir / Só no sistema)
+// Concluir uma demanda que não está na Voalle: modal "Deseja encerrar mesmo assim?" (Sim, encerrar = só no sistema;
+// Vincular à Voalle = integrar e concluir; X, Esc ou clique fora = fecha sem concluir)
 (function () {
   var form = document.getElementById('form-andamento');
   var dlg = document.getElementById('dlg-integrar');
@@ -53,7 +54,7 @@
     if (!b && e.target !== dlg) return;
     var v = b ? b.dataset.integrar : '';
     dlg.close();
-    if (v === '') return; // cancelar
+    if (v === '') return; // fechar (X ou clique fora)
     campo.value = v;
     decidido = true;
     if (form.requestSubmit) form.requestSubmit(); else form.submit();

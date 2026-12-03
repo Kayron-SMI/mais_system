@@ -7,6 +7,7 @@ const db = require('../db');
 const { exigirAdmin } = require('../middleware/auth');
 const { registrarEvento } = require('../services/eventos');
 const voalle = require('../services/voalle');
+const voalleFluxo = require('../services/voalle-fluxo');
 const { PERFIS, inteiro, texto, cpfValido } = require('../helpers');
 
 const router = express.Router();
@@ -333,14 +334,16 @@ router.post('/setores/:id', (req, res) => salvar(req, res, '/admin/setores', 'Se
 
 router.get('/categorias', async (req, res) => {
   const [{ rows }, equipes] = await Promise.all([
-    db.query('SELECT c.*, e.nome AS equipe_nome FROM categorias c LEFT JOIN equipes e ON e.id = c.equipe_id ORDER BY c.nome'),
+    db.query('SELECT c.*, e.nome AS equipe_nome FROM categorias c LEFT JOIN equipes e ON e.id = c.equipe_id WHERE c.excluida_em IS NULL ORDER BY c.nome'),
     listarEquipes(),
   ]);
   const filhos = (id) => rows.filter((x) => x.categoria_pai_id === id);
   const categorias = rows
     .filter((c) => !c.categoria_pai_id)
     .map((c) => ({ ...c, subcategorias: filhos(c.id).map((s) => ({ ...s, itens: filhos(s.id) })) }));
-  res.render('admin/categorias', { titulo: 'Cadastros – Categorias', categorias, equipes });
+  // "Verificar vínculos": situação de cada código de matriz (services/voalle-fluxo.js > verificarMatrizes)
+  const verificacao = req.query.verificar ? await voalleFluxo.verificarMatrizes(rows, { usuarioId: req.usuario.id }) : null;
+  res.render('admin/categorias', { titulo: 'Cadastros – Categorias', categorias, equipes, verificacao });
 });
 
 router.post('/categorias', (req, res) => salvar(req, res, '/admin/categorias', 'Categoria criada.', async () => {
@@ -352,7 +355,7 @@ router.post('/categorias', (req, res) => salvar(req, res, '/admin/categorias', '
     // O pai pode ser uma categoria principal (cria subcategoria) ou uma subcategoria (cria item). Item não tem filhos.
     const { rows } = await db.query(
       `SELECT c.equipe_id, c.categoria_pai_id, p.categoria_pai_id AS avo_id, COALESCE(p.equipe_id, c.equipe_id) AS equipe_raiz
-         FROM categorias c LEFT JOIN categorias p ON p.id = c.categoria_pai_id WHERE c.id = $1`,
+         FROM categorias c LEFT JOIN categorias p ON p.id = c.categoria_pai_id WHERE c.id = $1 AND c.excluida_em IS NULL`,
       [paiId]
     );
     if (!rows.length) throw validacao('Categoria de cima inválida.');
@@ -386,6 +389,29 @@ router.post('/categorias/:id', (req, res) => salvar(req, res, '/admin/categorias
     );
   }
 }));
+
+// Excluir categoria: leva junto as subcategorias e os itens. A categoria é só marcada (excluida_em), nunca apagada:
+// some do cadastro e da triagem, o nome continua no histórico das demandas que a usaram, e a carga inicial
+// (scripts/db-seed.js) não a recria. O nome fica livre para uma categoria nova.
+router.post('/categorias/:id/excluir', async (req, res) => {
+  const id = inteiro(req.params.id);
+  const { rows: alvo } = await db.query('SELECT nome FROM categorias WHERE id = $1 AND excluida_em IS NULL', [id]);
+  if (!alvo.length) return voltar(req, res, '/admin/categorias', 'erro', 'Categoria não encontrada.');
+  const { rows: ids } = await db.query(
+    `UPDATE categorias SET excluida_em = now(), ativo = FALSE
+      WHERE excluida_em IS NULL
+        AND (id = $1 OR categoria_pai_id = $1 OR categoria_pai_id IN (SELECT id FROM categorias WHERE categoria_pai_id = $1))
+      RETURNING id`,
+    [id]
+  );
+  const n = ids.length - 1;
+  const extra = n > 0 ? ` (com ${n} subcategoria${n > 1 ? 's/itens' : '/item'})` : '';
+  const { rowCount: usada } = await db.query(
+    'SELECT 1 FROM demandas WHERE categoria_id = ANY($1::int[]) OR subcategoria_id = ANY($1::int[]) OR item_id = ANY($1::int[]) LIMIT 1',
+    [ids.map((x) => x.id)]
+  );
+  voltar(req, res, '/admin/categorias', 'ok', `Categoria "${alvo[0].nome}" excluída${extra}.` + (usada ? ' As demandas que já a usaram continuam mostrando o nome no histórico.' : ''));
+});
 
 // A lixeira de demandas fica no Painel da equipe (/painel/excluidas); mantém o endereço antigo funcionando
 router.get('/excluidas', (req, res) => res.redirect('/painel/excluidas'));

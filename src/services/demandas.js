@@ -37,7 +37,40 @@ async function buscarDemanda(id, executor = db, { incluirExcluidas = false } = {
 
 // Filtros: equipeId (painel da equipe) ou solicitanteId (minhas demandas);
 // responsavel ('todos' | 'sem' | id), status ('abertas' | 'encerradas' | 'vencidas' | 'todas' | id), q
-async function listarDemandas({ equipeId = null, solicitanteId = null, responsavel = 'todos', status = 'abertas', q = '' } = {}) {
+// Filtro por período (lista da equipe e Kanban): abertura, conclusão e prazo, cada um com "de" e "até" (datas no fuso de São Paulo).
+const CAMPOS_PERIODO = { abertura: 'd.criada_em', conclusao: 'd.concluida_em', prazo: 'd.prazo' };
+const ROTULOS_PERIODO = { abertura: 'Abertura', conclusao: 'Conclusão', prazo: 'Prazo' };
+function dataIso(v) {
+  const s = String(v || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
+  const d = new Date(s + 'T12:00:00Z');
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s ? '' : s;
+}
+// Lê o período da query string: { abertura_de, abertura_ate, ..., ativos: [campos com filtro] }
+function lerPeriodo(query = {}) {
+  const r = { ativos: [] };
+  for (const c of Object.keys(CAMPOS_PERIODO)) {
+    let de = dataIso(query[c + '_de']);
+    let ate = dataIso(query[c + '_ate']);
+    if (de && ate && de > ate) [de, ate] = [ate, de];
+    r[c + '_de'] = de;
+    r[c + '_ate'] = ate;
+    if (de || ate) r.ativos.push(c);
+  }
+  return r;
+}
+function sqlPeriodo(periodo, p) {
+  const w = [];
+  if (!periodo) return w;
+  for (const [c, col] of Object.entries(CAMPOS_PERIODO)) {
+    const expr = c === 'prazo' ? col : `(${col} AT TIME ZONE 'America/Sao_Paulo')::date`;
+    if (periodo[c + '_de']) w.push(`${expr} >= ${p(periodo[c + '_de'])}::date`);
+    if (periodo[c + '_ate']) w.push(`${expr} <= ${p(periodo[c + '_ate'])}::date`);
+  }
+  return w;
+}
+
+async function listarDemandas({ equipeId = null, solicitanteId = null, responsavel = 'todos', status = 'abertas', q = '', periodo = null } = {}) {
   const where = [];
   const params = [];
   const p = (v) => { params.push(v); return `$${params.length}`; };
@@ -65,6 +98,7 @@ async function listarDemandas({ equipeId = null, solicitanteId = null, responsav
     if (/^\d+$/.test(num)) conds.push(`d.id = ${p(Number(num))}`);
     where.push(`(${conds.join(' OR ')})`);
   }
+  where.push(...sqlPeriodo(periodo, p));
 
   const sql = `${SELECT_DEMANDA}
     WHERE ${where.join(' AND ')}
@@ -78,13 +112,17 @@ async function listarDemandas({ equipeId = null, solicitanteId = null, responsav
 // Coluna: encerrada = finalizadas; senão a etapa do tipo de andamento (nao_iniciada | andamento).
 const DIAS_FINALIZADAS = 30;
 // Kanban INDIVIDUAL: só as demandas da equipe em que o usuário é o responsável
-async function listarKanban(equipeId, usuarioId) {
+// Com filtro por período, a regra dos DIAS_FINALIZADAS não vale: as finalizadas seguem o período escolhido.
+async function listarKanban(equipeId, usuarioId, periodo = null) {
   if (!equipeId || !usuarioId) throw new Error('listarKanban exige equipeId e usuarioId');
-  const params = [equipeId, DIAS_FINALIZADAS, usuarioId];
+  const params = [];
+  const p = (v) => { params.push(v); return `$${params.length}`; };
+  const where = [`d.equipe_id = ${p(equipeId)}`, 'd.excluida_em IS NULL', `d.responsavel_id = ${p(usuarioId)}`];
+  if (periodo && periodo.ativos.length) where.push(...sqlPeriodo(periodo, p));
+  else where.push(`(NOT d.encerrada OR d.concluida_em >= now() - make_interval(days => ${p(DIAS_FINALIZADAS)}::int))`);
   const { rows } = await db.query(
     `${SELECT_DEMANDA}
-      WHERE d.equipe_id = $1 AND d.excluida_em IS NULL AND d.responsavel_id = $3
-        AND (NOT d.encerrada OR d.concluida_em >= now() - make_interval(days => $2::int))
+      WHERE ${where.join(' AND ')}
       ORDER BY d.kanban_posicao NULLS LAST, d.prazo NULLS LAST, d.criada_em
       LIMIT 1000`,
     params
@@ -152,5 +190,5 @@ async function statusInicial(executor = db) {
 }
 
 module.exports = {
-  buscarDemanda, listarDemandas, listarKanban, salvarOrdemKanban, DIAS_FINALIZADAS, listarEquipe, listarEquipesAtivas, listarTiposAndamento, arvoreCategorias, statusInicial,
+  buscarDemanda, listarDemandas, listarKanban, lerPeriodo, ROTULOS_PERIODO, salvarOrdemKanban, DIAS_FINALIZADAS, listarEquipe, listarEquipesAtivas, listarTiposAndamento, arvoreCategorias, statusInicial,
 };

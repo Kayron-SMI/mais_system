@@ -1,0 +1,8 @@
+<% if (periodo.ativos.length) {
+  const fd = function (s) { return s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : ''; };
+  const partes = periodo.ativos.map(function (c) {
+    const de = periodo[c + '_de'], ate = periodo[c + '_ate'];
+    return rotulosPeriodo[c] + ': ' + (de && ate ? (de === ate ? fd(de) : fd(de) + ' a ' + fd(ate)) : de ? 'a partir de ' + fd(de) : 'até ' + fd(ate));
+  }); %>
+<p class="filtro-resumo" role="status"><span class="material-symbols-outlined">date_range</span><span><%= partes.join(' · ') %></span><a class="botao-texto" href="<%= limparPeriodo %>"><span class="material-symbols-outlined">close</span>Limpar período</a></p>
+<% } %>

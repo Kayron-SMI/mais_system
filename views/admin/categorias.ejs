@@ -23,13 +23,30 @@
   </form>
 </section>
 
-<section class="cartao">
-  <h2>Categorias</h2>
+<% const v = locals.verificacao;
+   const SIT = { ok: ['selo selo-ok', 'check_circle'], erro: ['selo selo-alerta', 'error'], pendente: ['selo', 'schedule'], sem: ['selo-vazio', 'remove'] }; %>
+<section class="cartao" id="vinculos">
+  <div class="cartao-cabecalho">
+    <h2>Categorias</h2>
+    <a class="botao-texto" href="/admin/categorias?verificar=1#vinculos" title="Confere os códigos de matriz: quais já foram aceitos pela Voalle, quais deram erro e quais ainda não foram usados">
+      <span class="material-symbols-outlined"><%= v ? 'refresh' : 'fact_check' %></span><%= v ? 'Atualizar verificação' : 'Verificar vínculos' %>
+    </a>
+  </div>
+  <% if (v) { %>
+    <div class="resumo-vinculos" role="status">
+      <span class="selo selo-ok"><span class="material-symbols-outlined">check_circle</span><%= v.resumo.ok %> vinculada<%= v.resumo.ok === 1 ? '' : 's' %></span>
+      <span class="selo selo-alerta"><span class="material-symbols-outlined">error</span><%= v.resumo.erro %> com erro</span>
+      <span class="selo"><span class="material-symbols-outlined">schedule</span><%= v.resumo.pendente %> não testada<%= v.resumo.pendente === 1 ? '' : 's' %></span>
+      <span class="selo-vazio"><span class="material-symbols-outlined">remove</span><%= v.resumo.sem %> sem código</span>
+    </div>
+    <p class="dica">A API da Voalle não lista as matrizes, então o sistema não consegue perguntar se um código existe. <strong>Vinculada</strong> = a Voalle aceitou a matriz na última triagem que a usou. <strong>Erro</strong> = a última tentativa falhou (ou o cadastro tem problema: código repetido ou tipo inexistente). <strong>Não testada</strong> = nenhuma triagem usou o código ainda; a confirmação vem na primeira. Passe o mouse na situação para ver o detalhe. Só as categorias ativas são verificadas.</p>
+    <% v.avisos.forEach(function (a) { %><div class="aviso alerta"><span class="material-symbols-outlined">warning</span><span><%= a %></span></div><% }) %>
+  <% } %>
   <p class="dica"><strong>Matriz Voalle</strong>: código da matriz de categorização do ERP (a API não lista as matrizes; pegue o código na Voalle). Na triagem, vale a matriz do nível mais específico que tiver código (item, depois subcategoria, depois categoria). Ela é aplicada na solicitação, e a Voalle recalcula tipo, SLA e prazo. <strong>Tipo</strong> (opcional): código do tipo de solicitação dentro da matriz; vazio = o primeiro tipo compatível. Sem matriz, a triagem vai só como relato.</p>
   <% if (!categorias.length) { %><p class="vazio">Nenhuma categoria cadastrada.</p><% } %>
   <div class="tabela-rolagem">
   <table class="tabela tabela-edicao">
-    <thead><tr><th>Nome</th><th>Equipe</th><th>Matriz Voalle</th><th>Tipo Voalle</th><th>Ativo</th><th></th></tr></thead>
+    <thead><tr><th>Nome</th><th>Equipe</th><th>Matriz Voalle</th><% if (v) { %><th>Vínculo</th><% } %><th>Tipo Voalle</th><th>Ativo</th><th></th></tr></thead>
     <tbody>
     <% categorias.forEach(function (c) { const linhas = [{ c: c, nivel: 1 }]; c.subcategorias.forEach(function (s) { linhas.push({ c: s, nivel: 2 }); (s.itens || []).forEach(function (i) { linhas.push({ c: i, nivel: 3 }); }); }); linhas.forEach(function (l) { const item = l.c; const f = 'c' + item.id; const sub = l.nivel > 1; %>
       <tr class="<%= item.ativo ? '' : 'inativo' %> <%= sub ? 'sub' : 'pai' %> <%= l.nivel === 3 ? 'nivel3' : '' %>">
@@ -43,9 +60,21 @@
           <% } else { %><small>herda</small><% } %>
         </td>
         <td><input form="<%= f %>" name="voalle_matriz_codigo" value="<%= item.voalle_matriz_codigo || '' %>" placeholder="ex.: 001" maxlength="60" style="width:7rem"></td>
+        <% if (v) { const s = v.porId[item.id]; %>
+        <td><% if (s) { %><span class="<%= SIT[s.situacao][0] %>" title="<%= s.detalhe %>"><span class="material-symbols-outlined"><%= SIT[s.situacao][1] %></span><%= s.texto %></span><% if (s.situacao === 'erro') { %><small class="detalhe-vinculo"><%= s.detalhe %></small><% } %><% } else { %><small>inativa</small><% } %></td>
+        <% } %>
         <td><input form="<%= f %>" name="voalle_tipo_codigo" value="<%= item.voalle_tipo_codigo || '' %>" placeholder="opcional" maxlength="60" style="width:7rem"></td>
         <td><input form="<%= f %>" name="ativo" type="checkbox" <%= item.ativo ? 'checked' : '' %>></td>
-        <td><form id="<%= f %>" method="post" action="/admin/categorias/<%= item.id %>"><%- include('../partials/csrf') %><button class="botao secundario">Salvar</button></form></td>
+        <td>
+          <div class="acoes-linha">
+            <form id="<%= f %>" method="post" action="/admin/categorias/<%= item.id %>"><%- include('../partials/csrf') %><button class="botao secundario">Salvar</button></form>
+            <% const qtdFilhos = l.nivel === 1 ? item.subcategorias.reduce(function (n, s) { return n + 1 + (s.itens || []).length; }, 0) : (l.nivel === 2 ? (item.itens || []).length : 0); %>
+            <form method="post" action="/admin/categorias/<%= item.id %>/excluir" data-confirmar="<%= 'Excluir ' + (l.nivel === 1 ? 'a categoria ' : (l.nivel === 2 ? 'a subcategoria ' : 'o item ')) + item.nome + '?' + (qtdFilhos ? '\n\nVai junto: ' + qtdFilhos + (qtdFilhos === 1 ? ' subcategoria/item' : ' subcategorias/itens') + ' dentro dela.' : '') + '\n\nEla some do cadastro e da triagem. Demandas que já usaram continuam mostrando o nome no histórico. Não dá para desfazer; para só esconder da triagem, desmarque Ativo.' %>">
+              <%- include('../partials/csrf') %>
+              <button class="icone-botao escuro" title="Excluir" aria-label="Excluir <%= item.nome %>"><span class="material-symbols-outlined">delete</span></button>
+            </form>
+          </div>
+        </td>
       </tr>
     <% }) }) %>
     </tbody>

@@ -338,3 +338,11 @@ ALTER TABLE usuarios ADD CONSTRAINT usuarios_tema_check CHECK (tema IN ('auto', 
 -- v1.24.0 – Abertura automática na Voalle por setor do solicitante (Cadastros > Setores).
 -- FALSE: demandas desse setor ficam só no sistema (sem_voalle) e a equipe envia manualmente.
 ALTER TABLE setores ADD COLUMN IF NOT EXISTS voalle_abertura_automatica BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- v1.30.0 – Excluir categoria (Cadastros > Categorias): a categoria (com subcategorias e itens) é marcada como excluída,
+-- nunca apagada: some do cadastro e da triagem, o nome continua no histórico das demandas e a carga inicial não a recria.
+-- O nome volta a ficar livre para uma categoria nova.
+ALTER TABLE categorias ADD COLUMN IF NOT EXISTS excluida_em TIMESTAMPTZ;
+DROP INDEX IF EXISTS categorias_nome_pai_uk;
+CREATE UNIQUE INDEX IF NOT EXISTS categorias_nome_pai_ativa_uk
+  ON categorias (COALESCE(categoria_pai_id, 0), lower(nome)) WHERE excluida_em IS NULL;

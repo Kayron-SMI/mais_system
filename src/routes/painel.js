@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../db');
 const email = require('../services/email');
 const { exigirEquipe, exigirAdmin } = require('../middleware/auth');
-const { listarDemandas, listarEquipe, listarTiposAndamento, listarKanban, salvarOrdemKanban, DIAS_FINALIZADAS } = require('../services/demandas');
+const { listarDemandas, listarEquipe, listarTiposAndamento, listarKanban, salvarOrdemKanban, DIAS_FINALIZADAS, lerPeriodo, ROTULOS_PERIODO } = require('../services/demandas');
 const { metricas } = require('../services/dashboards');
 const graficos = require('../services/graficos');
 const { listarLixeira, contarLixeira, restaurar, apagarDefinitivamente } = require('../services/lixeira');
@@ -10,6 +10,14 @@ const { inteiro, texto } = require('../helpers');
 
 const router = express.Router();
 router.use(exigirEquipe);
+
+// Endereço da tela sem os campos do período (link "Limpar período")
+function semPeriodo(req) {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(req.query)) if (!/^(abertura|conclusao|prazo)_(de|ate)$/.test(k) && typeof v === 'string' && v) q.set(k, v);
+  const s = q.toString();
+  return req.baseUrl + req.path.replace(/\/$/, '') + (s ? '?' + s : '');
+}
 
 function voltar(req, res, tipo, msg) {
   req.session.flash = { tipo, msg };
@@ -24,20 +32,28 @@ router.get('/', async (req, res) => {
     status: texto(req.query.status) || 'abertas',
     q: texto(req.query.q),
   };
+  const periodo = lerPeriodo(req.query);
+  // Filtro por conclusão só encontra demandas concluídas: "Em aberto" (o padrão) vira "Todas"
+  if (periodo.ativos.includes('conclusao') && filtros.status === 'abertas') filtros.status = 'todas';
   const [demandas, equipe, tipos, qtdLixeira] = await Promise.all([
-    listarDemandas({ ...filtros, equipeId }), listarEquipe(equipeId), listarTiposAndamento(), contarLixeira(equipeId),
+    listarDemandas({ ...filtros, periodo, equipeId }), listarEquipe(equipeId), listarTiposAndamento(), contarLixeira(equipeId),
   ]);
-  res.render('painel', { titulo: `Demandas – ${req.usuario.equipe_nome}`, demandas, equipe, tipos, filtros, qtdLixeira, aba: 'demandas' });
+  res.render('painel', {
+    titulo: `Demandas – ${req.usuario.equipe_nome}`, demandas, equipe, tipos, filtros, qtdLixeira, aba: 'demandas',
+    periodo, rotulosPeriodo: ROTULOS_PERIODO, limparPeriodo: semPeriodo(req),
+  });
 });
 
 // Kanban INDIVIDUAL: só as demandas da equipe em que o usuário logado é o responsável.
 // Não iniciadas | Em andamento | Finalizadas (a coluna depende do status; arrastar só reordena)
 router.get('/kanban', async (req, res) => {
   const equipeId = req.usuario.equipe_id;
-  const [colunas, qtdLixeira] = await Promise.all([listarKanban(equipeId, req.usuario.id), contarLixeira(equipeId)]);
+  const periodo = lerPeriodo(req.query);
+  const [colunas, qtdLixeira] = await Promise.all([listarKanban(equipeId, req.usuario.id, periodo), contarLixeira(equipeId)]);
   res.render('painel-kanban', {
     telaCheia: true,
     titulo: `Meu Kanban – ${req.usuario.equipe_nome}`, colunas, qtdLixeira, aba: 'kanban', diasFinalizadas: DIAS_FINALIZADAS,
+    periodo, rotulosPeriodo: ROTULOS_PERIODO, limparPeriodo: semPeriodo(req),
   });
 });
 

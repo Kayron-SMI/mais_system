@@ -51,6 +51,20 @@
     });
   });
 
+  // Menu do card: a lista é posicionada em "fixed" ao abrir, para não ser cortada pela coluna com rolagem
+  quadro.addEventListener('toggle', function (e) {
+    var menu = e.target;
+    if (!menu.classList || !menu.classList.contains('kcard-menu') || !menu.open) return;
+    var lista = menu.querySelector('.menu-pontos-lista');
+    var r = menu.querySelector('summary').getBoundingClientRect();
+    lista.style.position = 'fixed';
+    lista.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+    lista.style.left = 'auto';
+    var altura = lista.offsetHeight;
+    var abaixo = r.bottom + 4;
+    lista.style.top = (abaixo + altura > window.innerHeight - 8 ? Math.max(8, r.top - altura - 4) : abaixo) + 'px';
+  }, true);
+
   // Fecha os menus de 3 pontinhos ao clicar fora
   document.addEventListener('click', function (e) {
     quadro.querySelectorAll('details.menu-pontos[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
@@ -66,6 +80,22 @@
       .then(function (r) { if (!r.ok) throw new Error(); })
       .catch(function () { window.alert('Não foi possível salvar a nova ordem. Recarregue a página e tente de novo.'); })
       .finally(function () { lista.classList.remove('salvando'); });
+  }
+
+  // ---------- Menu do card: levar ao topo / para o último da coluna ----------
+  // Se a coluna está ordenada automaticamente, muda para "Minha ordem" antes (senão a posição não teria efeito).
+  function moverCard(card, destino) {
+    var secao = card.closest('.kanban-coluna');
+    var lista = card.parentElement;
+    if (lerOrdem(secao.dataset.coluna) !== 'manual') {
+      gravarOrdem(secao.dataset.coluna, 'manual');
+      aplicarOrdem(secao, 'manual');
+    }
+    if (destino === 'topo') lista.insertBefore(card, lista.firstElementChild);
+    else lista.appendChild(card);
+    var menu = card.querySelector('details'); if (menu) menu.open = false;
+    salvar(lista);
+    card.focus();
   }
 
   // ---------- Arrastar e soltar (só na mesma lista) ----------
@@ -115,7 +145,7 @@
   // ---------- Teclado: Alt + ↑/↓ move o card; Enter abre o resumo ----------
   quadro.addEventListener('keydown', function (e) {
     var card = e.target.closest && e.target.closest('.kcard');
-    if (!card) return;
+    if (!card || e.target !== card) return; // teclas dentro do menu do card não contam
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(card.dataset.id); return; }
     if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !card.draggable) return;
     e.preventDefault();
@@ -174,6 +204,9 @@
     if (typeof gaveta.showModal === 'function') gaveta.showModal(); else gaveta.setAttribute('open', '');
   }
   quadro.addEventListener('click', function (e) {
+    var mover = e.target.closest && e.target.closest('[data-mover]');
+    if (mover) { moverCard(mover.closest('.kcard'), mover.dataset.mover); return; }
+    if (e.target.closest && e.target.closest('.kcard-menu')) return; // abrir o menu não abre o resumo
     var card = e.target.closest && e.target.closest('.kcard');
     if (card) abrir(card.dataset.id);
   });

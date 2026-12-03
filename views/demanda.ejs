@@ -215,10 +215,13 @@
     <label>Status
       <select name="status_id" required>
         <% tipos.forEach(function (t) { %>
-          <option value="<%= t.id %>" <%= t.encerra ? 'data-encerra' : '' %> <%= demanda.status_id === t.id ? 'selected' : '' %>><%= t.nome %><%= t.encerra ? ' (encerra)' : '' %></option>
+          <option value="<%= t.id %>" <%= t.encerra ? 'data-encerra' : '' %> <%= t.encerra && !triagemFeita(demanda) ? 'disabled' : '' %> <%= demanda.status_id === t.id ? 'selected' : '' %>><%= t.nome %><%= t.encerra ? (triagemFeita(demanda) ? ' (encerra)' : ' (faça a triagem antes)') : '' %></option>
         <% }) %>
       </select>
     </label>
+    <% if (!triagemFeita(demanda)) { %>
+      <p class="dica dica-acao"><span class="material-symbols-outlined">lock</span>Para concluir, faça a triagem antes (categoria e prazo).</p>
+    <% } %>
     <label>Mensagem ao solicitante <textarea name="texto" rows="4" placeholder="Obrigatória ao concluir (solução) e ao encaminhar ao suporte de terceiros."></textarea></label>
     <label>Alterar prazo (opcional) <input type="date" name="prazo"></label>
     <%- include('partials/campo-imagens') %>
@@ -280,19 +283,19 @@
 <% } %>
 
 <% if (perguntarIntegracao && !demanda.encerrada) { %>
-<dialog class="dialogo" id="dlg-integrar" aria-labelledby="dlg-integrar-titulo">
+<dialog class="dialogo dialogo-pergunta" id="dlg-integrar" aria-labelledby="dlg-integrar-titulo" aria-describedby="dlg-integrar-texto">
+  <button type="button" class="icone-botao escuro dialogo-fechar" data-integrar="" title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
   <div class="dialogo-corpo">
-    <h2 id="dlg-integrar-titulo" class="titulo-alerta"><span class="material-symbols-outlined">sync_problem</span> Demanda não integrada à Voalle</h2>
-    <p>Essa demanda <strong>não está integrada à Voalle</strong>. Deseja integrar?</p>
+    <h2 id="dlg-integrar-titulo" class="titulo-alerta"><span class="material-symbols-outlined">sync_problem</span> Não vinculada à Voalle</h2>
+    <p id="dlg-integrar-texto">Essa demanda <strong>não está vinculada à Voalle</strong>. Deseja encerrar mesmo assim?</p>
     <% if (demanda.sem_solicitante) { %>
-    <p class="dica"><strong>Esta demanda está sem solicitante</strong>, e a Voalle precisa saber quem pediu. Para integrar, cancele, use <em>Definir solicitante</em> e conclua de novo.</p>
+    <p class="dica"><strong>Esta demanda está sem solicitante</strong>, e a Voalle precisa saber quem pediu. Para vincular, feche, use <em>Definir solicitante</em> e conclua de novo.</p>
     <% } else { %>
-    <p class="dica">Ao integrar, o sistema abre uma solicitação na Voalle com a descrição e o histórico desta demanda, registra a solução e encerra a solicitação lá, deixando tudo registrado na Voalle.</p>
+    <p class="dica"><strong>Vincular à Voalle</strong> abre uma solicitação lá com a descrição e o histórico desta demanda, registra a solução e encerra a solicitação, deixando tudo registrado na Voalle.</p>
     <% } %>
     <div class="dialogo-acoes">
-      <button type="button" class="botao" data-integrar="1" <%= demanda.sem_solicitante ? 'disabled' : '' %>><span class="material-symbols-outlined">cloud_upload</span>Integrar e concluir</button>
-      <button type="button" class="botao secundario" data-integrar="0">Concluir só no sistema</button>
-      <button type="button" class="botao-texto" data-integrar="">Cancelar</button>
+      <button type="button" class="botao" data-integrar="0"><span class="material-symbols-outlined">check</span>Sim, encerrar</button>
+      <button type="button" class="botao secundario" data-integrar="1" <%= demanda.sem_solicitante ? 'disabled' : '' %>><span class="material-symbols-outlined">cloud_upload</span>Vincular à Voalle</button>
     </div>
   </div>
 </dialog>
