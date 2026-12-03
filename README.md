@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **03/12/2026** · Versão **1.35.2**
+> Última atualização: **03/12/2026** · Versão **1.35.3**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -203,7 +203,6 @@ Endereço: `/painel/dashboards` (menu *Dashboards*). Só as demandas **da equipe
   - **Tendência:** linhas de abertas × entregues por semana/mês/ano;
   - **Entregas dentro do prazo e atrasadas:** colunas empilhadas (no prazo, atrasadas, sem prazo) por período;
   - **Quebras das entregas do período:** por **setor do solicitante**, por **pessoa** (responsável), por **tipo de solicitação** (categoria principal) e por **subcategoria**. Cada uma mostra as 8 maiores (o resto vira *Outros*), com barras divididas em no prazo / atrasadas / sem prazo.
-- **Demandas do filtro:** tabela no fim da tela com as demandas abertas ou entregues no período que passam nos filtros (até 200, das mais recentes): número, título, solicitante e setor, prioridade, status, responsável, prazo e situação de entrega (ícone + texto). Clicar abre a demanda.
 - Passar o mouse mostra os números de cada período ou barra. Todo gráfico tem legenda e o link **Ver tabela** com os números.
 - Cores validadas para daltonismo (azul/laranja nas séries; verde/vermelho/cinza na situação do prazo, sempre com legenda). Funcionam no tema claro e no escuro.
 
@@ -1319,6 +1318,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 03/12/2026 | 1.35.3 | **Dashboards:** saiu a tabela *Demandas do filtro* do fim da tela (a lista de demandas já existe em *Demandas*); a tela fica só com indicadores, gráficos e quebras. |
 | 03/12/2026 | 1.35.2 | **Menu lateral:** *Servidor* passou para cima de *Cadastros*. |
 | 03/12/2026 | 1.35.1 | **Menu lateral:** *Organização pessoal* passou para logo abaixo de *Demandas* (para quem não tem *Demandas*, logo abaixo de *Meus chamados*). |
 | 03/12/2026 | 1.35.0 | **Kanban com filtros persistentes:** ordenação de cada coluna, busca rápida e filtro de período ficam guardados no servidor para cada pessoa (`usuarios.preferencias`) e só mudam quando ela altera ou limpa, em qualquer navegador. Rota `POST /painel/kanban/preferencias`. Antes, a ordenação ficava só no navegador e a busca e o período se perdiam ao sair da tela. |

@@ -177,33 +177,6 @@
   </section>
 <% }) %>
 </div>
-<section class="cartao">
-  <div class="grafico-cabecalho">
-    <h2>Demandas do filtro <span class="chip"><%= demandas.length %><%= demandas.length === 200 ? '+' : '' %></span></h2>
-    <span class="dica">Abertas ou entregues no período, das mais recentes para as mais antigas<%= demandas.length === 200 ? ' (mostrando as 200 primeiras)' : '' %>.</span>
-  </div>
-  <% if (!demandas.length) { %>
-    <p class="vazio pequeno">Nenhuma demanda com esses filtros.</p>
-  <% } else { const SIT = { em_dia: ['ok', 'task_alt', 'Em dia'], atrasada: ['vencido', 'running_with_errors', 'Atrasada'], sem_prazo: ['', 'event', 'Sem prazo'] }; %>
-  <div class="tabela-rolagem"><table class="tabela">
-    <thead><tr><th>#</th><th>Título</th><th>Solicitante</th><th>Prioridade</th><th>Status</th><th>Responsável</th><th>Prazo</th><th>Entrega</th></tr></thead>
-    <tbody>
-    <% demandas.forEach(function (d) { const s = SIT[d.situacao]; const pr = prioridade(d.peso); %>
-      <tr class="<%= d.encerrada ? 'encerrada' : '' %>">
-        <td><a href="/demandas/<%= d.id %>">#<%= d.id %></a></td>
-        <td><a href="/demandas/<%= d.id %>"><%= d.titulo %></a></td>
-        <td><%= d.solicitante_nome %><% if (d.solicitante_setor) { %><small> – <%= d.solicitante_setor %></small><% } %></td>
-        <td><span class="prio <%= pr.classe %>"><%= pr.nome %></span></td>
-        <td><span class="selo <%= d.encerrada ? 'selo-ok' : '' %>"><%= d.status_nome %></span></td>
-        <td><%= d.responsavel_nome || 'Sem atendente' %></td>
-        <td><%= d.prazo ? fmtData(d.prazo) : '–' %></td>
-        <td><span class="prazo-tag <%= s[0] %>"><span class="material-symbols-outlined"><%= s[1] %></span><%= s[2] %></span></td>
-      </tr>
-    <% }) %>
-    </tbody>
-  </table></div>
-  <% } %>
-</section>
 <div class="tooltip-grafico" id="tooltip-grafico" role="status" hidden></div>
 <script src="/js/graficos.js"></script>
 <%- include('partials/footer') %>

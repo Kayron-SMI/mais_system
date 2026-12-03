@@ -197,25 +197,7 @@ async function metricas(equipeId, filtrosBrutos = {}) {
     quebras[chave] = { titulo: q.titulo, linhas: juntarOutros(rows) };
   }
 
-  // Demandas do filtro: abertas OU entregues no período (as 200 mais recentes)
-  const { rows: demandas } = await db.query(
-    `WITH ${BASE}
-     SELECT d.id, d.titulo, d.peso, d.prazo, d.encerrada, d.criada_em, d.concluida_em,
-            t.nome AS status_nome, r.nome AS responsavel_nome, CASE WHEN d.sem_solicitante THEN 'Sem solicitante' ELSE COALESCE(d.solicitante_externo, s.nome) END AS solicitante_nome, COALESCE(ds.nome, ss.nome) AS solicitante_setor,
-            d.situacao
-       FROM base d
-       JOIN tipos_andamento t ON t.id = d.status_id
-       JOIN usuarios s ON s.id = d.solicitante_id
-       LEFT JOIN setores ss ON ss.id = s.setor_id AND NOT d.sem_solicitante
-       LEFT JOIN setores ds ON ds.id = d.solicitante_setor_id
-       LEFT JOIN usuarios r ON r.id = d.responsavel_id
-      WHERE ${NA_JANELA('d.criada_em')} OR (${ENTREGUE} AND ${NA_JANELA('d.concluida_em')})
-      ORDER BY COALESCE(d.concluida_em, d.criada_em) DESC
-      LIMIT 200`,
-    params
-  );
-
-  return { filtros: f, agrupamentos: AGRUPAMENTOS, entregas: ENTREGAS, tipos, atendentes, serie, indicadores, quebras, demandas };
+  return { filtros: f, agrupamentos: AGRUPAMENTOS, entregas: ENTREGAS, tipos, atendentes, serie, indicadores, quebras };
 }
 
 module.exports = { metricas, lerFiltros, AGRUPAMENTOS, ENTREGAS };

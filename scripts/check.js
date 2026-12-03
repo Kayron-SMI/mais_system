@@ -59,7 +59,6 @@ const casos = {
     const linhas = [{ nome: 'Comercial', no_prazo: 2, atrasadas: 1, sem_prazo: 0, total: 3 }];
     return {
       titulo: 'Dashboards', qtdLixeira: 0, aba: 'dashboards', filtros: { ...lerFiltros({ de: '2026-01-01', ate: '2026-12-31', entrega: 'atrasada', responsavel: '3' }, [1], [3]), avisos: ['Aviso'] }, agrupamentos: AGRUPAMENTOS, entregas: ENTREGAS, tipos, atendentes: equipe, serie,
-      demandas: [{ id: 7, titulo: 'T', peso: 4, prazo: '2026-11-01', encerrada: true, status_nome: 'Concluída', responsavel_nome: 'Jeff', solicitante_nome: 'Bruna', solicitante_setor: 'Comercial', situacao: 'atrasada' }, { id: 8, titulo: 'U', peso: null, prazo: null, encerrada: false, status_nome: 'Recebida', responsavel_nome: null, solicitante_nome: 'Bruna', situacao: 'sem_prazo' }],
       indicadores: { abertas: 7, entregues: 5, no_prazo: 3, atrasadas: 1, pct_no_prazo: 75, tempo_medio: 2.4, em_aberto: 4, vencidas: 1, vencem_logo: 2 },
       quebras: { setor: { titulo: 'Por setor', linhas }, pessoa: { titulo: 'Por pessoa', linhas: [] } },
       svgTendencia: graficos.linhas(serie, [{ chave: 'abertas', nome: 'Abertas', classe: 's1' }, { chave: 'entregues', nome: 'Entregues', classe: 's2' }], 'T'),

@@ -1,6 +1,6 @@
 {
   "name": "mi-pedidos-internos",
-  "version": "1.35.2",
+  "version": "1.35.3",
   "description": "Mais System: chamados internos do setor de Sistemas da Mais Internet",
   "private": true,
   "main": "src/server.js",
