@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **03/12/2026** · Versão **1.33.1**
+> Última atualização: **03/12/2026** · Versão **1.33.2**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -836,9 +836,9 @@ Pré-requisito: **Docker Desktop** aberto. No `.env`, defina `POSTGRES_PASSWORD`
 | Reiniciar só o sistema | `docker compose restart app` |
 | Ver o que está rodando | `docker compose ps` |
 | Ver os logs (e os e-mails simulados) | `docker compose logs -f app` |
-| Backup do banco | `docker compose exec -T db pg_dump -U pedidos mi_pedidos > backup.sql` |
+| Backup do banco | `docker compose exec -T db pg_dump -U pedidos -Fc -f /tmp/backup.dump mi_pedidos` e depois `docker compose cp db:/tmp/backup.dump .\backup.dump` (não use `>` no PowerShell: grava o arquivo em UTF-16 e o backup não restaura) |
 | Backup das imagens | `docker compose cp app:/app/uploads ./backup-uploads` |
-| Restaurar backup | `docker compose exec -T db psql -U pedidos mi_pedidos < backup.sql` |
+| Restaurar backup (banco vazio) | `docker compose cp .\backup.dump db:/tmp/backup.dump` e `docker compose exec -T db pg_restore -U pedidos -d mi_pedidos --no-owner /tmp/backup.dump` (num banco com dados, acrescente `--clean --if-exists`) |
 | ⚠️ Apagar **tudo**, inclusive o banco | `docker compose down -v` |
 
 Também dá para ligar, desligar e ver os logs pela tela do **Docker Desktop** (grupo *pedidos-sistemas*).
@@ -872,69 +872,97 @@ O serviço opcional **`atualizador`** ([atualizador/](atualizador/)) deixa o ser
 - **Na máquina de desenvolvimento, não ligue** (`COMPOSE_PROFILES` vazio): sem o perfil, `docker compose up -d --build` sobe só `db` e `app`, como antes.
 - Desligar: tire `COMPOSE_PROFILES=atualizacao` do `.env` e rode `docker compose --profile atualizacao stop atualizador`.
 
-#### Passo a passo no PC servidor (outro PC)
+#### Instalar no PC servidor, do zero
+
+Para um PC que **já tem o Docker Desktop**, mas ainda não tem o projeto. Comandos no **PowerShell**.
 
 **Resumido**
-1. Instale o **Git for Windows** e deixe o **Docker Desktop** aberto.
-2. Se o sistema já roda lá: faça backup, guarde o `.env` e rode `docker compose down` na pasta antiga (**sem** `-v`).
-3. `git clone https://github.com/Kayron-SMI/mais_system.git C:\MaisSystem`
-4. Coloque o `.env` em `C:\MaisSystem` e acrescente `COMPOSE_PROFILES=atualizacao`.
-5. Em `C:\MaisSystem`: `docker compose up -d --build`. Confira com `docker compose ps` (3 contêineres) e `docker compose logs atualizador`.
+1. Instale o **Git for Windows** e rode `git clone https://github.com/Kayron-SMI/mais_system.git C:\MaisSystem`.
+2. Crie `C:\MaisSystem\.env` (copie o deste PC por pendrive ou pasta da rede, ou parta do `.env.example`). Ajuste `APP_URL` com o IP do PC novo e acrescente `COMPOSE_PROFILES=atualizacao`.
+3. *(Só se for levar os dados deste PC)* faça o backup aqui, rode `docker compose up -d --wait db` lá e restaure (passo 4 do completo).
+4. Em `C:\MaisSystem`: `docker compose up -d --build`.
+5. Libere a porta 4000 no Firewall e confira: `docker compose ps` (3 contêineres), `docker compose logs atualizador` e `http://IP-DO-PC:4000`.
 
 **Completo**
 
-*1. Pré-requisitos (uma vez)*
-- **Git for Windows** (https://git-scm.com/download/win), com as opções padrão. Confira no PowerShell: `git --version`.
-- **Docker Desktop** aberto, com *Settings > General > Start Docker Desktop when you sign in* ligado (o sistema e o atualizador sobem junto com o Windows).
-- Acesso do PC ao `github.com` (o atualizador consulta o GitHub; o repositório é público, sem senha).
+*1. Preparar o PC novo (uma vez)*
+- Instale o **Git for Windows** (https://git-scm.com/download/win) com as opções padrão. Confira: `git --version`.
+- No Docker Desktop: *Settings > General > Start Docker Desktop when you sign in* ligado (o sistema sobe junto com o Windows). O Docker precisa estar aberto em todos os passos.
+- O PC precisa acessar `github.com` (o repositório é público: não pede senha).
+- De preferência, peça um **IP fixo** (ou reserva no DHCP) para o PC: é o endereço que todos vão usar.
 
-*2. Se o sistema já roda nesse PC (migração; pule se for instalação nova)*
-
-Na pasta atual do sistema, num PowerShell:
-```powershell
-docker compose exec -T db pg_dump -U pedidos mi_pedidos > C:\backup-mais-system.sql   # backup do banco
-docker compose cp app:/app/uploads C:\backup-mais-system-uploads                      # backup das imagens
-copy .env C:\backup-mais-system.env                                                    # guarda a configuração
-docker compose down                                                                     # para (NUNCA use -v: apagaria o banco)
-```
-O banco e as imagens ficam nos volumes `pedidos-sistemas_dados_banco` e `pedidos-sistemas_anexos`. Como o nome do projeto é fixo (`name: pedidos-sistemas` no compose), a pasta nova usa **os mesmos volumes**: os dados continuam lá.
-
-*3. Baixar o projeto com o Git*
+*2. Baixar o projeto*
 ```powershell
 git clone https://github.com/Kayron-SMI/mais_system.git C:\MaisSystem
 cd C:\MaisSystem
 ```
-Use uma pasta fora do OneDrive (sincronização atrapalha o Git). A pasta precisa ficar no ramo `main` (o padrão do clone).
+Use uma pasta fora do OneDrive. A pasta é do Git: não edite arquivos nela (a configuração fica só no `.env`).
 
-*4. Configurar o `.env`*
-- Migração: `copy C:\backup-mais-system.env C:\MaisSystem\.env`. Instalação nova: `copy .env.example .env` e preencha (seção 12), principalmente `POSTGRES_PASSWORD` (antes da primeira subida), `SESSION_SECRET`, `ADMIN_*`, SMTP e Voalle.
-- Acrescente: `COMPOSE_PROFILES=atualizacao`.
-- Compare com o [.env.example](.env.example) e acrescente as variáveis novas que faltarem (ex.: `VOALLE_STATUS_CANCELAMENTO=8`).
-- `APP_URL` com o IP **desse** PC (ex.: `http://172.20.101.50:4000`), para os links dos e-mails.
+*3. Criar o `.env`* (fica só nesse PC; o Git ignora)
+- **Recomendado:** copie o `.env` deste PC por pendrive ou pasta da rede (nunca por e-mail, chat ou Git: tem senhas) para `C:\MaisSystem\.env`.
+  Ou parta do modelo (`copy .env.example .env`) e preencha tudo (seção 12).
+- Ajuste no `.env` do PC novo:
+  - `COMPOSE_PROFILES=atualizacao` (liga a atualização automática);
+  - `APP_URL=http://IP-DO-PC-NOVO:4000` (links dos e-mails);
+  - `POSTGRES_PASSWORD` preenchida (vale a partir da primeira subida; depois não muda mais);
+  - `SESSION_SECRET` longo e aleatório; `ADMIN_EMAIL`/`ADMIN_SENHA` (o admin inicial é criado só se o banco estiver vazio);
+  - `DATABASE_URL` não importa no Docker (o compose define).
+- Confira com o [.env.example](.env.example) se nenhuma variável ficou de fora.
 
-*5. Subir*
+*4. Escolha: começar vazio ou levar os dados deste PC*
+
+**a) Começar vazio:** pule para o passo 5. O banco é criado com as equipes, setores, tipos de andamento, categorias padrão e o admin do `.env`.
+
+**b) Levar os dados deste PC** (usuários, demandas, categorias com os códigos, histórico e imagens):
+
+Neste PC (o antigo), na pasta do projeto:
+```powershell
+docker compose exec -T db pg_dump -U pedidos -Fc -f /tmp/mais-system.dump mi_pedidos
+docker compose cp db:/tmp/mais-system.dump .\mais-system.dump
+docker compose cp app:/app/uploads .\mais-system-uploads
+```
+Leve `mais-system.dump` e a pasta `mais-system-uploads` para `C:\MaisSystem` no PC novo (pendrive ou rede). Têm dados pessoais: apague as cópias depois.
+
+No PC novo, em `C:\MaisSystem`, **antes** do passo 5:
+```powershell
+docker compose up -d --wait db
+docker compose cp .\mais-system.dump db:/tmp/mais-system.dump
+docker compose exec -T db pg_restore -U pedidos -d mi_pedidos --no-owner /tmp/mais-system.dump
+```
+(Sobe só o banco, ainda vazio, espera ele ficar pronto e restaura nele.)
+
+*5. Subir tudo*
 ```powershell
 docker compose up -d --build
 ```
-A primeira vez demora alguns minutos (baixa as imagens e monta o sistema).
+A primeira vez demora alguns minutos. Se trouxe os dados (4b), restaure as imagens agora:
+```powershell
+docker compose cp .\mais-system-uploads\. app:/app/uploads
+docker compose exec -u root app chown -R node:node /app/uploads
+```
 
-*6. Conferir*
+*6. Liberar na rede* (PowerShell **como administrador**, uma vez):
+```powershell
+New-NetFirewallRule -DisplayName "Mais System (porta 4000)" -Direction Inbound -Protocol TCP -LocalPort 4000 -Action Allow -RemoteAddress LocalSubnet
+```
+
+*7. Conferir*
 - `docker compose ps`: `db` (healthy), `app` e `atualizador`, todos *Up*.
-- `docker compose logs atualizador`: `Atualizador iniciado: ramo 'main' ... Versão atual: X, commit Y.` Sem mensagens depois disso = está em dia.
-- Abra `http://localhost:4000` e entre. Na migração, confira se as demandas antigas estão lá.
-- Acesso pela rede: libere a porta 4000 no Firewall, se ainda não liberou (seção *Acessar pela rede*).
+- `docker compose logs app`: sem erro; mostra `Na rede: http://IP:4000`.
+- `docker compose logs atualizador`: `Atualizador iniciado: ramo 'main' ... Versão atual: X, commit Y.`
+- Abra `http://IP-DO-PC-NOVO:4000` em outro computador e entre (com o admin do `.env` ou, se trouxe os dados, com os usuários de sempre).
+- Se a Voalle estiver configurada: em *Cadastros > Categorias*, *Verificar vínculos* confirma que a API responde.
 
-*7. Testar a atualização*
+*8. Testar a atualização automática*: daqui, faça um commit e `git push` no `main`. No PC novo, `docker compose logs -f atualizador` mostra em até 2 minutos `Versão nova no GitHub` → build → `Atualizado: versão X`.
 
-Na máquina de desenvolvimento, faça um commit e `git push` para o `main`. No servidor, `docker compose logs -f atualizador` mostra, em até 2 minutos: `Versão nova no GitHub: ...` → build → `Atualizado: versão X, commit Y.`
-
-*8. Depois de tudo conferido*: a pasta antiga pode ser apagada (os dados estão nos volumes, não na pasta). Guarde os backups.
+*9. Desligar o sistema deste PC* (se ele estava em uso): `docker compose down` aqui (sem `-v`). Dois sistemas ligados com a mesma Voalle e o mesmo SMTP mandariam avisos e relatos em dobro. Avise os usuários do endereço novo.
 
 **Cuidados no servidor**
-- Não edite arquivos na pasta `C:\MaisSystem`: o atualizador para de atualizar até a alteração ser desfeita (`git checkout -- .`). A configuração fica só no `.env`, que o Git ignora.
-- Mudou o `.env`? Rode `docker compose up -d` (o atualizador não aplica mudanças do `.env`, só do código).
-- Atualizar na hora, sem esperar: `git pull` e `docker compose up -d --build` na pasta (o atualizador percebe que já está em dia).
-- Voltar a uma versão anterior: faça o *revert* no GitHub (novo commit desfazendo a mudança); o servidor recebe como uma versão nova. Não use `git reset` na pasta do servidor.
+- Não edite arquivos em `C:\MaisSystem`: o atualizador para de atualizar até a alteração ser desfeita (`git checkout -- .`).
+- Mudou o `.env`? Rode `docker compose up -d` (o atualizador só aplica mudanças do código).
+- Atualizar na hora, sem esperar: `git pull` e `docker compose up -d --build` na pasta.
+- Voltar a uma versão anterior: faça o *revert* no GitHub (novo commit desfazendo a mudança); o servidor recebe como versão nova. Não use `git reset` na pasta do servidor.
+- Nunca rode `docker compose down -v`: apaga o banco e as imagens.
 
 #### Como funciona por dentro (referência técnica)
 - **Arquivos:** [atualizador/Dockerfile](atualizador/Dockerfile) (imagem `docker:27-cli` + `git` + `tzdata`) e [atualizador/atualizar.sh](atualizador/atualizar.sh) (o laço). Serviço `atualizador` no [docker-compose.yml](docker-compose.yml), no perfil `atualizacao`, com `restart: unless-stopped`.
@@ -1249,6 +1277,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 03/12/2026 | 1.33.2 | README: passo a passo de **instalação do zero** no PC servidor (Git, clone, `.env`, começar vazio ou levar os dados deste PC, firewall, conferência, teste da atualização e desligar o PC antigo). Backup e restauração do banco passam a usar `pg_dump -Fc` + `docker compose cp` + `pg_restore` (o `>` do PowerShell gravava em UTF-16). |
 | 03/12/2026 | 1.33.1 | README: passo a passo (resumido e completo) para instalar ou migrar o PC servidor com a atualização automática, e a referência técnica de como o atualizador funciona por dentro. |
 | 03/12/2026 | 1.33.0 | **Atualização automática pelo GitHub:** serviço opcional `atualizador` no `docker-compose.yml` (perfil `atualizacao`, ligado com `COMPOSE_PROFILES=atualizacao` no `.env` do servidor). A cada 2 minutos consulta o `main`; com commit novo, baixa e reconstrói `db` e `app`. Pula (com aviso) se houver alteração ou commit local; tenta de novo se o build falhar; recria a si mesmo quando muda. Variáveis novas: `ATUALIZAR_INTERVALO`, `ATUALIZAR_RAMO`, `ATUALIZAR_GIT_TOKEN`. `.gitattributes` força LF nos scripts `.sh`. |
 | 03/12/2026 | 1.32.0 | **Filtro por período** na lista da equipe e no Kanban: botão *Período* abre um modal com **abertura**, **conclusão** e **prazo** (De/Até e atalhos). Contador no botão, resumo com *Limpar período*. Na lista, conclusão troca *Em aberto* por *Todas*; no Kanban, com período, as finalizadas seguem o período (e não os últimos 30 dias). |
