@@ -1,0 +1,13 @@
+<%# Imagens anexadas, uma abaixo da outra, com a descrição de cada uma. Variável: anexos %>
+<% if (anexos && anexos.length) { %>
+<div class="galeria">
+  <% anexos.forEach(function (a) { %>
+    <figure>
+      <a href="/anexos/<%= a.id %>" target="_blank" rel="noopener" title="Abrir imagem em tamanho real">
+        <img src="/anexos/<%= a.id %>" alt="<%= a.legenda || a.nome_original %>" loading="lazy">
+      </a>
+      <% if (a.legenda) { %><figcaption><%= a.legenda %></figcaption><% } %>
+    </figure>
+  <% }) %>
+</div>
+<% } %>

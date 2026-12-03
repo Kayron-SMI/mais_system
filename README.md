@@ -1,0 +1,1155 @@
+# Mais System – Mais Internet
+
+> **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
+>
+> Última atualização: **03/12/2026** · Versão **1.26.0**
+
+Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
+
+- quem pede escolhe a equipe e descreve a demanda;
+- cada equipe organiza e atende **a própria fila**, separada das outras;
+- comentários, apontamentos e andamentos aceitam **imagens** (prints), cada uma com a sua descrição;
+- todos têm uma **central de notificações** (sino no topo) com tudo o que aconteceu nas suas demandas, inclusive **avisos de prazo** perto do vencimento;
+- cada atendente organiza as demandas de que é responsável no seu **Kanban** individual, e a equipe acompanha as entregas em **Dashboards**;
+- cada pessoa tem a sua **Organização pessoal**: um quadro privado estilo Trello, com listas e cartões livres;
+- a navegação é por um **menu lateral** com submenus;
+- o solicitante acompanha tudo até a conclusão e recebe avisos por e-mail;
+- **toda demanda abre um protocolo na Voalle automaticamente**, só com título e descrição. A triagem categoriza a solicitação (matriz da categoria), tudo o que acontece depois vira **relato**, e a conclusão **encerra** a solicitação na Voalle.
+
+O roteiro original do projeto está em [docs/ROTEIRO.md](docs/ROTEIRO.md).
+
+---
+
+## Sumário
+
+1. [Visão geral do fluxo](#1-visão-geral-do-fluxo)
+2. [Equipes, perfis e permissões](#2-equipes-perfis-e-permissões)
+3. [Telas](#3-telas)
+4. [Ciclo de vida de uma demanda](#4-ciclo-de-vida-de-uma-demanda)
+5. [Histórico, imagens e notificações](#5-histórico-imagens-e-notificações)
+6. [E-mails automáticos](#6-e-mails-automáticos)
+7. [Integração com a Voalle](#7-integração-com-a-voalle)
+8. [Cadastros](#8-cadastros)
+9. [Tecnologia e estrutura de pastas](#9-tecnologia-e-estrutura-de-pastas)
+10. [Banco de dados](#10-banco-de-dados)
+11. [Instalação e execução](#11-instalação-e-execução)
+12. [Configuração (.env)](#12-configuração-env)
+13. [Segurança](#13-segurança)
+14. [Rotas (referência técnica)](#14-rotas-referência-técnica)
+15. [Testes e verificação](#15-testes-e-verificação)
+16. [Status do roteiro e próximas versões](#16-status-do-roteiro-e-próximas-versões)
+17. [Como manter este README](#como-manter-este-readme)
+18. [Histórico de alterações](#histórico-de-alterações)
+
+---
+
+## 1. Visão geral do fluxo
+
+```
+Solicitante                     Equipe escolhida (Sistemas ou Marketing)          Voalle
+───────────                     ────────────────────────────────────────          ──────
+Abre um chamado ─────────────► E-mail "Nova demanda" só para essa equipe
+(título + descrição)            Entra no painel dela como "Sem atendente"
+                                       │
+                                Triagem: responsável, categoria,
+◄──── E-mail "triada" ───────── subcategoria, peso (1-5) e prazo
+                                       │
+◄──── E-mail a cada andamento ─ Andamentos (Em análise, Encaminhada ao suporte...)
+                                       │
+                                (se precisar) Enviar para a Voalle ─────────────► abre solicitação interna
+                                  (só depois da triagem; tipo, prioridade           (prazo = triagem)
+                                   e prazo vêm dela)
+                                  solicitante = CPF de quem pediu
+                                  responsável = CPF de quem assumiu ────────────► define o responsável
+◄──── E-mail com protocolo ──── grava o protocolo na demanda ◄─────────────────── devolve o protocolo
+                                       │
+                                Encaminhada ao suporte de terceiros ───────────► relato automático
+◄──── E-mail "Concluída" ────── Concluída (com a solução) ─────────────────────► relato com a solução
+                                (pode ser reaberta se necessário)
+```
+
+Comentários podem ser trocados a qualquer momento pelos dois lados, e cada comentário avisa a outra parte por e-mail.
+
+---
+
+## 2. Equipes, perfis e permissões
+
+### 2.1 Equipes
+- Cada **equipe de atendimento** (Sistemas (T.I), Marketing...) tem **fila, painel e e-mails próprios**.
+- Ao abrir uma demanda, **qualquer usuário** escolhe para qual equipe ela vai. A demanda entra **só** no painel dessa equipe.
+- **Uma equipe não vê as demandas da outra.** Isso vale também para o administrador: o admin da equipe Sistemas **não vê** as demandas do Marketing (nem pelo painel, nem pelo link direto).
+- Atendentes e administradores pertencem a **uma** equipe. Solicitantes não pertencem a nenhuma.
+- As equipes são cadastradas pelo admin em *Cadastros > Equipes*.
+
+### 2.2 Perfis
+| Ação | Solicitante | Atendente | Administrador |
+|---|:-:|:-:|:-:|
+| Entrar, ver e editar a própria senha (Minha conta) | ✔ | ✔ | ✔ |
+| Abrir demanda para **qualquer** equipe | ✔ | ✔ | ✔ |
+| Ver **as próprias** demandas | ✔ | ✔ | ✔ |
+| Ver as demandas **da própria equipe** (Demandas: lista, Kanban e Dashboards) | | ✔ | ✔ |
+| Comentar (visível para os dois lados) | ✔ (só nas suas) | ✔ (equipe) | ✔ (equipe) |
+| Apontamento interno, triagem, assumir, andamento, reabrir | | ✔ (equipe) | ✔ (equipe) |
+| Enviar para a Voalle e consultar status | | ✔ (equipe) | ✔ (equipe) |
+| Ver o número do protocolo Voalle | ✔ | ✔ | ✔ |
+| Cadastros: criar usuários de **todas** as equipes, redefinir senhas, definir quem atende cada equipe, equipes, setores, categorias, andamentos | | | ✔ |
+| **Excluir demanda** (só da própria equipe, com motivo e confirmação) | | | ✔ |
+| **Excluir usuário** (vai para a lixeira de usuários; restaurar ou excluir do histórico) | | | ✔ |
+| Ver as **demandas excluídas** da própria equipe (Demandas > Excluídas) | | ✔ | ✔ |
+| Restaurar / excluir definitivamente demandas da lixeira | | | ✔ |
+| Ver demandas de **outra** equipe | | ✘ | ✘ |
+
+- "(equipe)" = só nas demandas da equipe a que o usuário pertence.
+- O perfil mostra **nome e setor** no topo da tela (ex.: *Bruna – Comercial*), e a barra do topo mostra o **nome da equipe** (o menu lateral mostra só *Demandas*; seção 3.1).
+- Um usuário desativado, ou cuja equipe foi desativada, perde o acesso ao atendimento na próxima ação.
+- Quem tenta abrir uma demanda que não é sua nem da sua equipe recebe "Acesso negado".
+
+---
+
+## 3. Telas
+
+| Tela | Endereço | Quem usa | O que faz |
+|---|---|---|---|
+| **Login** | `/login` | Todos | E-mail e senha. Depois de entrar, atendentes e admins vão para *Demandas* (lista da equipe), e solicitantes vão para Meus chamados. |
+| **Minha conta** | `/conta` | Todos | Mostra nome, e-mail, setor e perfil, e permite trocar a senha (mínimo de 8 caracteres). O **tema** (Claro, Escuro ou Automático) fica no ícone de sol/lua da barra superior, em todas as telas. |
+| **Abrir chamado** | `/demandas/nova` | Todos (pelo botão **Abrir chamado** em *Meus chamados*) | Quem pede **abre um chamado**; a equipe que recebe trata como **demanda**. Escolher a **equipe** (Sistemas (T.I), Marketing...) e informar **título** (até 200 caracteres) e **descrição**, com **imagens** opcionais (seção 5.2). Prazo, categoria e responsável são definidos pela equipe. **Atendentes e admins** também podem **registrar um atendimento próprio**: informam o **solicitante** (cadastrado ou de fora) e o **setor**, ficam como responsáveis e escolhem se vai para a Voalle (seção 4.1). |
+| **Meus chamados** | `/demandas/minhas` | Todos | Tem o botão **Abrir chamado** (o único lugar para abrir). Lista os chamados do usuário, de todas as equipes, com equipe, status, responsável, prazo e protocolo Voalle. Filtros: todas, em aberto, encerradas e busca. |
+| **Demandas – equipe** (lista) | `/painel` | Atendente/Admin | **Só as demandas da equipe do usuário.** Filtros: **responsável** (todos, *Sem atendente*, cada membro da equipe), **status** (em aberto, prazo vencido, encerradas, todas ou um andamento específico) e **busca** (título, descrição, solicitante, nº `#123` ou protocolo). Prazo vencido aparece em **vermelho** com o selo *Vencido*; prazo vencendo hoje ou nos próximos dias (`PRAZO_AVISO_DIAS`) aparece com a borda **laranja** e *Vence hoje* / *Vence em N dia(s)*. A coluna **Prioridade** mostra o nome e a cor (seção 3.2). Ordem: abertas primeiro, depois pelo prazo mais próximo. |
+| **Meu Kanban** | `/painel/kanban` | Atendente/Admin | Quadro **individual**: só as demandas em que o usuário é o **responsável**, em 3 colunas: **Não iniciadas**, **Em andamento** e **Finalizadas** (seção 3.3). |
+| **Dashboards** | `/painel/dashboards` | Atendente/Admin | Métricas de entrega da equipe, com filtros de período, status, situação de entrega e atendente e gráficos de tendência (seção 3.4). |
+| **Detalhe da demanda** | `/demandas/:id` | Dono e equipe destino | Equipe, descrição, dados, histórico completo (com as imagens) e comentários com imagens. Para a equipe também mostra o cartão **Ações** (Assumir, Novo andamento ou Reabrir, Triagem, Apontamento e Voalle) e o menu **⋯** no cartão *Dados*. No computador, a tela inteira cabe sem rolar a página. Detalhes na seção 3.6. |
+| **Organização pessoal** | `/organizacao` | Todos | Quadro **privado** estilo Trello: listas e cartões livres, arrastar entre listas, cores, etiquetas, datas, checklist, membros, comentários e itens arquivados (seção 3.5). |
+| **Notificações** | `/notificacoes` (e o sino no topo) | Todos | Lista de notificações com **Ir para a demanda**, marcar como lida, excluir, *Marcar todas como lidas*, *Excluir lidas* e *Excluir todas* (seção 5.3). |
+| **Demandas > Excluídas** | `/painel/excluidas` | Atendente/Admin | Lixeira e excluídas definitivamente da equipe. O atendente só consulta; o admin restaura, exclui definitivamente e remove registros (seção 4.6). |
+| **Cadastros** | `/admin/...` | Admin | Uma tela para cada submenu do menu lateral: Usuários (com a lixeira de usuários), Equipes (com a abertura automática na Voalle), Setores, Categorias e Tipos de andamento (com a **etapa do Kanban**). |
+
+### 3.1 Menu lateral e navegação
+Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma barra fina no topo.
+
+- **Topo:** a **equipe** do usuário (ex.: *Sistemas (T.I)*), o sino de notificações, o nome (abre *Minha conta*) e *Sair*.
+- **Menu lateral:** os itens abaixo (não há botão de abrir no menu: abrir um chamado fica em *Meus chamados*). Itens com **›** têm **submenus**, que abrem ao **passar o mouse** (depois de um instante, para não abrir sem querer) ou com o teclado (Tab). Clicar no item abre a tela principal dele.
+
+| Item | Quem vê | Submenus |
+|---|---|---|
+| Meus chamados | Todos | – (o botão *Abrir chamado* fica dentro da tela) |
+| **Demandas** | Atendente/Admin | Lista da equipe, **Kanban**, Excluídas |
+| **Dashboards** | Atendente/Admin | – (agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
+| **Cadastros** | Admin | Usuários, Equipes, Setores, Categorias, Tipos de andamento |
+| **Organização pessoal** | Todos | – |
+| Notificações (com o nº de não lidas) | Todos | – |
+| Minha conta | Todos | – |
+
+- **Cada tela é independente:** a tela mostra só o conteúdo dela, sem abas ou atalhos para as outras telas do mesmo grupo. Para trocar de tela, use o menu lateral.
+- O nome da equipe aparece no submenu, no topo e no título de cada tela (ex.: *Kanban – Sistemas (T.I)*), e não no menu, para deixar o menu limpo.
+- O botão ao lado da marca **recolhe o menu** (fica só com os ícones; os nomes aparecem ao passar o mouse). A escolha fica guardada no navegador.
+- **No celular** (tela até 960px), o menu vira uma **gaveta** aberta pelo botão ☰, com os submenus já abertos abaixo de cada item.
+- **Animação de carregamento:** ao enviar qualquer formulário (abrir demanda, comentar, triar...) aparece uma **barra animada no topo** da tela e um **indicador girando no botão** clicado, que também evita o clique duplo. Ao navegar por um link que demora mais de 150ms, a barra também aparece. Com *reduzir movimento* ligado no sistema, a barra e o indicador ficam parados.
+
+### 3.2 Prioridade (cores)
+A prioridade é o **peso** definido na triagem (1 a 5). Ela aparece sempre com o **nome e a cor** juntos, nunca só a cor:
+
+| Peso | Nome | Cor |
+|---|---|---|
+| 5 | Urgente | vermelho |
+| 4 | Alta | laranja |
+| 3 | Média | amarelo |
+| 2 | Baixa | azul |
+| 1 | Muito baixa | cinza |
+| – | Sem prioridade (não triada) | contorno |
+
+No Kanban, a cor também vai na **borda esquerda** do card.
+
+### 3.3 Meu Kanban (individual)
+Endereço: `/painel/kanban` (menu *Demandas › Kanban*). O Kanban é **individual**: cada atendente (ou admin) vê **só as demandas da sua equipe em que ele é o responsável**, fora da lixeira. Ninguém vê o Kanban de outra pessoa. Demandas **sem responsável** não aparecem aqui: ficam na *Lista da equipe* (filtro *Sem atendente*) até alguém assumir; ao assumir, entram no Kanban de quem assumiu.
+
+- **Colunas:**
+  - **Não iniciadas:** abertas cujo status tem a etapa *Não iniciadas* (padrão: *Recebida*);
+  - **Em andamento:** abertas com qualquer outro status (Em análise, Em execução, Aguardando solicitante, Encaminhada ao suporte...);
+  - **Finalizadas:** encerradas nos **últimos 30 dias**.
+
+  A etapa de cada status é configurada em *Cadastros > Tipos de andamento* (seção 8). Tipos que encerram a demanda vão sempre para Finalizadas.
+- **A coluna depende do status:** não dá para arrastar um card para outra coluna. Para mudar de coluna, dê andamento na demanda (ou reabra). Ao mudar de status, o card vai para o **fim** da nova coluna.
+- **Arrastar e soltar dentro da coluna** reorganiza a ordem dos cards. A ordem é **de cada pessoa** (como cada demanda tem um só responsável, só ele a reordena) e é salva na hora; se o responsável mudar, a demanda vai para o Kanban do novo responsável. Pelo teclado: selecione o card com Tab e use **Alt + ↑ / ↓**. Reordenar **não** gera evento no histórico, notificação nem relato na Voalle: é só organização do quadro.
+- **Menu de 3 pontinhos** (⋮) em cada coluna: **ordenar por** *Minha ordem (arrastar)*, *Prioridade (maior primeiro)*, *Prazo (mais próximo)* ou *Mais recentes*. A escolha vale para aquela coluna e fica guardada no navegador de cada pessoa. Fora da *Minha ordem*, arrastar fica desligado (a coluna avisa).
+- **Card:** nº, **prioridade** (nome + cor), título, categoria, situação do prazo (*Vence hoje*, *Vence em N dias*, *Venceu dd/mm*, *Prazo dd/mm*, *Sem prazo*; nas finalizadas, *Entregue no prazo* / *Entregue com atraso*) e a inicial do responsável.
+- **Clique no card** (ou Enter): abre o **resumo** numa gaveta à direita, com status, prioridade, prazo e situação, responsável, solicitante e setor, categoria, datas, protocolo Voalle, descrição e o botão **Ver demanda completa**. Fecha com *X*, Esc ou clicando fora.
+- **Busca rápida** (título, nº, solicitante, protocolo): filtra na hora e atualiza os contadores. Não há filtro de responsável: o quadro já é só do usuário.
+- **Sem rolagem na página** (computador, a partir de 961px de largura e 560px de altura): as três colunas ocupam a altura da tela, e **cada coluna rola por dentro**, como as listas da *Organização pessoal*. No celular, a página rola normalmente e as colunas ficam lado a lado com rolagem horizontal.
+
+### 3.4 Dashboards
+Endereço: `/painel/dashboards` (menu *Dashboards*). Só as demandas **da equipe do usuário**, fora da lixeira. Código: [src/services/dashboards.js](src/services/dashboards.js) (métricas) e [src/services/graficos.js](src/services/graficos.js) (gráficos em SVG, sem biblioteca externa).
+
+- **Filtros** (numa linha acima dos gráficos; valem para indicadores, gráficos, quebras e lista):
+  - **Agrupamento:** **Semanal**, **Mensal** (padrão) ou **Anual**. Trocar o agrupamento já atualiza a tela; sem datas escolhidas, usa o período padrão dele (últimas 12 semanas, últimos 12 meses ou últimos 5 anos).
+  - **Período (De / Até):** datas livres. Datas invertidas são trocadas e, se o período passar de 60 pontos no gráfico (ex.: mais de 60 semanas no semanal), mostra os últimos 60 com um aviso.
+  - **Status:** Todos, Em aberto, Encerradas ou um andamento específico (Recebida, Em execução etc.).
+  - **Situação de entrega:** Todas, **Em dia**, **Atrasadas** ou Sem prazo.
+  - **Atendente:** Todos, **Sem atendente** ou uma pessoa (responsável pela demanda). A lista traz os atendentes e administradores da equipe e quem já foi responsável por demandas dela.
+  - **Limpar filtros** volta ao padrão. Uma linha abaixo dos filtros resume o que está aplicado.
+- **Situação de entrega de cada demanda:**
+  - **em dia** = encerrada até o dia do prazo, ou ainda aberta com prazo de hoje em diante;
+  - **atrasada** = encerrada depois do prazo, ou ainda aberta com o prazo vencido;
+  - **sem prazo** = não tem prazo.
+- **Regras:**
+  - **entregue** = demanda encerrada, contada na **data de conclusão** (fuso de São Paulo);
+  - **no prazo** = concluída até o dia do prazo; **atrasada** = concluída depois; **sem prazo** = não tinha prazo;
+  - o percentual *no prazo* considera só as entregas que tinham prazo.
+- **Indicadores:** entregues (e abertas no período), % entregues no prazo, entregues com atraso, tempo médio de entrega (dias da abertura à conclusão) e em aberto agora (com vencidas e as que vencem em breve).
+- **Gráficos:**
+  - **Tendência:** linhas de abertas × entregues por semana/mês/ano;
+  - **Entregas dentro do prazo e atrasadas:** colunas empilhadas (no prazo, atrasadas, sem prazo) por período;
+  - **Quebras das entregas do período:** por **setor do solicitante**, por **pessoa** (responsável), por **tipo de solicitação** (categoria principal) e por **subcategoria**. Cada uma mostra as 8 maiores (o resto vira *Outros*), com barras divididas em no prazo / atrasadas / sem prazo.
+- **Demandas do filtro:** tabela no fim da tela com as demandas abertas ou entregues no período que passam nos filtros (até 200, das mais recentes): número, título, solicitante e setor, prioridade, status, responsável, prazo e situação de entrega (ícone + texto). Clicar abre a demanda.
+- Passar o mouse mostra os números de cada período ou barra. Todo gráfico tem legenda e o link **Ver tabela** com os números.
+- Cores validadas para daltonismo (azul/laranja nas séries; verde/vermelho/cinza na situação do prazo, sempre com legenda). Funcionam no tema claro e no escuro.
+
+### 3.5 Organização pessoal
+Endereço: `/organizacao` (menu *Organização pessoal*), para **todos os perfis**. É um quadro estilo Trello **só do usuário**: ninguém mais vê ou mexe, nem o administrador. Não tem ligação com as demandas nem com a Voalle. Código: [src/services/organizacao.js](src/services/organizacao.js), [src/routes/organizacao.js](src/routes/organizacao.js) e [public/js/organizacao.js](public/js/organizacao.js).
+
+- **Primeiro acesso:** o quadro já vem com as listas *A fazer*, *Em andamento* e *Concluído* e 6 etiquetas coloridas sem nome. Tudo pode ser renomeado, recolorido ou apagado.
+- **Listas** (menu **⋯** no topo de cada lista): adicionar cartão, **renomear** (ou clicar no título), **cor da lista**, mover para a esquerda/direita, **arquivar** e **excluir** (apaga a lista e os cartões dela; pede confirmação). **Adicionar outra lista** fica no fim do quadro.
+- **Cartões:** **+ Adicionar um cartão** no pé da lista (Enter adiciona e o campo continua aberto para o próximo; Esc fecha). O **círculo** à esquerda do título marca/desmarca como **concluído** (aparece ao passar o mouse; fica verde e fixo quando concluído). No cartão aparecem as etiquetas, a data de entrega (com ícone e cor: atrasada, hoje/amanhã, concluída), descrição, nº de comentários, checklist (*feitos/total*) e os membros.
+- **Arrastar e soltar:** cartões mudam de ordem **e de lista** livremente; arrastando o **topo de uma lista**, a ordem das listas muda. Pelo teclado: com o cartão selecionado, **Alt + ↑/↓** muda a ordem e **Alt + ←/→** passa para a lista vizinha; **Enter** abre. No celular, use a lista no topo do cartão aberto para trocar de lista.
+- **Cartão aberto** (clique no cartão):
+  - no topo: **lista do cartão** (trocar move o cartão), **cor do cartão**, menu **⋯** (arquivar ou excluir) e fechar;
+  - **título** editável (Enter salva) e o círculo de concluído;
+  - botões **Adicionar**, **Etiquetas**, **Datas**, **Checklist** e **Membros**;
+  - **Etiquetas:** marcar/desmarcar, buscar, **criar** e **editar** (nome opcional + qualquer cor) e excluir (sai de todos os cartões);
+  - **Datas:** início e entrega (a entrega não pode ser antes do início);
+  - **Checklist:** itens com marcação, barra de progresso, editar e excluir item;
+  - **Membros:** marcar pessoas do sistema no cartão. É só uma marcação para a organização: **o cartão continua visível só para o dono**;
+  - **Descrição:** texto livre (Salvar/Cancelar aparecem ao alterar);
+  - **Comentários e atividade:** escrever comentários (o autor pode excluir) e, em **Mostrar detalhes**, ver a atividade automática (*adicionou este cartão a…*, *moveu de… para…*, *marcou como concluído*, data de entrega, checklist, membros, arquivou/restaurou). A escolha de mostrar ou ocultar fica guardada no navegador.
+- **Cores:** o cartão e a lista aceitam **qualquer cor**: paleta pronta, seletor de cor do sistema ou **código hexadecimal** (#RRGGBB), com prévia. O texto do cartão fica preto ou branco automaticamente, o que tiver mais contraste com a cor.
+- **Arquivados:** botão discreto **Arquivados (n)** no canto do topo. Abre uma gaveta com os cartões e as listas arquivados, com **Restaurar** e **Excluir** (de vez). Um cartão de lista arquivada só volta junto com a lista.
+- Cada alteração é salva na hora (sem botão de salvar) e o quadro é atualizado com o que está no banco. Em caso de erro, aparece um aviso no rodapé e o quadro volta ao estado salvo.
+
+---
+
+### 3.6 Tela da demanda
+Endereço: `/demandas/:id`. Quem é da **equipe da demanda** vê tudo; o **solicitante** vê descrição, dados, histórico (sem os eventos internos) e a caixa de comentário.
+
+**Sem rolagem na página (computador, a partir de 961px × 560px):** a página não rola. Tudo fica visível de cara e a rolagem fica **dentro** das áreas:
+- **Descrição:** começa **recolhida** (3 linhas, com um esmaecido no fim). O botão **Mostrar tudo / Mostrar menos** só aparece se o texto (ou as imagens) não couber. Aberta, ocupa no máximo 28% da altura da tela e rola por dentro.
+- **Histórico:** mostra o **mais recente em cima** (não precisa rolar para ver a última novidade) e o mais antigo, a abertura, no fim. Ocupa o espaço que sobra (no mínimo 300px) e **rola por dentro**. O título mostra quantos eventos há.
+- **Comentário:** fica no **topo** do cartão do histórico, logo acima do evento mais recente (texto, *Anexar imagens* ou colar um print com Ctrl+V, e *Enviar comentário*).
+- **Lateral:** cartões *Dados* e *Ações*. Se a tela for muito baixa, só a lateral rola.
+
+No celular (ou em janelas pequenas), a página volta a rolar normalmente, com as mesmas partes uma embaixo da outra.
+
+**Cartão Dados:** equipe, status, solicitante e setor (ou o selo *Sem solicitante*), quem registrou, responsável, prazo (e *Vencido*), categoria, prioridade (só a equipe), datas, **protocolo Voalle com a data do envio** e a situação da integração (*Só no sistema*, *Enviada*, *Falha no envio*, *Aguardando envio*). Sem solicitante, aparece o botão **Definir solicitante**.
+
+**Menu ⋯ do cartão Dados** (só aparece se houver alguma opção):
+| Opção | Quem vê | O que faz |
+|---|---|---|
+| **Alterar solicitante** | Equipe, quando a demanda já tem solicitante | Modal com solicitante, setor e motivo opcional (seção 4.1) |
+| **Reenviar para a Voalle (novo protocolo)** | Equipe, quando a demanda já tem protocolo | Pede confirmação (avisando que cria um protocolo **novo** e que o antigo continua na Voalle) e cria **outra** solicitação com os dados da triagem (seção 7.3) |
+| **Excluir demanda** | Admin da equipe | Modal com motivo e confirmação pelo número; move para a lixeira e **cancela a solicitação aberta na Voalle** (seção 4.6) |
+
+**Cartão Ações** (equipe):
+| Botão | O que faz |
+|---|---|
+| **Assumir demanda** | Só aparece se você não é o responsável. Você vira o responsável (seção 4.3) |
+| **Novo andamento** | Modal com status, mensagem, novo prazo e imagens (seção 4.4). Ao concluir sem protocolo na Voalle, pergunta se deseja integrar |
+| **Reabrir demanda** | No lugar do andamento, quando a demanda está encerrada. Modal com novo status e motivo (seção 4.5) |
+| **Triagem** | Modal com responsável, categoria, subcategoria, item, peso, prazo e *Precisa ir para a Voalle* (seção 4.2) |
+| **Apontamento** | Modal do **apontamento interno**: nota só da equipe, com imagens, sem e-mail (seção 5.1) |
+| **Enviar para a Voalle** | Sem protocolo. **Bloqueado até a triagem** (e sem solicitante): o botão fica desabilitado, com o motivo embaixo (*Faça a triagem primeiro…*). Depois da triagem, pede confirmação e cria a solicitação com os dados dela, **sem formulário** (seção 7.3). Depois de uma falha, vira *Tentar enviar à Voalle de novo* |
+| **Consultar status na Voalle** | Com protocolo: busca na Voalle o status, o progresso, a equipe e o responsável atuais, mostra na tela e registra no histórico (evento interno). Não muda nada na Voalle |
+
+Os modais abrem no meio da tela, fecham com *Cancelar*, Esc ou clique fora, e mantêm o que foi digitado enquanto a página não recarrega.
+
+## 4. Ciclo de vida de uma demanda
+
+### 4.1 Abertura
+1. O solicitante escolhe a **equipe** e preenche título e descrição. Se quiser, anexa **imagens**, no mesmo esquema dos comentários (seção 5.2). Elas aparecem no card **Descrição** da demanda.
+2. A demanda é criada para essa equipe com o status inicial **Recebida** (o primeiro tipo de andamento ativo que não encerra) e **sem responsável** (*Sem atendente*).
+3. Um evento **Abertura** entra no histórico, com o nome da equipe.
+4. **Só os membros da equipe escolhida** recebem o e-mail **Nova demanda**.
+5. Na mesma hora, o sistema **abre o protocolo na Voalle** (seção 7.2), e a mensagem de confirmação já mostra o número. Se a Voalle falhar, a demanda é criada assim mesmo, e a equipe vê a falha no histórico e pode enviar pelo botão *Enviar para a Voalle*.
+
+**Atendimento registrado pelo atendente** (atendentes e admins): em *Abrir chamado*, a opção **Registrar um atendimento meu** serve para quando alguém pede algo direto ao atendente (telefone, corredor, WhatsApp).
+- **Solicitante:** uma **pessoa cadastrada** (o setor do cadastro já vem preenchido e pode ser trocado), **Outra pessoa (não cadastrada no sistema)**, digitando o nome, ou **Sem solicitante (definir depois)**, quando ainda não se sabe quem vai ficar como solicitante.
+- **Setor do solicitante:** obrigatório (opcional em *Sem solicitante*); é o setor que vale na demanda, no e-mail, na Voalle e no dashboard *Por setor*.
+- A demanda fica na **equipe do atendente**, com **ele como responsável** (entra direto no *Meu Kanban* dele), status inicial *Recebida*. Categoria, prioridade e prazo são definidos depois, na triagem.
+- **Enviar para a Voalle** (marcado por padrão): abre o protocolo na hora (seção 7.2). **Desmarcado**, a demanda fica **só no sistema** (aparece como *Integração: Só no sistema*), não vai para a Voalle nem ao reabrir.
+- Na Voalle, a solicitação fica no nome (CPF) do solicitante cadastrado; quando o solicitante é **de fora**, fica no CPF de **quem registrou**, e o nome de fora vai na descrição (*Solicitante: Nome – Setor*).
+- Pessoa cadastrada escolhida como solicitante vê a demanda em *Meus chamados* e recebe os e-mails. Pessoa de fora não recebe e-mail. Os dados mostram **Registrada por** com o nome do atendente.
+- Solicitantes não veem essa opção (se tentarem enviar, vira um pedido normal).
+
+**Sem solicitante (definir depois):** a demanda mostra o selo *Sem solicitante*. Ela fica **só no sistema**, mesmo com *Enviar para a Voalle* marcado, porque a Voalle precisa do CPF de quem pediu. Também não aparece em *Meus chamados* de quem registrou e não gera avisos nem e-mails de solicitante. Nos dashboards entra como *Sem solicitante* / *Sem setor*. Enquanto não houver solicitante, a Voalle não é chamada: o *Integrar e concluir* fica desabilitado e o envio manual é recusado.
+
+**Definir / alterar o solicitante** (equipe da demanda): em *Dados*, sem solicitante aparece o botão **Definir solicitante**; quando a demanda já tem solicitante, o botão some e a opção **Alterar solicitante** fica no menu **⋯** do cartão. Os dois abrem um diálogo com solicitante (cadastrado ou de fora), setor e **motivo (opcional)**.
+- Cada troca vira o evento **Solicitante alterado** no histórico, com *de → para* e o motivo.
+- A pessoa cadastrada escolhida é avisada e passa a ver a demanda em *Meus chamados*; a anterior deixa de ver. Pessoa de fora fica vinculada (e, na Voalle, no CPF) a quem fez a alteração.
+- **Voalle:** com protocolo, a troca vira um **relato** na solicitação (a API da Voalle não permite trocar o solicitante de uma solicitação já aberta). Sem protocolo, nada é enviado: quando a demanda for integrada, a solicitação já abre no nome do novo solicitante.
+- Escolher o mesmo solicitante e setor é recusado (*Nada foi alterado*).
+
+**Ao concluir uma demanda que não está na Voalle** (só no sistema, falha no envio ou sem protocolo), com a Voalle configurada, aparece a pergunta: *"Essa demanda não está integrada à Voalle. Deseja integrar?"*:
+- **Integrar e concluir:** abre a solicitação na Voalle com a descrição e o histórico, registra a solução como relato e **encerra** a solicitação lá (seção 7.4); a mensagem mostra o protocolo. Funciona mesmo com `VOALLE_ABERTURA_AUTOMATICA=false`, porque é um pedido explícito. Se a Voalle falhar, a demanda é concluída assim mesmo e o motivo aparece na mensagem e no histórico;
+- **Concluir só no sistema:** conclui sem Voalle;
+- **Cancelar:** volta para o formulário.
+
+### 4.2 Triagem (equipe)
+Define: **responsável** (só membros da **mesma equipe**, ou *Sem atendente*), **categoria**, **subcategoria** (opcional; a lista mostra só as da categoria escolhida), **item** (3º nível, opcional; o campo só aparece quando a subcategoria tem itens, como *Voalle › Problemas na Voalle › Sistema indisponível*), **peso** de 1 a 5, **prazo** (obrigatório, sempre definido pela equipe) e se a demanda **precisa ir para a Voalle**.
+
+- As categorias mostradas são as da equipe da demanda mais as comuns a todas as equipes. A categoria aparece completa na demanda, no histórico e na Voalle: *Categoria › Subcategoria › Item*.
+- A triagem pode ser refeita quantas vezes for preciso. Cada vez gera um evento.
+- A data da **primeira** triagem fica guardada em `triada_em`.
+- **"Precisa ir para a Voalle"** marcado numa demanda **sem protocolo**: ao salvar, a demanda é **enviada à Voalle na hora**, com os dados desta triagem (tipo pela categoria, prioridade pelo peso e o prazo; seção 7.3). O modal avisa isso embaixo do check. Se o envio falhar, a triagem fica salva, a mensagem mostra o motivo e a integração fica como *Falha no envio*. Sem solicitante, nada é enviado e a mensagem pede para definir o solicitante. Desmarcado, nada vai para a Voalle; o envio continua possível pelo botão.
+- O solicitante recebe o e-mail **Triagem feita** com responsável, prazo e link.
+- O **peso** só a equipe vê.
+- Se a demanda já estiver na Voalle e o **responsável mudar**, ele também é trocado na Voalle (ver 7.3).
+- O **último prazo** da triagem é o que vai para a Voalle no envio. A Voalle não permite mudar o prazo depois de aberta: se a triagem mudar o prazo após o envio, o sistema avisa.
+
+### 4.3 Assumir (equipe)
+Atalho para o atendente virar o responsável com um clique. Gera o evento "Assumiu a demanda". Se a demanda já estiver na Voalle, quem assumiu passa a ser o **responsável na Voalle**.
+
+### 4.4 Andamento (equipe)
+Escolhe o tipo de andamento, escreve uma mensagem ao solicitante e, se quiser, altera o prazo.
+
+- Tipos padrão: *Recebida, Em análise, Em execução, Aguardando solicitante, Encaminhada ao suporte* e **Concluída** (que **encerra** a demanda).
+- A mensagem é **obrigatória** em dois casos:
+  - **Encaminhada ao suporte** (qualquer tipo com "suporte" no nome): descreva o encaminhamento ao suporte de terceiros;
+  - **Concluída** (qualquer tipo que encerra): descreva a **solução**.
+
+  Esses textos entram na descrição enviada à Voalle e, se a demanda já estiver lá, viram **relatos automáticos** (ver 7.3).
+- Um tipo marcado como "encerra" fecha a demanda e grava `concluida_em`.
+- O status define a **coluna do Kanban** (seção 3.3). Ao mudar de status, a posição do card no Kanban é zerada (ele vai para o fim da nova coluna).
+- Demanda encerrada não aceita andamento. É preciso reabrir antes.
+- Ao usar "Encaminhada ao suporte" numa demanda sem protocolo, o sistema lembra de enviar para a Voalle.
+- O solicitante recebe o e-mail **Novo andamento** com status, prazo e link.
+
+### 4.5 Reabertura (equipe)
+Só para demandas encerradas. Exige o **novo status** (um que não encerre; o padrão é *Em análise*) e o **motivo**. Limpa `concluida_em`, gera o evento **Reabertura** e envia e-mail ao solicitante. A solução anterior deixa de valer: a próxima conclusão é que vai para a descrição da Voalle.
+
+### 4.6 Exclusão e lixeira (excluir: só administrador)
+Código: [src/services/lixeira.js](src/services/lixeira.js).
+
+**1. Mover para a lixeira.** No detalhe da demanda, o admin da equipe abre o menu **⋯** do cartão *Dados* e escolhe **Excluir demanda**. No modal, informa o **motivo**, digita o **número da demanda** e confirma.
+- A demanda **some de todas as telas** (painel, Meus chamados, link direto, imagens, Voalle).
+- **Voalle:** se a demanda tem uma solicitação **aberta** na Voalle, o sistema registra lá um relato *"DEMANDA EXCLUÍDA NO MAIS SYSTEM"* com o motivo e muda o status para **8 – Cancelamento** (`VOALLE_STATUS_CANCELAMENTO`, seção 12). O modal avisa antes. A mensagem final diz se a solicitação foi cancelada; o histórico interno guarda o resultado (*Cancelamento na Voalle*). Com `VOALLE_STATUS_CANCELAMENTO=0`, vai só o relato (o status não muda) e a mensagem avisa. Se a Voalle falhar, a demanda vai para a lixeira assim mesmo e a mensagem pede para cancelar por lá. Solicitação já **encerrada** na Voalle, ou demanda sem protocolo: nada é enviado.
+- O **histórico e as imagens continuam guardados**.
+- O solicitante recebe o e-mail **Demanda excluída** com o motivo.
+- As notificações ligadas a ela são apagadas, e o histórico registra a ida para a lixeira (apontamento interno).
+
+**2. Demandas > Excluídas.** A tela **Excluídas** (menu *Demandas › Excluídas*) tem duas partes, sempre só da **própria equipe**. **Atendentes e admins veem**; só o **admin** tem os botões de ação:
+
+| Parte | O que mostra | Ações |
+|---|---|---|
+| **Lixeira** | Demandas excluídas que ainda podem voltar: título, solicitante, protocolo Voalle, motivo, quem excluiu, quando, quantidade de eventos e imagens | **Restaurar**: volta exatamente como estava (histórico, imagens, status, responsável), registra "Demanda restaurada da lixeira" no histórico e avisa o solicitante por e-mail. **Excluir definitivamente** (com confirmação): apaga demanda, histórico, imagens (banco e disco) e notificações; não dá mais para restaurar. |
+| **Excluídas definitivamente** | Registro das demandas apagadas de vez: número, título, solicitante, protocolo, motivo, quem excluiu, quando e um resumo | **Remover do histórico** (com confirmação): apaga só o registro. |
+
+- Os logs de chamadas à Voalle são mantidos mesmo depois da exclusão definitiva (sem o vínculo com a demanda).
+- **A solicitação na Voalle nunca é apagada**: no máximo, é **cancelada** ao mover para a lixeira (acima). Restaurar a demanda **não reabre** a solicitação cancelada; se a demanda for reaberta depois, o sistema abre um protocolo novo (seção 7.4, *Reabertura*).
+- Demandas excluídas **antes da versão 1.9.0** foram apagadas de vez, e só existe o registro delas.
+
+Regras: excluir, restaurar, excluir definitivamente e remover registros são ações do **administrador**, e só nas demandas da **própria equipe**. Atendentes da equipe **consultam** as excluídas. Nenhuma equipe vê as excluídas de outra, e solicitantes não veem. O endereço antigo `/admin/excluidas` redireciona para o painel.
+
+### 4.7 Prazo vencido e avisos de prazo
+Uma demanda está **vencida** quando tem prazo, **não está encerrada** e o prazo é anterior a hoje (fuso de São Paulo). Está **perto do vencimento** quando o prazo é hoje ou nos próximos `PRAZO_AVISO_DIAS` dias (padrão **2**).
+
+**Avisos automáticos** (código: [src/services/prazos.js](src/services/prazos.js)): a cada **30 minutos** (e 15 segundos depois de o sistema iniciar) o sistema confere as demandas abertas e envia **notificação no sino + e-mail**:
+
+| Situação | Notificação |
+|---|---|
+| Prazo daqui a 1 a `PRAZO_AVISO_DIAS` dias | "Prazo de #N vence amanhã (dd/mm/aaaa)" ou "vence em N dias" |
+| Prazo hoje | "Prazo de #N vence hoje" |
+| Prazo passou (até 7 dias atrás) | "Prazo de #N venceu em dd/mm/aaaa" |
+
+- Quem recebe: o **responsável**; se a demanda não tiver responsável, **todos os membros da equipe** da demanda. O solicitante não recebe.
+- Cada aviso sai **uma única vez** por demanda, situação e prazo (tabela `avisos_prazo`). Se o prazo for **alterado**, os avisos valem de novo para o prazo novo.
+- Vencidas há mais de 7 dias não geram aviso (evita uma enxurrada de avisos de demandas antigas). Demandas encerradas ou na lixeira são ignoradas.
+- Os avisos não entram no histórico da demanda nem na Voalle.
+
+---
+
+## 5. Histórico, imagens e notificações
+
+### 5.1 Histórico, comentários e apontamentos
+Toda ação vira um **evento** com autor, data e hora (tabela `eventos`). Eventos internos aparecem com fundo verde-azulado e o selo **Só equipe**.
+
+| Evento | Quando | Visível ao solicitante? |
+|---|---|:-:|
+| Abertura | Demanda criada (com a equipe) | ✔ |
+| Triagem | Triagem salva (responsável, categoria, prazo) | ✔ |
+| Assumiu a demanda | Botão Assumir | ✔ |
+| Andamento | Novo andamento (pode ter imagens) | ✔ |
+| Comentário | Qualquer lado comenta (pode ter imagens) | ✔ |
+| Reabertura | Demanda reaberta | ✔ |
+| Enviada para a Voalle | Solicitação criada (com protocolo, tipo e prazo) | ✔ |
+| **Apontamento interno** | Nota da equipe (pode ter imagens). Fica **só no Mais System**: não vai para a Voalle nem gera e-mail | ✘ |
+| **Atualização na Voalle** | Responsável definido ou trocado, relato de suporte ou de solução registrado | ✘ |
+| **Falha no envio à Voalle** | Erro na criação ou numa atualização automática | ✘ |
+| **Consulta de status na Voalle** | Botão Consultar status | ✘ |
+
+- **Comentários** são vistos pelos dois lados e mandam e-mail para a outra parte.
+- **Apontamentos internos** são vistos só pela equipe e não mandam e-mail.
+
+### 5.2 Imagens nos comentários, apontamentos e andamentos
+Código: [src/services/anexos.js](src/services/anexos.js), [src/routes/anexos.js](src/routes/anexos.js) e [public/js/anexos.js](public/js/anexos.js).
+
+Envio:
+- Os formulários de **Abrir chamado**, **Comentar**, **Apontamento interno** e **Novo andamento** têm o botão **Anexar imagens**. Também dá para **colar um print (Ctrl+V)** direto no texto.
+- Até **10 imagens** por envio, nos formatos **JPG, PNG, GIF ou WEBP**, com até **`UPLOAD_MAX_MB`** cada (padrão 8 MB).
+- Cada imagem escolhida aparece em uma prévia, **uma abaixo da outra**, com o campo **"Descrição desta imagem"** e o botão **Remover**.
+- Descrições:
+  - **uma descrição para cada imagem**, no campo de cada prévia;
+  - **uma descrição só para todas**, no próprio texto do comentário/apontamento/andamento;
+  - ou as duas coisas.
+- Comentário e apontamento podem ser **só imagens**, sem texto. No andamento continuam valendo as regras da mensagem (seção 4.4).
+
+Exibição:
+- As imagens da **abertura** aparecem no card **Descrição**. As demais, no histórico, junto do evento correspondente.
+- As imagens aparecem **uma abaixo da outra**, em tamanho de leitura, com a descrição embaixo de cada uma. Clicar abre a imagem em tamanho real, em nova aba.
+
+Segurança:
+- O tipo é conferido pela **assinatura real do arquivo**, não só pela extensão. Um arquivo disfarçado de imagem é recusado.
+- Os arquivos são gravados com **nome aleatório** em `UPLOAD_DIR` (no Docker, volume `anexos`). Arquivos recusados ou não usados são apagados.
+- Cada imagem só é entregue (`/anexos/:id`) para quem pode ver o evento:
+  - o dono da demanda, exceto em apontamentos internos;
+  - a equipe da demanda.
+- Se o envio falhar (tipo inválido, tamanho, CSRF), **nada** é gravado: nem o evento (nem a demanda, na abertura), nem as imagens. Na abertura, o título e a descrição digitados continuam no formulário, e só as imagens precisam ser anexadas de novo.
+- As imagens **não** vão para a Voalle, porque a API não tem envio de anexos para solicitações. Vão só os textos.
+
+### 5.3 Central de notificações
+Código: [src/services/notificacoes.js](src/services/notificacoes.js) e [src/routes/notificacoes.js](src/routes/notificacoes.js).
+
+No topo de todas as telas há o **sino** com a **quantidade de notificações não lidas**. O número também aparece no título da aba do navegador e é atualizado sozinho a cada 60 s. Ao clicar no sino:
+- abre um menu com as notificações não lidas mais recentes, cada uma com o botão **Ir**;
+- tem a opção **Marcar todas como lidas** e o link **Ver todas as notificações**.
+
+A tela **Notificações** (`/notificacoes`) tem abas *Todas* e *Não lidas*. Em cada notificação:
+- **Ir para a demanda** (botão): abre a demanda e marca a notificação como lida;
+- marcar como lida ou não lida;
+- **excluir**.
+
+No topo da tela: **Marcar todas como lidas**, **Excluir lidas** e **Excluir todas**. As duas últimas pedem confirmação.
+
+Quem recebe (o **autor da ação nunca é notificado**, e eventos internos só chegam a membros da equipe da demanda):
+
+| Evento | Notificação | Quem recebe |
+|---|---|---|
+| Nova demanda | "Nova demanda #N: título" | Membros da equipe escolhida |
+| Triagem | "Você é o responsável pela demanda #N" | Novo responsável |
+| Triagem com prazo novo | "Prazo definido/alterado em #N: data" (ou "Demanda #N triada") | Solicitante e responsável |
+| Assumir | "Fulano assumiu a demanda #N" | Solicitante e responsável anterior |
+| Andamento | "Novo andamento em #N: status" (ou "Prazo alterado em #N: data") | Solicitante e responsável |
+| Comentário da equipe | "Novo comentário de Fulano em #N" | Solicitante e responsável |
+| Comentário do solicitante | "Novo comentário de Fulano em #N" | Responsável (ou a equipe, se não houver) |
+| Apontamento interno | "Apontamento interno de Fulano em #N" | Membros da equipe |
+| Reabertura | "Demanda #N reaberta" | Solicitante e responsável |
+| Envio à Voalle | "Demanda #N registrada na Voalle (protocolo X)" | Solicitante e responsável |
+| Falha na Voalle | "Falha na integração com a Voalle em #N" | Responsável (ou a equipe) |
+| Prazo perto do vencimento, hoje ou vencido | "Prazo de #N vence amanhã / vence hoje / venceu em..." (seção 4.7) | Responsável (ou a equipe) |
+
+O texto da notificação traz o início da mensagem e quantas imagens foram anexadas. As notificações são geradas automaticamente por `registrarEvento()`, na mesma transação do evento; os avisos de prazo são gerados pela verificação periódica (seção 4.7).
+
+---
+
+## 6. E-mails automáticos
+
+| Evento | Quem recebe | Conteúdo |
+|---|---|---|
+| Nova demanda | **Membros ativos da equipe escolhida** | Equipe, solicitante e setor, título, descrição |
+| Triagem feita | Solicitante | Responsável, prazo, status |
+| Novo andamento / reabertura / conclusão | Solicitante | Status, prazo, responsável, mensagem |
+| Novo comentário da equipe | Solicitante | Autor e comentário |
+| Novo comentário do solicitante | Responsável (ou a equipe da demanda, se não houver) | Autor e comentário |
+| Solicitação criada na Voalle | Solicitante | **Número do protocolo**, status, prazo |
+| Prazo perto do vencimento, hoje ou vencido (seção 4.7) | Responsável (ou a equipe da demanda, se não houver) | Demanda, prazo, responsável, status |
+| Demanda excluída | Solicitante | Demanda, equipe, quem excluiu, motivo, protocolo Voalle (o botão leva a *Meus chamados*) |
+
+- Todos os e-mails levam o botão **Abrir a demanda**, com o link direto (`APP_URL/demandas/:id`).
+- O assunto sempre começa com `[Demanda #N]`.
+- Sem `SMTP_HOST` no `.env`, os e-mails **não são enviados**: aparecem apenas no console como `[e-mail simulado]`. Isso é útil para testes.
+- Uma falha no envio de e-mail é registrada no console e **não** impede a ação do usuário.
+
+Código: [src/services/email.js](src/services/email.js).
+
+---
+
+## 7. Integração com a Voalle
+
+Código:
+- [src/services/voalle.js](src/services/voalle.js): chamadas à API;
+- [src/services/voalle-fluxo.js](src/services/voalle-fluxo.js): regras de CPF, descrição, responsável e relatos;
+- [src/routes/voalle.js](src/routes/voalle.js): telas.
+
+A integração usa a API oficial **"API's para Terceiros – ERPVoalle"** e abre na Voalle uma **solicitação Interna** (`opendetailedsolicitation`, `matrixType = 2`). Está configurada contra o ERP `erp.fortelmaisinternet.com.br`. **As duas equipes** (Sistemas e Marketing) podem usar. A abertura pode ser:
+- **automática**, para **toda** demanda, assim que é aberta (seção 7.2);
+- **pela triagem**: o check *Precisa ir para a Voalle* da triagem envia na hora quem ainda não tem protocolo (seção 4.2);
+- **manual**, pelo botão *Enviar para a Voalle* (seção 7.3), liberado só depois da triagem. É a forma usada nas demandas que ficaram só no sistema ou quando a abertura automática falhou.
+
+### 7.1 Endpoints usados
+
+| Operação | Método e caminho | Função |
+|---|---|---|
+| Token (OAuth `client_credentials`, scope `syngw`, com `syndata`) | `POST :45700/connect/token` | `obterToken()` |
+| Tipos de solicitação (só os **internos e ativos**) | `GET :45715/.../incidenttypespaged` | `listarTiposSolicitacao()` |
+| SLAs | `GET .../servicelevelagreementpaged` | `listarSlas()` |
+| Locais de atendimento | `GET .../companiesplacespaged` | `listarLocais()` |
+| Pessoa por CPF/CNPJ | `GET .../people/txid/{cpfCnpj}?includeNonClients=true` | `buscarPessoaPorDocumento()` |
+| **Abrir solicitação interna** | `POST .../opendetailedsolicitation` | `criarSolicitacao()` |
+| Situação da solicitação (equipe, responsável, status) | `POST .../projects/getsolicitationdata?assignmentId=` ou `?protocol=` | `consultarSolicitacao()` |
+| **Definir o responsável** (encaminha para a mesma equipe com o novo responsável) | `POST .../projects/solicitation/forward` | `definirResponsavel()` |
+| **Adicionar relato** (e encerrar, com status 4) | `POST .../projects/createsolicitationreport` | `adicionarRelato()` |
+| **Abertura simplificada** (só descrição e solicitante) | `POST .../opensolicitation` | `abrirSimplificada()` |
+| **Aplicar matriz** (tipo, SLA, prazo e GUT) | `POST .../solicitationmaintenance` | `manutencao()` |
+
+Base: `VOALLE_BASE_URL` = `https://<erp>:45715/external/integrations/thirdparty`.
+
+Regras da API que o sistema já trata:
+- Erros de negócio voltam com **HTTP 200** e `success: false`, e a mensagem da Voalle é mostrada ao atendente.
+- As listas são paginadas em **no máximo 100 registros por página**.
+
+### 7.2 Abertura automática (toda demanda)
+Assim que alguém abre uma demanda, de qualquer equipe, o sistema:
+1. busca o **solicitante pelo CPF** na Voalle;
+2. abre a solicitação de um destes dois jeitos:
+   - **equipe com tipo e SLA definidos** (*Cadastros > Equipes*): pela **"Nova Solicitação Interna – Detalhada"**, com o **título da demanda** no cabeçalho do protocolo (`Protocolo N - <título> - <solicitante>`). O SLA não pode ser Manual;
+   - **equipe sem tipo/SLA**: pela **"Nova Solicitação – Simplificado"**. Essa abertura **não tem campo de título**, então a Voalle mostra o **nome do tipo** no cabeçalho (ex.: "Demandas Gerais"); o título vai na descrição.
+
+   Na abertura simplificada, (`POST .../opensolicitation`), **só com a descrição e o solicitante**: o título (`Título: ...`) e o texto da demanda vão na descrição. **Sem tipo, SLA ou equipe**: o tipo e o local padrão vêm do parâmetro do ERP *Suíte > Configurações > Parâmetros > Service Desk > "Abre Solicitação – Via API"*;
+3. busca o `assignmentId` da solicitação (`getsolicitationdata`), necessário para o responsável e os relatos;
+4. grava o protocolo, registra *"Solicitação aberta automaticamente na Voalle"* no histórico e manda o e-mail com o protocolo ao solicitante. A mensagem na tela já mostra o protocolo.
+
+**O parâmetro do ERP precisa usar um tipo INTERNO.** Com um tipo externo, a Voalle recusa com *"Necessário informar um contrato ou etiqueta de serviço para abrir uma solicitação do tipo Externa"*. Sem o parâmetro, ela responde *"Parâmetros não configurados para abertura de solicitação."*, e o sistema registra a falha explicando o que configurar.
+
+Se algo falhar (CPF sem cadastro na Voalle, Voalle fora do ar etc.), a demanda é criada assim mesmo, a integração fica como *Falha no envio*, o motivo vai para o histórico interno, e a equipe envia depois pelo botão *Enviar para a Voalle*.
+
+**Quando a demanda NÃO abre sozinha** (fica **só no sistema**, com o selo *Só no sistema*):
+- **Setor sem abertura automática:** em *Cadastros > Setores*, o admin pode desmarcar **Abertura automática na Voalle** de um setor. Vale o **setor de quem pede**: no pedido normal, o setor do cadastro do solicitante; no atendimento registrado pelo atendente, o setor informado. A demanda é criada normalmente, mas não chama a Voalle. O histórico ganha um evento **interno** explicando o motivo, e o atendente que registrou é avisado na mensagem. O solicitante não vê nada sobre a Voalle. Para levar à Voalle, a equipe usa **Enviar para a Voalle** (seção 7.3) ou **Integrar e concluir** ao concluir. Reabrir também não envia sozinho. A regra vale para as demandas abertas **depois** da mudança: as que já existem continuam como estão;
+- **atendimento com "Enviar para a Voalle" desmarcado** ou **sem solicitante** (seção 4.1);
+- **desligada para todos:** `VOALLE_ABERTURA_AUTOMATICA=false` no `.env` (nesse caso as demandas ficam *Aguardando envio* / sem protocolo, e a equipe envia pelo botão).
+
+Nesses casos, ao concluir sem protocolo, o sistema pergunta se deseja integrar (seção 4.1).
+
+Detalhe técnico: a abertura simplificada responde `success: true` **mesmo em erro**, e o resultado real vem em `response.status` (`OK`/`ERROR`). O sistema confere esse campo e registra o erro no log.
+
+A partir daí, tudo segue a seção 7.4.
+
+### 7.3 Envio pela triagem (botão "Enviar para a Voalle" e check da triagem)
+**Para que serve:** criar a solicitação na Voalle para uma demanda que ainda não tem protocolo. **Não há formulário**: tudo o que a Voalle precisa já foi decidido na **triagem** (categoria, peso, prazo, responsável). Por isso o envio **só é liberado depois da triagem**. Normalmente a abertura é automática (seção 7.2); este envio é usado quando:
+- a abertura automática **falhou** (o botão vira *Tentar enviar à Voalle de novo*);
+- a demanda está **só no sistema** (setor sem abertura automática, atendimento com *Enviar para a Voalle* desmarcado) e você quer levá-la para a Voalle antes de concluir;
+- a abertura automática está desligada (`VOALLE_ABERTURA_AUTOMATICA=false`).
+
+**Duas formas de enviar** (as duas fazem o mesmo, em [src/services/voalle-fluxo.js](src/services/voalle-fluxo.js) → `enviarPelaTriagem()`):
+1. **Na triagem:** marcar **Precisa ir para a Voalle** e salvar. Sem protocolo, envia na hora.
+2. **Botão Enviar para a Voalle** (cartão *Ações*): pede confirmação e envia. Antes da triagem, o botão fica **desabilitado**, com o motivo embaixo; o servidor também recusa.
+
+**Bloqueios** (botão desabilitado e envio recusado): sem **triagem** (precisa de `triada_em`, categoria e prazo) ou **sem solicitante**. A Voalle também exige que o solicitante tenha **CPF** no cadastro e exista lá (senão, *Falha no envio* com o motivo).
+
+**Duplica a demanda?** **Não no sistema:** a demanda continua sendo uma só; o envio só grava nela o **protocolo** da Voalle e registra o evento *Enviada para a Voalle* no histórico. **Na Voalle**, cada envio cria **uma** solicitação. Por isso:
+- sem protocolo, o botão fica no cartão *Ações* (**Enviar para a Voalle**);
+- com protocolo, o envio só existe como **Reenviar para a Voalle (novo protocolo)**, no menu ⋯, com uma confirmação que avisa que será criado um protocolo **novo**. O reenvio **cria uma segunda solicitação** na Voalle: a demanda passa a apontar para o protocolo novo, o histórico guarda o anterior (*reenvio; protocolo anterior N*), e **a solicitação antiga continua aberta na Voalle** até alguém encerrá-la lá. Use só quando a primeira foi criada errada (tipo ou equipe errados, por exemplo).
+- Dois envios ao mesmo tempo para a mesma demanda são bloqueados.
+
+**Consultar status na Voalle** (com protocolo) só **lê** a solicitação: mostra status, progresso, equipe e responsável, e registra a consulta como evento interno. Não cria nem altera nada.
+
+| O quê | De onde vem | Enviado como |
+|---|---|---|
+| **Solicitante** | CPF do solicitante da demanda, buscado na Voalle (pessoa de fora: CPF de quem registrou; **sem solicitante**: o envio é bloqueado até definir) | `personId` |
+| **Tipo de solicitação** | **Da triagem:** o **código do tipo** (`voalle_tipo_codigo`) do nível de categoria mais específico que tiver (*item > subcategoria > categoria*, em *Cadastros > Categorias*). Sem código: o **tipo da equipe** (*Cadastros > Equipes*) e, por fim, `VOALLE_TIPO_PADRAO`. Código que não existe na Voalle: *Falha no envio* com o motivo | `incidentTypeId` |
+| **Prioridade** | **Do peso da triagem:** 1–2 Normal (0), 3 Média (1), 4–5 Alta (2) | `assignment.priority` |
+| **Prazo (SLA)** | **Da triagem:** SLA `VOALLE_SLA_PADRAO` (99 = Manual) com o **prazo da última triagem** (18h) | `serviceLevelAgreementId` + `assignment.finalDate` |
+| **Responsável** | Responsável da triagem (ou quem assumiu), pelo CPF. Sem responsável, a solicitação abre sem e recebe um quando alguém assumir | `responsibleId`, via encaminhamento logo após a abertura |
+| **Matriz** | Se a categoria tiver **código de matriz**, a matriz é aplicada logo depois (a Voalle recalcula tipo, SLA/prazo e GUT), como na triagem de uma demanda já enviada | "Realiza manutenção" |
+| **Descrição** | Demanda do solicitante, encaminhamentos ao suporte de terceiros e **solução** (se já concluída) | `assignment.description` |
+| Título | Título da demanda | `assignment.title` |
+| Local de atendimento | Local da equipe (*Cadastros > Equipes*) ou `VOALLE_LOCAL_PADRAO` | `assignment.companyPlaceId` |
+
+Fixos: `incidentStatusId = 1` (Abertura), `matrixType = 2` (Interna) e `report: {}` (a Voalle não aceita relato na abertura).
+
+Formato da descrição:
+```
+Demanda #12 – Mais System (equipe Sistemas (T.I))
+Solicitante: Bruna – Comercial
+Título: Ajuste no ERP
+
+DEMANDA DO SOLICITANTE:
+<texto que o solicitante escreveu>
+
+ENCAMINHADO AO SUPORTE DE TERCEIROS (05/12/2026 10:30 – Jeff):
+<mensagem do andamento "Encaminhada ao suporte">
+
+SOLUÇÃO (06/12/2026 15:10 – Jeff):
+<mensagem do andamento "Concluída">
+```
+
+Depois do envio:
+1. A Voalle devolve **protocolo** e **assignmentId**. O sistema:
+   - grava os dois na demanda (integração *Enviada*);
+   - registra no histórico *Enviada para a Voalle* com tipo, prioridade e prazo;
+   - define o **responsável** (encaminhamento para a mesma equipe, motivo `VOALLE_MOTIVO_ENCAMINHAMENTO`, status `VOALLE_STATUS_ENCAMINHAMENTO`);
+   - aplica a matriz da categoria, se houver;
+   - envia o e-mail com o protocolo ao solicitante.
+2. O ID Voalle de cada pessoa fica guardado no cadastro do usuário, para não buscar de novo. Se o CPF for alterado, ele é buscado outra vez.
+3. **Em caso de erro**, a mensagem da Voalle aparece na tela, a demanda fica com **Falha no envio** (evento interno com o motivo) e dá para tentar de novo pelo botão. Se só o responsável ou a matriz falharem, a solicitação continua criada, e o aviso aparece na tela e no histórico.
+
+### 7.4 Atualizações automáticas depois da abertura
+Com a demanda já na Voalle, aberta automaticamente ou manualmente, o sistema mantém a solicitação atualizada sozinho:
+
+| Ação no sistema | O que acontece na Voalle |
+|---|---|
+| Alguém **assume** a demanda, ou a triagem troca o responsável | O novo responsável (pelo CPF) passa a ser o **responsável** da solicitação |
+| **Triagem** | Se a categoria tiver **código de matriz da Voalle** (*Cadastros > Categorias*), o sistema aplica a matriz pela **"Realiza manutenção em solicitação"** (`solicitationmaintenance`), e a Voalle recalcula **tipo, SLA, prazo e GUT**. Vale a matriz do **nível mais específico** que tiver código: **item**, depois **subcategoria**, depois **categoria**. O relato da manutenção leva responsável, categoria completa, peso e prazo digitado. A matriz só é reaplicada quando muda. Sem matriz em nenhum nível, vai um **relato** "TRIAGEM" com essas informações |
+| **Comentário** (de qualquer lado) | **Relato** "COMENTÁRIO" com o texto (e a quantidade de imagens) |
+| **Andamento** comum | **Relato** "ANDAMENTO – status" com a mensagem e, se mudou, o novo prazo |
+| Andamento **Encaminhada ao suporte** | **Relato** "ENCAMINHADO AO SUPORTE DE TERCEIROS", mostrando que passou por suporte de terceiros |
+| Andamento **Concluída** | **Encerra a solicitação na Voalle**: relato "DEMANDA CONCLUÍDA – SOLUÇÃO" com a mensagem de como foi resolvido + **status 4 (Encerramento)**, com progresso 100% e data de conclusão. Configurável em `VOALLE_STATUS_CONCLUSAO` (4 padrão; 3 = Fechamento; 0 = só o relato) |
+| **Exclusão** (lixeira, admin) | Solicitação ainda aberta: relato "DEMANDA EXCLUÍDA NO MAIS SYSTEM" com o motivo + status **8 – Cancelamento** (`VOALLE_STATUS_CANCELAMENTO`; `0` = só o relato). Detalhes na seção 4.6 |
+| **Reabertura** | Se a solicitação **já foi encerrada** na Voalle (a API não reabre), o sistema **abre um novo protocolo**, com a referência ao anterior e o motivo, e coloca nele o responsável atual. Se ainda estava aberta, vai um relato "DEMANDA REABERTA – status" |
+
+- Os relatos são **assinados por quem fez a ação**, pelo CPF (`actAsPersonId`). Se essa pessoa não tiver usuário de sistema na Voalle (comum para solicitantes), a API recusa a assinatura, e o relato sai pelo usuário integrador, com o nome do autor no texto.
+- Os relatos são internos (`privateReport`) e não notificam ninguém (`notificationTarget = 0`). As imagens não vão; o relato informa quantas foram anexadas.
+- **Prazo:** não existe na API um campo para mudar a data final. O prazo na Voalle vem do SLA da **matriz** aplicada na triagem, e a data digitada na triagem vai no relato.
+- **Apontamentos internos** vão como relato **privado**. O endpoint "Adiciona Apontamento" (`solicitationnewnote`) não é usado porque ele publica o texto para o cliente.
+- No histórico interno ficam registrados só os relatos importantes: troca de responsável, suporte de terceiros e solução. Os demais ficam no log da Voalle (`voalle_logs`).
+- Se uma atualização falhar, a ação no sistema **continua valendo**. O aviso aparece na tela e fica no histórico como *Falha no envio à Voalle*, e dá para corrigir direto na Voalle.
+- **Limites da API:** não há como definir a data final diretamente, nem reabrir uma solicitação encerrada (por isso a reabertura gera um novo protocolo). A API também não lista as matrizes de categorização: os códigos precisam ser copiados do ERP.
+
+### 7.5 Proteções
+- **Duplicidade:** se a demanda já tem protocolo, um novo envio é **bloqueado**, a menos que o atendente use *Reenviar para a Voalle (novo protocolo)* e confirme. Dois envios simultâneos da mesma demanda também são bloqueados.
+- **Permissão:** só a equipe destino da demanda envia e consulta. O solicitante só vê o número do protocolo.
+- **Limite de uso:** listas (tipos, SLAs, locais) em cache de **10 minutos** (um tipo criado agora na Voalle pode levar até 10 minutos para ser reconhecido no envio). Nenhuma consulta periódica automática.
+- **Token:** guardado em memória até 60 s antes de expirar (validade de 3600 s). Se a Voalle responder 401, o token é renovado e a chamada é repetida **uma** vez.
+- **Log:** toda chamada vai para `voalle_logs`: data, quem enviou, demanda, operação, URL, o que foi enviado, resposta, HTTP, sucesso/erro. Campos com *senha, password, secret, token, authorization, syndata* são gravados como `***`, e listas grandes são resumidas. Para consultar, use a tabela `voalle_logs` no banco (filtrando por `demanda_id`).
+- **Timeout:** 20 s por chamada (`VOALLE_TIMEOUT_MS`).
+
+### 7.6 Requisitos no ERP Voalle
+Se a Voalle recusar com uma destas mensagens, o ajuste é no ERP ou no cadastro, não no código:
+
+| Mensagem | O que verificar |
+|---|---|
+| *O CPF ... não foi encontrado na Voalle* | Corrija o CPF em *Cadastros > Usuários*, ou cadastre a pessoa na Voalle. |
+| *Solicitante inválido para esta solicitação.* | No tipo de solicitação, ative **"Força Solicitante Interno"** (*Serviço / Cadastros / Solicitações – Tipos → Parâmetros → aba Abertura de Solicitação*) e confira se a pessoa é colaborador. |
+| *Usuário não pode atender este tipo de solicitação* | O **usuário integrador** precisa fazer parte da equipe de destino do tipo. |
+| *Responsável não encontrado* / *ACT_AS_UNRESOLVED* | A pessoa do responsável precisa ter **usuário de sistema ativo** vinculado na Voalle. |
+| *Não é possível abrir solicitação que necessite de checklist inicial* | O tipo exige checklist inicial. Escolha outro tipo. |
+| *Não foi informado Site / Ponto de Acesso...* | O tipo exige site ou ponto de acesso. Ainda não é suportado. Escolha outro tipo. |
+
+Para **desativar** a integração, deixe `VOALLE_BASE_URL` vazio. O bloco Voalle mostra então "Integração não configurada".
+
+---
+
+## 8. Cadastros
+
+Tela **Cadastros** (só admin), em `/admin`. O admin gerencia os cadastros de **todas** as equipes, mas só vê as demandas da própria.
+
+- **Usuários:** criar e editar na própria linha:
+  - nome, e-mail;
+  - **CPF** (obrigatório e único, com validação dos dígitos; identifica a pessoa na Voalle);
+  - perfil;
+  - **equipe que atende** (obrigatória para atendente/admin; solicitante fica sem equipe);
+  - setor;
+  - senha (redefinir, ou deixar vazio para manter).
+
+  O formulário de novo usuário tem rótulo em cada campo, com os obrigatórios marcados com `*` (Nome, **CPF**, E-mail, Senha inicial e Perfil). O CPF é formatado enquanto se digita (000.000.000-00). Se houver usuários ativos **sem CPF**, um aviso no topo da tela lista quem são.
+
+  **Excluir usuário** (ícone de pessoa riscada em cada linha, menos na própria conta, com confirmação): o usuário vai para a **Lixeira de usuários**, no fim da tela.
+  - perde o acesso na hora (a sessão aberta cai na próxima ação) e some de todas as listas;
+  - o **e-mail e o CPF ficam livres** para outro cadastro, e uma cópia fica guardada para a restauração;
+  - as demandas em que ele era o **responsável** voltam para *Sem atendente*, com um apontamento interno registrando isso;
+  - as demandas que ele abriu continuam existindo para a equipe, e as notificações dele são apagadas.
+
+  Na **Lixeira de usuários**:
+  - **Restaurar** devolve o acesso com o mesmo e-mail, CPF, senha, perfil e equipe. Se o e-mail ou o CPF tiver sido usado por outra pessoa nesse meio-tempo, o sistema avisa e não restaura. As demandas que voltaram para *Sem atendente* não voltam sozinhas para ele.
+  - **Excluir do histórico** apaga de vez. Sem nenhum registro (nunca abriu demanda, não aparece no histórico nem nos logs da Voalle), o cadastro é removido por completo. Com histórico, só o **nome** fica, como "Fulano (excluído)", para o histórico das demandas continuar legível.
+
+  Abaixo, **Usuários excluídos definitivamente** lista quem foi excluído do histórico, de qual modo, por quem e quando, com **Remover do histórico** em cada registro. Usuários excluídos antes da versão 1.10.0 já estão nessa lista, porque os dados deles foram apagados naquela época.
+
+  É aqui que o admin define quem atende o Marketing: perfil *Atendente* e equipe *Marketing*. A tabela mostra o ID Voalle já encontrado pelo CPF e marca **Sem CPF** quem ainda não tem. Desative em vez de excluir. O admin não pode desativar a própria conta nem tirar dela o perfil de administrador.
+- **Equipes:** criar, renomear e ativar/desativar. Mostra os atendentes ativos e as demandas abertas de cada uma. O admin não pode desativar a própria equipe. Logo abaixo, **Voalle – tipo e SLA da equipe** (opcional): com tipo e SLA, o protocolo abre pela abertura detalhada **com o título da demanda**; sem eles, abre pela simplificada, e a Voalle mostra o nome do tipo no lugar do título (seção 7.2).
+- **Setores:** criar, renomear e ativar/desativar. Mostra quantos usuários há em cada um. A coluna **Abertura automática na Voalle** (marcada por padrão, também no setor novo) define se as demandas de quem é do setor abrem a solicitação na Voalle na hora. Desmarcada, elas ficam **só no sistema** e o envio é manual (seção 7.2). Na *Nova demanda* (atendimento), esses setores aparecem como *(sem abertura automática na Voalle)*. Ao escolher um deles, o check *Enviar para a Voalle* é desmarcado e travado, com um aviso.
+- **Categorias:** até **3 níveis**: **categoria** principal (de **uma equipe** ou **de todas**), **subcategoria** e **item**. Subcategorias e itens herdam a equipe da categoria principal. Para criar, escolha em "Subcategoria de: ..." ou "Item de: Categoria › Subcategoria"; não existe 4º nível. Dá para renomear, trocar a equipe da principal (os filhos acompanham) e ativar/desativar. Itens inativos somem da triagem. Cada nível pode ter o **código da matriz da Voalle** e, opcionalmente, o **código do tipo de solicitação**, aplicados na triagem (seção 7.4). Os códigos vêm do ERP, porque a API não lista as matrizes.
+- **Tipos de andamento:** nome, ordem de exibição, **etapa no Kanban** (*Não iniciadas* ou *Em andamento*), **encerra a demanda** (sim/não) e ativo. Tipos que encerram vão sempre para *Finalizadas*. São comuns a todas as equipes.
+
+### Cadastros iniciais
+- **Equipes** (criadas pelo esquema): Sistemas (T.I) e Marketing.
+- **Setores:** Sistemas, Comercial, Atendimento, Financeiro, Customer Success.
+- **Tipos de andamento:** Recebida (1, Kanban: Não iniciadas), Em análise (2), Em execução (3), Aguardando solicitante (4), Encaminhada ao suporte (5) (estes no Kanban: Em andamento), Concluída (6, encerra; Kanban: Finalizadas).
+- **Categorias da equipe Sistemas (T.I)** (sem Câmeras), cadastradas automaticamente em [scripts/db-seed.js](scripts/db-seed.js): **8 categorias, 46 subcategorias e 9 itens**:
+  - **Chips:** Problema na portabilidade, Erro na ativação, Configuração de APN, Dados móveis não funcionam, Problema com SMS, Problema com ligações, Outro problema.
+  - **Watch TV:** Problema de acesso, Recuperação de acesso, Travamento na reprodução, Outro problema.
+  - **Native:** Ramal não funciona, Problema no áudio, Problema nas ligações, Configurar novo ramal, Alterar responsável pelo ramal, Alterar configuração de ramal, Outra solicitação ou problema.
+  - **Voalle:** Produtos e Serviços, Contratos, Solicitações / Ordens de Serviço, Faturamento, Cadastros, Parametrização de Rotinas, Verificação de Informações, Liberação de Rotina, Remoção de Acesso, Redefinição de Senha, Changelog, Verificação App Cliente e **Problemas na Voalle**, com os itens: Sistema lento ou instável, Sistema indisponível, Problema para acessar o sistema, Erro em Produtos e Serviços, Erro em Contratos, Erro em Solicitações / Ordens de Serviço, Erro no Faturamento, Erro em Cadastros, Erro em Outra Rotina.
+  - **Power BI:** Ajustes, Criação.
+  - **Relatórios:** Extração de Dados / Planilha, Consulta de Informações / Valores, Ajustes em Relatório, Correção de Dados.
+  - **Verificação Técnica:** TV, Totem, LEDs, PC, Periféricos, Impressora.
+  - **Sistemas Internos:** Implementação, Ajustes, Problemas.
+
+  O script só **insere o que falta**: o que for renomeado, desativado ou ganhar matriz em *Cadastros > Categorias* não é desfeito.
+
+  **Planilha de matrizes da Voalle.** A API da Voalle não lista as matrizes de categorização, então os códigos precisam ser copiados do ERP. O roteiro do que criar na Voalle (61 categorias, sendo 2 compartilhadas: *Outro problema* e *Ajustes*; 54 matrizes essenciais e 9 de reserva), com códigos sugeridos começando por `TI.`, está em [docs/voalle-categorias-a-criar.txt](docs/voalle-categorias-a-criar.txt). Para preencher todos de uma vez:
+  1. A planilha [docs/categorias-voalle.csv](docs/categorias-voalle.csv) (abre no Excel) tem uma linha por categoria/subcategoria/item ativa, com as colunas *Código da matriz Voalle* e *Código do tipo Voalle (opcional)*. Para gerar de novo, com as categorias atuais: `docker compose exec -T app node scripts/exportar-categorias.js > docs/categorias-voalle.csv`.
+  2. Preencha os códigos. Não altere a coluna *ID*. Célula vazia = sem código. O tipo só vale junto com a matriz.
+  3. Importe ([scripts/importar-matrizes.js](scripts/importar-matrizes.js)). O primeiro comando só mostra o que mudaria, sem gravar:
+     ```bash
+     docker compose cp docs/categorias-voalle.csv app:/tmp/categorias-voalle.csv
+     docker compose exec -T app node scripts/importar-matrizes.js /tmp/categorias-voalle.csv --simular
+     docker compose exec -T app node scripts/importar-matrizes.js /tmp/categorias-voalle.csv
+     ```
+     Aceita o CSV salvo pelo Excel com `;` ou `,`, e avisa sobre IDs que não existem mais e tipos sem matriz. O exemplo antigo *Geral › Outros* é desativado, se nenhuma demanda usar. As matrizes da Voalle ainda não foram criadas no ERP: enquanto isso, a triagem só registra o relato com a categoria.
+- **Administrador inicial:** criado com `ADMIN_NOME`, `ADMIN_EMAIL`, `ADMIN_SENHA` e `ADMIN_CPF` do `.env`, na equipe Sistemas (T.I), **só na primeira instalação**, quando ainda não existe nenhum administrador. Depois disso, os administradores são gerenciados em *Cadastros > Usuários*: o `.env` não recria ninguém, mesmo que o admin inicial seja renomeado, tenha o e-mail trocado ou seja excluído.
+
+O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplica nada nem altera o que já existe.
+
+---
+
+## 9. Tecnologia e estrutura de pastas
+
+- **Node.js 20+** com **Express 5**
+- **PostgreSQL** (driver `pg`)
+- Páginas em **EJS** renderizadas no servidor, com um pouco de JavaScript no navegador
+- Interface no padrão **Material Design** (o mesmo do MUI), recriado em CSS:
+  - paleta MUI (primária `#1976d2`) e fonte **Roboto**;
+  - ícones **Material Symbols**;
+  - **menu lateral** com submenus (Drawer), barra superior fina, cards, botões *contained/outlined*, chips, abas, tabelas, gaveta lateral (Kanban) e barra de progresso (LinearProgress);
+  - **regras de design** adaptadas da skill *taste-skill* (veja [CLAUDE.md](CLAUDE.md)): um sistema só de botões/cartões/espaços, movimento curto com propósito (hover sobe 1px, clique afunda), foco sempre visível, sem violeta, cor de situação sempre com texto/ícone e respeito ao *reduzir movimento*;
+  - gráficos em **SVG gerados no servidor** (sem biblioteca externa), com paleta validada para daltonismo;
+  - **tema claro e escuro**: cada pessoa escolhe no ícone de sol/lua da barra superior entre **Claro**, **Escuro** e **Automático** (segue o sistema operacional, o padrão). Muda na hora, sem recarregar, e fica salvo no cadastro (`usuarios.tema`), valendo em qualquer computador;
+  - **ícone da Mais Internet** ([public/img/icone.png](public/img/icone.png)) na aba do navegador (favicon), no atalho do celular, no topo das telas e no login. Para trocar, substitua esse arquivo.
+
+  A fonte e os ícones são servidos pelo próprio sistema (`/vendor/...`, pacotes `@fontsource/roboto` e `material-symbols`), então funcionam sem internet.
+- Upload de imagens com `multer`
+- **MCP do Material UI** configurado em [.mcp.json](.mcp.json) (`@mui/mcp`): dá ao assistente de código (Claude Code) acesso à documentação oficial do MUI. O Claude Code pede para aprovar o servidor na primeira vez que abre o projeto. Os componentes MUI de verdade são para React. Se a interface migrar para React no futuro, o MCP já estará pronto.
+- Sessão em `express-session` gravada no PostgreSQL (`connect-pg-simple`)
+- Senhas com `bcryptjs`, e-mails com `nodemailer`, e `fetch` nativo para a API da Voalle
+
+```
+.
+├── Dockerfile                 # Imagem do sistema
+├── docker-compose.yml         # Banco + sistema (docker compose up -d --build)
+├── .mcp.json                  # MCP do Material UI para o Claude Code
+├── db/schema.sql              # Tabelas (idempotente)
+├── docs/ROTEIRO.md            # Roteiro original do projeto
+├── docs/categorias-voalle.csv # Planilha das categorias × matrizes da Voalle
+├── docs/voalle-categorias-a-criar.txt # O que criar na Voalle: categorias e matrizes, com códigos sugeridos
+├── scripts/
+│   ├── db-schema.js           # npm run db:schema
+│   ├── db-seed.js             # npm run db:seed (cadastros iniciais)
+│   ├── local.js               # npm run local (PostgreSQL embutido + sistema)
+│   ├── exportar-categorias.js # Planilha das categorias para preencher as matrizes da Voalle
+│   ├── importar-matrizes.js   # Importa os códigos de matriz/tipo da planilha
+│   └── check.js               # npm run check (verificação sem banco)
+├── src/
+│   ├── server.js              # Sobe o servidor
+│   ├── app.js                 # Express: sessão, CSRF, rotas, erros
+│   ├── db.js                  # Pool do PostgreSQL + transação
+│   ├── helpers.js             # Formatação de datas, rótulos, perfis, prioridade e situação do prazo
+│   ├── middleware/
+│   │   ├── auth.js            # Carrega o usuário; exigirLogin/Equipe/Admin
+│   │   └── csrf.js            # Token CSRF em todo POST
+│   ├── routes/
+│   │   ├── auth.js            # Login, logout, Minha conta
+│   │   ├── demandas.js        # Nova, Minhas, Detalhe, triagem, andamento...
+│   │   ├── painel.js          # Demandas da equipe: lista, Kanban, Dashboards, Excluídas
+│   │   ├── voalle.js          # Envio à Voalle (pela triagem) e consulta de status
+│   │   ├── notificacoes.js    # Central de notificações
+│   │   ├── organizacao.js     # Organização pessoal (quadro privado estilo Trello)
+│   │   ├── anexos.js          # Entrega das imagens (com checagem de acesso)
+│   │   └── admin.js           # Cadastros
+│   └── services/
+│       ├── demandas.js        # Consultas de demandas, equipe, categorias
+│       ├── eventos.js         # Histórico (gera as notificações)
+│       ├── notificacoes.js    # Quem recebe cada notificação
+│       ├── anexos.js          # Upload e validação das imagens
+│       ├── email.js           # E-mails automáticos
+│       ├── prazos.js          # Avisos de prazo (verificação a cada 30 min)
+│       ├── dashboards.js      # Métricas dos dashboards
+│       ├── graficos.js        # Gráficos em SVG (linhas e colunas)
+│       ├── organizacao.js     # Listas, cartões, etiquetas, checklist e comentários (sempre do próprio usuário)
+│       ├── voalle.js          # Chamadas à API da Voalle
+│       └── voalle-fluxo.js    # Regras: CPF, descrição, responsável, relatos
+├── views/                     # Telas EJS (partials/, admin/)
+├── public/                    # CSS (tema Material), JS do navegador (app.js: menu e carregamento; kanban.js; graficos.js; organizacao.js) e img/icone.png
+└── uploads/                   # Imagens anexadas (fora do Git; no Docker é o volume "anexos")
+```
+
+---
+
+## 10. Banco de dados
+
+| Tabela | Para quê | Campos principais |
+|---|---|---|
+| `equipes` | Equipes de atendimento (Sistemas (T.I), Marketing...) | `nome`, `ativo`, `voalle_tipo_id`, `voalle_sla_id`, `voalle_local_id` (tipo/SLA alternativos para a abertura na Voalle) |
+| `setores` | Setores da empresa | `nome`, `ativo`, `voalle_abertura_automatica` (padrão TRUE; FALSE = demandas do setor ficam só no sistema) |
+| `usuarios` | Pessoas que usam o sistema | `nome`, `email` (único), `senha_hash`, `cpf` (só dígitos, único), `excluido_em`/`excluido_por` (preenchido = na lixeira de usuários), `email_original`/`cpf_original` (cópia guardada enquanto está na lixeira), `apagado_em` (preenchido = excluído do histórico; só o nome ficou), `perfil` (`solicitante`/`atendente`/`admin`), `equipe_id` (equipe que atende; nulo para solicitante), `setor_id`, `voalle_pessoa_id` (achado pelo CPF), `ativo`, `tema` (`auto`/`claro`/`escuro`) |
+| `categorias` | Categorias, subcategorias **e itens** (3 níveis) | `nome`, `categoria_pai_id` (vazio = categoria; aponta para a categoria = subcategoria; aponta para a subcategoria = item), `voalle_matriz_codigo`, `voalle_tipo_codigo`, `equipe_id` (nulo = todas as equipes), `ativo` |
+| `tipos_andamento` | Status possíveis | `nome`, `ordem`, `encerra`, `etapa` (coluna do Kanban: `nao_iniciada`/`andamento`/`finalizada`), `ativo` |
+| `demandas` | Os pedidos | `equipe_id` (equipe destino), `voalle_matriz_aplicada`, `voalle_encerrada_em`, `excluida_em` / `excluida_por` / `motivo_exclusao` (preenchidos = na lixeira), `titulo`, `descricao`, `solicitante_id`, `responsavel_id` (nulo = Sem atendente), `categoria_id`, `subcategoria_id`, `item_id` (3º nível), `peso` (1–5), `prazo`, `status_id`, `encerrada`, `triada_em`, `concluida_em`, `criada_em`, `atualizada_em`, `precisa_voalle`, `voalle_protocolo`, `voalle_enviado_em`, `voalle_assignment_id`, `voalle_status_integracao` (`pendente`/`enviado`/`falha`), `kanban_posicao` (ordem do card na coluna do Kanban; vazio = depois dos organizados), `aberta_por` (quem registrou), `solicitante_externo` (nome de quem pediu, quando não é usuário; aí `solicitante_id` é quem registrou), `solicitante_setor_id` (setor informado na abertura; vale no lugar do setor do cadastro), `sem_voalle` (só no sistema), `sem_solicitante` (solicitante ainda não definido; `solicitante_id` guarda só quem registrou) |
+| `eventos` | Histórico | `demanda_id`, `autor_id`, `tipo`, `texto`, `dados` (JSON), `interno`, `criado_em` |
+| `voalle_logs` | Log da API Voalle | `demanda_id`, `usuario_id`, `operacao`, `metodo`, `url`, `requisicao`, `resposta`, `http_status`, `sucesso`, `erro`, `criado_em` |
+| `anexos` | Imagens de comentários, apontamentos e andamentos | `evento_id`, `demanda_id`, `arquivo` (nome aleatório no disco), `nome_original`, `mime`, `tamanho`, `legenda` (descrição da imagem), `ordem` |
+| `demandas_excluidas` | Registro das exclusões | `demanda_id`, `titulo`, `equipe_id`, `equipe_nome`, `solicitante_id`, `solicitante_nome`, `voalle_protocolo`, `motivo`, `resumo` (JSON), `excluida_por`, `excluida_em` |
+| `usuarios_excluidos` | Registro das exclusões de usuários | `usuario_id` (nulo se apagado por completo), `nome`, `perfil`, `equipe_nome`, `modo` (`apagado`/`historico_preservado`), `detalhes` (contagens), `excluido_por`, `excluido_em` |
+| `notificacoes` | Central de notificações | `usuario_id`, `demanda_id`, `evento_id` (vazio nos avisos de prazo), `tipo` (tipo do evento ou `prazo_proximo`/`prazo_hoje`/`prazo_vencido`), `titulo`, `texto`, `lida`, `criada_em` |
+| `avisos_prazo` | Avisos de prazo já enviados (um por demanda, tipo e prazo) | `demanda_id`, `tipo` (`prazo_proximo`/`prazo_hoje`/`prazo_vencido`), `prazo`, `avisado_em` |
+| `org_listas` | Listas da Organização pessoal (privadas) | `usuario_id`, `titulo`, `cor`, `posicao`, `arquivada_em` |
+| `org_cartoes` | Cartões da Organização pessoal | `usuario_id`, `lista_id`, `titulo`, `descricao`, `cor`, `posicao`, `concluido`, `inicio`, `prazo`, `arquivado_em` |
+| `org_etiquetas` / `org_cartao_etiquetas` | Etiquetas do quadro (nome opcional + cor) e as marcadas em cada cartão | `usuario_id`, `nome`, `cor` / `cartao_id`, `etiqueta_id` |
+| `org_cartao_membros` | Pessoas marcadas no cartão (só informativo) | `cartao_id`, `usuario_id` |
+| `org_checklist` | Itens da checklist do cartão | `cartao_id`, `texto`, `feito`, `posicao` |
+| `org_atividades` | Comentários e atividade automática do cartão | `cartao_id`, `usuario_id`, `tipo` (`comentario`/`atividade`), `texto` |
+| `session` | Sessões de login | (gerida pelo `connect-pg-simple`) |
+
+Tipos de evento aceitos: `abertura`, `triagem`, `assumir`, `andamento`, `comentario`, `apontamento`, `reabertura`, `voalle_envio`, `voalle_falha`, `voalle_status`, `voalle_sync`.
+
+**Alterações de esquema:** acrescente ao **final** de `db/schema.sql` com comandos idempotentes (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS ...`), rode `npm run db:schema` e documente aqui.
+
+---
+
+## 11. Instalação e execução
+
+### ⭐ Forma recomendada: Docker
+Tudo roda em dois contêineres ([docker-compose.yml](docker-compose.yml)):
+- **`db`**: PostgreSQL 17, com os dados no volume `pedidos-sistemas_dados_banco`;
+- as imagens anexadas ficam no volume `pedidos-sistemas_anexos`;
+- **`app`**: o sistema ([Dockerfile](Dockerfile)). A cada início, aplica o esquema e o seed, sem duplicar nada.
+
+Pré-requisito: **Docker Desktop** aberto. No `.env`, defina `POSTGRES_PASSWORD` **antes** da primeira subida (veja a seção 12).
+
+| Ação | Comando (na pasta do projeto) |
+|---|---|
+| **Subir** (primeira vez ou depois de alterar o código) | `docker compose up -d --build` |
+| **Parar** (os dados ficam guardados) | `docker compose down` |
+| Reiniciar só o sistema | `docker compose restart app` |
+| Ver o que está rodando | `docker compose ps` |
+| Ver os logs (e os e-mails simulados) | `docker compose logs -f app` |
+| Backup do banco | `docker compose exec -T db pg_dump -U pedidos mi_pedidos > backup.sql` |
+| Backup das imagens | `docker compose cp app:/app/uploads ./backup-uploads` |
+| Restaurar backup | `docker compose exec -T db psql -U pedidos mi_pedidos < backup.sql` |
+| ⚠️ Apagar **tudo**, inclusive o banco | `docker compose down -v` |
+
+Também dá para ligar, desligar e ver os logs pela tela do **Docker Desktop** (grupo *pedidos-sistemas*).
+
+- Os contêineres usam `restart: unless-stopped`: quando o Docker Desktop abre, o sistema sobe sozinho, a menos que tenha sido parado com `down`. Para subir junto com o Windows, ative *Start Docker Desktop when you sign in* nas configurações do Docker Desktop.
+- O sistema fica em `http://localhost:4000` e, na rede, em `http://IP-DO-PC:4000`. A porta do PC pode ser trocada com `PORTA_EXTERNA` no `.env`. O banco **não** é exposto fora do Docker.
+- Dentro do Docker, `DATABASE_URL`, `HOST` e `PORT` são definidos pelo compose. Os demais valores vêm do `.env`.
+- Mudou o `.env`? Rode `docker compose up -d` para recriar o contêiner com os novos valores.
+
+### Alternativa sem Docker: rodar local sem instalar PostgreSQL
+Para desenvolvimento e testes nesta máquina, com Node.js 20+:
+
+```bash
+npm install
+npm run local        # Ctrl+C para parar
+```
+
+O `npm run local` ([scripts/local.js](scripts/local.js)):
+- sobe um **PostgreSQL embutido** (pacote `embedded-postgres`) na porta do `DATABASE_URL` (54329 no `.env` local);
+- guarda os dados na pasta `.pgdata/`, que fica fora do Git e se mantém entre execuções. Apagar a pasta zera o banco;
+- aplica o esquema, roda o seed e sobe o sistema em `http://localhost:4000`.
+
+Login inicial: `ADMIN_EMAIL` / `ADMIN_SENHA` do `.env`. Os e-mails aparecem no console, e a Voalle fica desligada.
+**Não use em produção.**
+
+### Acessar pela rede (outros PCs)
+O servidor escuta em **todas as interfaces** e, ao iniciar, mostra o endereço de rede (`Na rede: http://IP:4000`). Para os colegas acessarem:
+
+1. **Libere a porta 4000 no Firewall do Windows** do PC que roda o sistema. Faça isso uma vez, num PowerShell **como administrador**:
+   ```powershell
+   New-NetFirewallRule -DisplayName "Pedidos Sistemas (porta 4000)" -Direction Inbound -Protocol TCP -LocalPort 4000 -Action Allow -RemoteAddress LocalSubnet
+   ```
+   `LocalSubnet` libera só para a rede local. Para remover: `Remove-NetFirewallRule -DisplayName "Pedidos Sistemas (porta 4000)"`.
+2. No `.env`, coloque o IP do PC em `APP_URL` (ex.: `http://172.20.101.5:4000`), para os links dos e-mails funcionarem para todos.
+3. Reinicie (`docker compose up -d`, ou `Ctrl+C` e `npm run local`) e passe aos colegas o endereço `http://IP-DO-PC:4000`.
+
+Cuidados:
+- O IP pode mudar se o PC pegar outro endereço por DHCP. Para uso contínuo, peça um IP fixo/reserva ou use o servidor interno.
+- O sistema só fica disponível enquanto o PC estiver ligado e o comando estiver rodando.
+- O banco (porta 54329) continua acessível só pela própria máquina.
+- Para aceitar conexões **apenas** do próprio PC, use `HOST=127.0.0.1` no `.env`.
+
+### Instalação normal (servidor)
+Pré-requisitos: **Node.js 20+** e **PostgreSQL 13+**.
+
+```bash
+# 1. Dependências
+npm install
+
+# 2. Configuração
+cp .env.example .env        # e edite os valores (veja a seção 12)
+
+# 3. Banco (crie o banco vazio antes, ex.: createdb mi_pedidos)
+npm run db:setup            # = db:schema + db:seed
+
+# 4. Rodar
+npm start                   # produção
+npm run dev                 # desenvolvimento (reinicia ao salvar)
+```
+
+Acesse `http://localhost:4000` e entre com o `ADMIN_EMAIL` e o `ADMIN_SENHA` do `.env`.
+
+### Colocar em uso (passo 11 do roteiro)
+1. Em **Cadastros > Usuários**, crie os atendentes (Jeff e Vann, perfil *Atendente*) e os solicitantes de cada setor.
+2. Cadastre as categorias e subcategorias oficiais.
+3. Configure o SMTP real e `APP_URL` com o endereço do servidor interno.
+4. Atrás de HTTPS, use `COOKIE_SECURE=true`.
+5. Troque a senha do admin inicial em **Minha conta**.
+6. Divulgue o link para os setores.
+
+---
+
+## 12. Configuração (.env)
+
+Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no código nem envie o `.env` para o Git (ele está no `.gitignore`).
+
+| Variável | Para quê |
+|---|---|
+| `PORT` | Porta HTTP (padrão 4000) |
+| `UPLOAD_DIR` | Pasta das imagens anexadas (vazio = `./uploads`; no Docker, `/app/uploads`) |
+| `UPLOAD_MAX_MB` | Tamanho máximo de cada imagem em MB (padrão 8) |
+| `PRAZO_AVISO_DIAS` | Quantos dias antes do vencimento a equipe é avisada (sino + e-mail) e o prazo aparece como *vence em breve* (padrão 2; 0 = só no dia) |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` | Usuário e senha do banco criado pelo Docker. Defina a senha **antes** da primeira subida: depois que o volume existe, trocar aqui não muda a senha do banco |
+| `PORTA_EXTERNA` | Porta do PC onde o sistema fica acessível no Docker (padrão 4000) |
+| `HOST` | Interface de escuta. Vazio = todas (acessível pela rede); `127.0.0.1` = só esta máquina |
+| `APP_URL` | Endereço público, usado nos links dos e-mails |
+| `SESSION_SECRET` | Segredo da sessão (texto longo e aleatório) |
+| `COOKIE_SECURE` | `true` quando estiver em HTTPS |
+| `DATABASE_URL` | Conexão PostgreSQL |
+| `ADMIN_NOME` / `ADMIN_EMAIL` / `ADMIN_SENHA` / `ADMIN_CPF` | Administrador inicial, criado **só na primeira instalação** (quando não existe nenhum admin) |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Envio de e-mails (sem `SMTP_HOST` = modo simulado) |
+| `VOALLE_BASE_URL` / `VOALLE_AUTH_URL` | Endereços da API (base vazia = integração desligada) |
+| `VOALLE_CLIENT_ID` / `VOALLE_CLIENT_SECRET` | Client Id/Secret do usuário **Integrador** (*Suíte / Configurações / Usuários*) |
+| `VOALLE_SYNDATA` | Chave da instalação (*Suíte / Configurações / Parâmetros > Integração/Mapa*) |
+| `VOALLE_SCOPE` | Escopo do token (padrão `syngw`) |
+| `VOALLE_TIMEOUT_MS` | Tempo máximo de cada chamada (padrão 20000) |
+| `VOALLE_TIPO_PADRAO` | Tipo de solicitação pré-selecionado (ex.: `1071` = SIS99 Demandas Gerais/Melhorias) |
+| `VOALLE_SLA_PADRAO` | SLA usado em toda solicitação (padrão `99` = Manual, envia o prazo da última triagem) |
+| `VOALLE_LOCAL_PADRAO` | Local de atendimento pré-selecionado (ex.: `1` = MAIS INTERNET) |
+| `VOALLE_MOTIVO_ENCAMINHAMENTO` | Motivo usado ao definir o responsável (padrão `1034` = ENC - Realizar Serviço) |
+| `VOALLE_STATUS_ENCAMINHAMENTO` | Status aplicado ao definir o responsável (padrão `2` = Andamento) |
+| `VOALLE_STATUS_CONCLUSAO` | Status aplicado na Voalle quando a demanda é concluída: `4` = Encerramento (padrão), `3` = Fechamento, `0` = só registra o relato da solução |
+| `VOALLE_STATUS_CANCELAMENTO` | Status aplicado na Voalle quando uma demanda com solicitação **aberta** é excluída (lixeira): `8` = Cancelamento (padrão); `0` = só registra o relato da exclusão, sem mudar o status |
+| `VOALLE_ABERTURA_AUTOMATICA` | `true` (padrão): toda demanda nova abre protocolo na Voalle. `false`: só pelo botão *Enviar para a Voalle* |
+
+---
+
+## 13. Segurança
+
+- Senhas com hash **bcrypt**; mínimo de 8 caracteres.
+- Login: sessão regenerada ao entrar e limite de **10 tentativas erradas a cada 15 minutos por IP**.
+- Cookie de sessão `httpOnly`, `sameSite=lax` e `secure` opcional. Duração: 10 horas.
+- **CSRF:** todo formulário POST leva um token da sessão. Sem ele, a requisição é recusada.
+- Permissões checadas **no servidor** em cada rota (não só escondendo botões).
+- Todo texto exibido é escapado pelo EJS (`<%= %>`), inclusive nos e-mails.
+- Consultas SQL sempre parametrizadas.
+- Imagens:
+  - aceitas só por **assinatura real** (JPG/PNG/GIF/WEBP), com limite de tamanho e quantidade;
+  - gravadas com nome aleatório;
+  - entregues com checagem de acesso e cabeçalhos `nosniff` e `Content-Security-Policy`.
+- Notificações: cada usuário só vê, abre e apaga as próprias.
+- Credenciais só no `.env`. Os logs da Voalle mascaram senhas e tokens.
+
+---
+
+## 14. Rotas (referência técnica)
+
+| Método | Rota | Acesso | Descrição |
+|---|---|---|---|
+| GET/POST | `/login` | público | Tela e envio do login |
+| POST | `/logout` | logado | Sair |
+| GET | `/conta` · POST `/conta/senha` | logado | Minha conta / trocar senha |
+| POST | `/conta/tema` | logado | Tema da interface (`tema` = `auto`/`claro`/`escuro`); com `Accept: application/json` responde JSON, senão volta à página |
+| GET | `/` | logado | Redireciona para Demandas da equipe (`/painel`) ou Meus chamados |
+| GET | `/demandas/nova` · POST `/demandas` | logado | Abrir chamado. Atendente/admin com `modo=atendimento`: `solicitante_id` (id, `externo` + `solicitante_nome` ou `nenhum`), `setor_id`, `enviar_voalle=on` |
+| POST | `/demandas/:id/solicitante` | equipe destino | Definir/alterar o solicitante: `solicitante_id` (id ou `externo` + `solicitante_nome`), `setor_id`, `motivo` (opcional). Evento `solicitante` + relato na Voalle |
+| GET | `/demandas/minhas` | logado | Meus chamados (`?status=&q=`) |
+| GET | `/demandas/:id` | dono/equipe destino | Detalhe |
+| POST | `/demandas/:id/comentarios` | dono/equipe | Comentário (multipart: `imagens` + `legenda_N`) |
+| POST | `/demandas/:id/apontamentos` | equipe destino | Apontamento interno |
+| POST | `/demandas/:id/triagem` | equipe destino | Triagem |
+| POST | `/demandas/:id/assumir` | equipe destino | Assumir |
+| POST | `/demandas/:id/andamento` | equipe destino | Novo andamento (`integrar_voalle=1` ao concluir uma demanda sem protocolo: integra à Voalle antes de encerrar) |
+| POST | `/demandas/:id/reabrir` | equipe destino | Reabrir |
+| GET | `/painel` | atendente/admin | Painel **da equipe do usuário** (`?responsavel=todos\|sem\|<id>&status=abertas\|vencidas\|encerradas\|todas\|<id>&q=`) |
+| GET | `/painel/kanban` | atendente/admin | Kanban **individual**: demandas da equipe em que o usuário é o responsável |
+| POST | `/painel/kanban/ordem` | atendente/admin | Salva a ordem de uma coluna (`ids=1,2,3`; só demandas da equipe de que o usuário é o responsável; responde JSON) |
+| GET | `/painel/dashboards` | atendente/admin | Dashboards **da equipe do usuário** (`?agrupamento=semanal\|mensal\|anual&de=AAAA-MM-DD&ate=AAAA-MM-DD&status=todos\|abertas\|encerradas\|<id do andamento>&entrega=todas\|em_dia\|atrasada\|sem_prazo&responsavel=todos\|sem\|<id do usuário>`; `periodo=` antigo ainda funciona) |
+| POST | `/voalle/demandas/:id/enviar` | equipe destino | Envio à Voalle com os dados da triagem (só depois da triagem; reenvio exige `confirmar_reenvio=on`). O GET antigo só redireciona para a demanda |
+| POST | `/voalle/demandas/:id/status` | equipe destino | Consulta de status |
+| GET/POST | `/admin/usuarios`, `/admin/usuarios/:id` | admin | Usuários |
+| GET/POST | `/admin/equipes`, `/admin/equipes/:id` | admin | Equipes |
+| GET/POST | `/admin/setores`, `/admin/setores/:id` | admin | Setores |
+| GET/POST | `/admin/categorias`, `/admin/categorias/:id` | admin | Categorias |
+| GET/POST | `/admin/andamentos`, `/admin/andamentos/:id` | admin | Tipos de andamento |
+| POST | `/demandas/:id/excluir` | admin da equipe destino | Move para a lixeira (`motivo` + `confirmacao` = nº da demanda) |
+| GET | `/painel/excluidas` | atendente/admin | Lixeira e excluídas definitivamente da equipe (`/admin/excluidas` redireciona para cá) |
+| GET | `/organizacao` | todos | Organização pessoal (cria as listas iniciais no primeiro acesso) |
+| GET | `/organizacao/estado` · `/organizacao/arquivados` · `/organizacao/cartoes/:id` | todos (só os próprios itens) | JSON: quadro, itens arquivados e comentários/atividade de um cartão |
+| POST | `/organizacao/:acao` | todos (só os próprios itens) | Alterações em JSON, com CSRF no cabeçalho `x-csrf-token`. Ações: `lista-criar`, `lista-renomear`, `lista-cor`, `lista-ordem`, `lista-arquivar`, `lista-restaurar`, `lista-excluir`, `cartao-criar`, `cartao-titulo`, `cartao-descricao`, `cartao-cor`, `cartao-datas`, `cartao-concluir`, `cartao-mover`, `cartao-arquivar`, `cartao-restaurar`, `cartao-excluir`, `cartao-etiqueta`, `cartao-membro`, `check-criar`, `check-marcar`, `check-editar`, `check-excluir`, `comentario-criar`, `comentario-excluir`, `etiqueta-criar`, `etiqueta-editar`, `etiqueta-excluir`. Devolve o quadro atualizado; item de outra pessoa = 404 |
+| POST | `/painel/excluidas/:id/restaurar` · `/painel/excluidas/:id/apagar` | admin da equipe | Restaurar / excluir definitivamente |
+| POST | `/painel/excluidas/registro/:id/remover` | admin da equipe | Remove registro de exclusão definitiva |
+| POST | `/admin/usuarios/:id/restaurar` · `/admin/usuarios/:id/apagar` | admin | Restaurar da lixeira / excluir do histórico |
+| POST | `/admin/equipes/:id/voalle` | admin | Tipo/SLA da equipe na Voalle (abertura com título) |
+| POST | `/admin/usuarios/excluidos/:id/remover` | admin | Remove registro de usuário excluído |
+| POST | `/admin/usuarios/:id/excluir` | admin (não a própria conta) | Move o usuário para a lixeira de usuários |
+| GET | `/notificacoes` (`?filtro=nao-lidas`) | logado | Central de notificações |
+| GET | `/notificacoes/contagem` | logado | Nº de não lidas (JSON, usado pelo sino) |
+| POST | `/notificacoes/:id/ir` | logado (dono) | Marca como lida e abre a demanda |
+| POST | `/notificacoes/:id/lida` · `/notificacoes/:id/excluir` | logado (dono) | Alterna lida / exclui |
+| POST | `/notificacoes/ler-todas` · `/excluir-lidas` · `/excluir-todas` | logado | Ações em massa |
+| GET | `/anexos/:id` | dono (se não interno) / equipe destino | Imagem anexada |
+
+---
+
+## 15. Testes e verificação
+
+- `npm run check`: carrega todos os módulos e renderiza **todas as telas** com dados de exemplo (perfil de equipe e de solicitante), incluindo Kanban e Dashboards. Não precisa de banco. Rode antes de cada entrega.
+- Versão 1.26.0 validada de ponta a ponta (38 verificações, com as 29 da 1.25): nome **Mais System** no título, no menu e no login; *Meus chamados* com o botão *Abrir chamado* e o menu sem o botão antigo; quem abre vê "Chamado #N aberto" e a equipe vê "Demanda #N"; apontamento interno não chama a Voalle e o solicitante não o vê; exclusão cancela com o status 8 por padrão. As suítes da 1.17 à 1.24 passaram de novo.
+- Versão 1.25.0 validada de ponta a ponta (PostgreSQL + Voalle simulada, 29 verificações): histórico com o mais recente em cima e comentário no topo; envio bloqueado sem triagem (botão e servidor); triagem sem o check não envia; botão envia com tipo pelo código da categoria, prioridade pelo peso e prazo da triagem; tipo da equipe quando a categoria não tem código; matriz aplicada depois do envio; código de tipo inexistente vira falha clara; check da triagem envia na hora; sem solicitante não envia; reenvio exige confirmação e cria protocolo novo; exclusão cancela a solicitação aberta (relato com motivo + status), só relato sem `VOALLE_STATUS_CANCELAMENTO`, não mexe em solicitação já encerrada nem em demanda sem protocolo, e exclui mesmo com falha na Voalle. No navegador (Edge, 1366×640): a página não rola, o histórico abre no topo com o evento mais recente, o botão aparece bloqueado com o motivo, sem erros de JavaScript. As suítes da 1.17 à 1.24 passaram de novo.
+- Versão 1.24.0 validada de ponta a ponta (PostgreSQL real + Voalle simulada, 15 verificações): opção no cadastro de setores (desligar, criar setor com e sem), pedido de setor sem abertura fica só no sistema sem chamar a Voalle, solicitante não vê nada da Voalle, evento interno para a equipe, botão de envio manual e tela de envio, atendimento em setor sem abertura fica só no sistema mesmo com o check marcado, aviso ao atendente, setor com abertura continua abrindo, *Integrar e concluir* leva à Voalle, religar volta a abrir. No navegador (Edge): tela de setores e, na nova demanda, o check desmarca/trava e o aviso aparece só no setor sem abertura, sem erros de JavaScript. As suítes da 1.20 a 1.22 passaram de novo.
+- Versão 1.23.0 validada no navegador (Edge, 3 tamanhos de tela: 1366×640, 1536×730 e 1920×950), com uma demanda de 19 eventos e descrição de 14 linhas e 14 cards no Kanban: a página **não rola** no Kanban nem na demanda, as colunas e o histórico rolam por dentro, todos os botões ficam visíveis, a descrição recolhe e expande sem fazer a página rolar, no celular a página rola normalmente, sem erros de JavaScript. As suítes da 1.19 a 1.22 passaram de novo.
+- Versão 1.22.0 validada de ponta a ponta (PostgreSQL real, 14 verificações): menu ⋯ só quando há o que mostrar (atendente sem solicitante não vê; admin vê Excluir), botão *Definir solicitante* só sem solicitante, *Alterar solicitante* no menu depois de definido, triagem/andamento/apontamento em modais, apontamento, triagem e exclusão pelos modais, tema padrão automático, troca por fetch (JSON) e sem JavaScript, tema inválido ignorado, tema por pessoa. No navegador (Edge): tema claro aplicado na hora e salvo, escuro fixo com o sistema operacional claro, menu ⋯, modais de excluir e triagem, pergunta de integração por cima do modal de andamento (o botão não fica travado em "Enviando..."), sem erros de JavaScript. As suítes da 1.20 e 1.21 passaram de novo.
+- Versão 1.21.0 validada de ponta a ponta (PostgreSQL real + Voalle simulada, 32 verificações): abertura sem solicitante (só no sistema mesmo com a Voalle marcada, fora de *Minhas demandas*, no Kanban), Voalle recusada sem chamar a API (automática, *Integrar e concluir* e envio manual), validações da troca (setor, nome de fora, só a equipe), definir sem motivo (evento, aviso e *Minhas demandas* da pessoa), trocar com motivo numa demanda com protocolo (relato com de/para e motivo, a anterior deixa de ver), troca sem mudança recusada, integrar depois de definido (CPF da pessoa), dashboard *Sem solicitante*. No navegador (Edge): opção *Sem solicitante* desliga a Voalle e torna o setor opcional, diálogo *Definir solicitante*, sem erros de JavaScript. As suítes da 1.16, 1.19 e 1.20 passaram de novo.
+- Versão 1.20.0 validada de ponta a ponta (PostgreSQL real + Voalle simulada, 28 verificações): opção só para equipe, validações (setor, nome de fora, solicitante), pessoa de fora sem Voalle (responsável, setor, *Só no sistema*, nada na Voalle), tela com *Registrada por* e a pergunta de integração, Kanban do atendente, busca pelo nome de fora, pessoa cadastrada com Voalle (CPF dela, setor informado na descrição, aparece em *Minhas demandas*), pessoa de fora com Voalle (CPF de quem registrou), solicitante não força o modo atendimento, concluir só no sistema, reabrir sem ir para a Voalle, **integrar e concluir** (protocolo, solução como relato e encerramento), dashboard por setor informado. No navegador (Edge): troca de modo, campo do nome de fora, diálogo ao concluir e integração, sem erros de JavaScript. As suítes da 1.16 a 1.19 passaram de novo.
+- Versão 1.19.0 validada de ponta a ponta (PostgreSQL real): cada atendente vê no Kanban só as demandas de que é responsável (as de outro atendente e as sem responsável não aparecem), assumir leva a demanda para o Kanban de quem assumiu, ninguém reordena demanda de outro responsável, solicitante continua sem acesso.
+- Versão 1.18.0 validada de ponta a ponta:
+  - servidor (PostgreSQL real, 47 verificações): menu e acesso de todos os perfis, listas e etiquetas iniciais sem duplicar, listas (criar, renomear, cor, ordem, arquivar, restaurar, excluir), cartões (criar, ordem, mover entre listas, título, descrição, cor, datas, concluir), etiquetas, membros, checklist, comentários e atividade, **privacidade** (outro usuário não vê, não edita, não move, não exclui, não lê comentários, não usa etiquetas nem listas alheias), CSRF, ação desconhecida, cores e datas inválidas, nada em demandas nem na Voalle;
+  - navegador (Edge, tema escuro, computador e celular): adicionar cartão, concluir pelo círculo, abrir cartão, mostrar detalhes, paleta e hexadecimal, etiquetas, datas, checklist até 100%, comentário, mover pela lista do topo, **arrastar cartão para outra lista**, **arrastar lista**, arquivados e restaurar, sem erros de JavaScript.
+- Versão 1.17.0 validada de ponta a ponta (PostgreSQL real): filtro por atendente (uma pessoa, sem atendente, combinado com situação de entrega, id de fora da equipe vira Todos), além das verificações da 1.16.0.
+- Versão 1.16.0 validada de ponta a ponta (PostgreSQL real, 17 verificações dos filtros do dashboard): sem filtro, em dia, atrasadas (entregues e abertas vencidas), sem prazo, status em aberto/encerradas/andamento específico/inválido, período personalizado, período longo, limite de 60 pontos com aviso, datas invertidas, anual, filtros combinados com quebras, lista só da janela e só da equipe, separação entre equipes.
+- Versão 1.15.0 validada de ponta a ponta (PostgreSQL real, 46 verificações):
+  - menu lateral por perfil (atendente, admin, solicitante), equipe no topo, barra de carregamento em todas as telas;
+  - Kanban: colunas pelo status (abertura, andamento, conclusão, mudança de etapa do tipo), separação entre equipes, ordem salva e respeitada, outra equipe não reordena, lista inválida/sem CSRF/solicitante recusados, posição zerada ao mudar de status, filtro *Só as minhas*, lixeira fora;
+  - avisos de prazo: amanhã (responsável), hoje e vencido (equipe, sem responsável), separação entre equipes, solicitante não recebe, sem repetição, novo aviso quando o prazo muda;
+  - dashboards: semanal/mensal/anual, indicadores, série de 12 meses, quebras, separação entre equipes, lixeira fora.
+
+  As suítes de lixeira/usuários, imagens e Voalle (1.10.0 parte 1 e 1.11.0) passaram de novo. Telas conferidas em captura (tema claro, escuro e celular).
+- Versão 1.11.0 validada de ponta a ponta (Voalle simulada, 24 verificações):
+  - toda demanda abre protocolo pela abertura simplificada (sem configurar a equipe), com solicitante, título e descrição, e busca o assignmentId;
+  - triagem aplica a matriz da subcategoria (com tipo) ou da categoria, sem reaplicar quando não muda;
+  - conclusão encerra com status 4 e a solução;
+  - reabertura depois de encerrada abre novo protocolo com referência e responsável;
+  - CPF sem cadastro e ERP sem parâmetro geram falha explicativa; o `success:true` com `status: ERROR` é tratado como erro; sem o parâmetro, o tipo/SLA alternativo da equipe é usado.
+
+  A suíte de imagens/notificações, a de imagens na abertura e a do painel/lixeira de usuários passaram de novo. O envio manual continua funcionando como alternativa.
+- Versão 1.10.0 validada de ponta a ponta:
+  - Excluídas no painel e lixeira de usuários, 28 verificações: aba com contador; atendente consulta sem botões; admin restaura, apaga e remove; separação entre equipes; usuário na lixeira perde o acesso e libera e-mail/CPF; restaurar devolve tudo (inclusive a senha); aviso quando o CPF foi reaproveitado; excluir do histórico nos dois modos;
+  - abertura automática e relatos (Voalle simulada), 24 verificações: configuração por equipe (SLA Manual recusado); abertura com solicitante pelo CPF, tipo, SLA, local e descrição; equipe sem automático não abre; relatos de comentário, triagem (com prazo e categoria), apontamento, andamento (com prazo), suporte, solução e reabertura; assinatura pelo integrador quando o autor não tem usuário de sistema; demanda criada mesmo com falha na Voalle.
+
+  As suítes de equipes/Voalle, imagens/notificações, imagens na abertura e lixeira de demandas (com os novos caminhos) passaram de novo.
+- Versão 1.9.0 (lixeira) validada de ponta a ponta com 30 verificações:
+  - a demanda some de todas as telas, das imagens e das ações, mas continua no disco;
+  - restaurar devolve o histórico e as imagens intactos;
+  - excluir definitivamente apaga tudo, inclusive no disco, e deixa o registro;
+  - remover registro (de demanda e de usuário);
+  - separação entre equipes em todas as ações.
+
+  As suítes de equipes/Voalle, imagens/notificações, exclusão de usuários e imagens na abertura passaram de novo.
+- Versão 1.8.0 validada de ponta a ponta:
+  - exclusão de usuários, 22 verificações: permissões; os dois modos; demandas voltando para *Sem atendente*; sessão derrubada; login bloqueado; CPF e e-mail reaproveitáveis; histórico legível; demandas da solicitante excluída seguem funcionando; sem reativação;
+  - imagens na abertura, 13 verificações: formulário; imagem inválida não cria demanda e mantém o texto; imagens no card Descrição sem repetir no histórico; permissões; notificação.
+
+  As suítes anteriores (equipes/Voalle, imagens/notificações, exclusão de demandas) foram rodadas de novo e passaram.
+- Versão 1.7.0 (exclusão) validada de ponta a ponta com 25 verificações:
+  - só o admin da própria equipe exclui; atendente, solicitante e admin de outra equipe não;
+  - motivo e confirmação obrigatórios, e nada é apagado quando faltam;
+  - demanda, histórico, imagens (banco e disco) e notificações apagados;
+  - log da Voalle preservado; registro com resumo; aba Excluídas separada por equipe.
+- Versão 1.6.0 validada de ponta a ponta (40 verificações) e, de novo, os 39 testes da 1.5.0, todos passando. A 1.6.0 cobre:
+  - imagens: várias por comentário, com descrição individual e ordem; só imagem; imagem em apontamento e andamento; acesso por permissão (solicitante não abre imagem interna, outra equipe não abre); recusa de arquivo disfarçado, tipo não aceito, tamanho acima do limite e falta de CSRF, sem deixar lixo no disco;
+  - notificações: cada tipo, autor nunca notificado, separação entre equipes, contador, botão Ir, ler todas, excluir uma, excluir lidas e excluir todas;
+  - fonte e ícones servidos localmente.
+- Versão 1.5.0 validada de ponta a ponta (PostgreSQL real + Voalle simulada, 39 verificações):
+  - CPF obrigatório, válido e único;
+  - equipes: solicitante escolhe a equipe; admin de Sistemas não vê nem abre demandas do Marketing; Marketing não vê, não atende e não envia demandas de Sistemas; responsável só da mesma equipe;
+  - Voalle: solicitante e responsável pelo CPF, prazo = última triagem (SLA Manual), descrição com demanda, suporte de terceiros e solução, troca de responsável ao assumir, relato da solução assinado pelo responsável, envio pelo Marketing, bloqueio quando o CPF não existe na Voalle.
+  - Também validado contra o ERP real (só leitura): token, tipos, SLAs, locais, busca de pessoa, consulta de protocolo e motivos/status de encaminhamento.
+- Fluxo completo validado na versão 1.0.0 com PostgreSQL real e uma Voalle simulada: login, permissões, cadastros, abertura, triagem, filtros do painel, prazo vencido, andamentos, comentários, apontamento oculto ao solicitante, envio à Voalle com falha, sucesso, renovação de token e bloqueio de duplicidade, consulta de status, log sem segredos, conclusão, reabertura, assumir, CSRF, troca de senha e destinatários dos e-mails.
+
+---
+
+## 16. Status do roteiro e próximas versões
+
+### Fase 1 – Sistema de demandas
+| Passo | Situação |
+|---|---|
+| 1. Tecnologia (Node + Express, PostgreSQL, EJS) | ✅ |
+| 2. Banco de dados | ✅ |
+| 3. Cadastros iniciais | ✅ (falta a lista oficial de categorias) |
+| 4. Login e permissões | ✅ |
+| 5. Telas do solicitante | ✅ |
+| 6. Telas da equipe | ✅ |
+| 7. Histórico (interno x público) | ✅ |
+| 8. SMTP e e-mails automáticos | ✅ (falta configurar o SMTP real) |
+| 9. Cadastros do admin | ✅ |
+| 10. Teste do fluxo completo | ✅ (ambiente de teste) |
+| 11. Implantação no servidor interno | ⏳ |
+
+### Fase 2 – Integração Voalle
+| Passo | Situação |
+|---|---|
+| 12. Credenciais e documentação da API | ✅ coleção oficial "API's para Terceiros" + credenciais do integrador |
+| 13. Testes das chamadas | ✅ token, listas, busca de pessoa e consulta testados no ERP real (só leitura) |
+| 14. Módulo `voalle.js` (token, erros) | ✅ ajustado à API real |
+| 15. Campos novos e tabela de log | ✅ |
+| 16. Tela de envio | ✅ (desde a v1.25.0, sem formulário: o envio usa os dados da triagem) |
+| 17. Protocolo no histórico e no e-mail | ✅ |
+| 18. Teste com solicitações reais de baixo risco | ⏳ próximo passo: abrir 1 solicitação de teste (exige CPFs cadastrados) |
+| 19. Sincronização automática de status | ⏳ (hoje há a consulta manual; `consultarSolicitacao()` já existe) |
+
+### Próximas versões
+- Anexos de outros tipos (PDF, planilhas) e imagens na abertura da demanda.
+- Interface em React com componentes MUI de verdade (o MCP do MUI já está configurado).
+- Indicadores ainda não incluídos nos dashboards: demandas enviadas à Voalle e exportação dos números para planilha.
+- Arrastar cards do Kanban no celular (hoje o arrastar é com mouse ou teclado; no celular a ordem continua visível e a ordenação pelo menu ⋮ funciona).
+
+Já entregues fora do roteiro original: Kanban da equipe, Dashboards (entregas por setor, pessoa, categoria, no prazo × atrasadas, tendência), avisos de prazo próximo/vencido e menu lateral (v1.15.0); filtros do dashboard por período, status e situação de entrega (v1.16.0) e por atendente (v1.17.0); Organização pessoal estilo Trello (v1.18.0); Kanban individual por responsável (v1.19.0); atendimento registrado pelo atendente, com opção de ficar só no sistema e integração ao concluir (v1.20.0); demanda sem solicitante e troca de solicitante com histórico e relato na Voalle (v1.21.0); ações da demanda em modais, menu ⋯ nos dados e tema claro/escuro escolhido por pessoa (v1.22.0); Kanban e demanda sem rolagem na página, com rolagem nas colunas e no histórico (v1.23.0); abertura automática na Voalle ligada/desligada por setor (v1.24.0); envio à Voalle pela triagem e cancelamento na Voalle ao excluir (v1.25.0); nome Mais System e Meus chamados / Abrir chamado (v1.26.0).
+
+---
+
+## Como manter este README
+
+Este arquivo é a **documentação oficial do funcionamento** do sistema. A cada alteração no código, no mesmo commit:
+
+1. Atualize as seções afetadas (telas, regras, e-mails, rotas, tabelas, `.env`, permissões...).
+2. Atualize o quadro de **status do roteiro** (seção 16), se for o caso.
+3. Acrescente uma linha no **Histórico de alterações** abaixo (data, versão e o que mudou).
+4. Atualize a data e a versão no topo.
+
+A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistente de código siga isso automaticamente.
+
+---
+
+## Histórico de alterações
+
+| Data | Versão | Alteração |
+|---|---|---|
+| 03/12/2026 | 1.26.0 | **Nome do sistema: Mais System** (título das páginas, menu, login, e-mails e textos enviados à Voalle). **Chamado × demanda:** quem pede **abre um chamado** e a equipe recebe uma **demanda**. *Minhas demandas* virou **Meus chamados**, *Nova demanda* virou **Abrir chamado**, e o botão de abrir saiu do menu lateral (fica só em *Meus chamados*). E-mails ao solicitante falam em "chamado". **Apontamento interno** fica só no Mais System: não vira mais relato na Voalle. **Cancelamento na Voalle:** `VOALLE_STATUS_CANCELAMENTO` passa a ter o padrão `8` (Cancelamento). |
+| 03/12/2026 | 1.25.0 | **Histórico da demanda com o mais recente em cima**, e a caixa de comentário no topo do cartão. **Envio à Voalle pela triagem:** o formulário de envio (tipo, prioridade, local, cliente) saiu; tipo vem do código da categoria (ou da equipe / `VOALLE_TIPO_PADRAO`), prioridade do peso e prazo da triagem. O botão *Enviar para a Voalle* fica bloqueado até a triagem (com o motivo) e envia direto, com confirmação; o check *Precisa ir para a Voalle* da triagem envia na hora; o reenvio do menu ⋯ confirma e envia direto. **Excluir cancela na Voalle:** a solicitação aberta recebe relato com o motivo e o status de cancelamento (nova variável `VOALLE_STATUS_CANCELAMENTO`). Removidos: tela `voalle-enviar`, `public/js/voalle.js`, rotas `/voalle/pessoas` e `/voalle/atualizar-listas`. |
+| 03/12/2026 | 1.24.0 | **Abertura automática na Voalle por setor:** em *Cadastros > Setores*, o admin marca/desmarca *Abertura automática na Voalle*. Demandas de setor desmarcado (setor do solicitante ou o informado no atendimento) ficam **só no sistema**, com evento interno explicando, e a equipe envia manualmente (*Enviar para a Voalle* ou *Integrar e concluir*). Na nova demanda, o setor aparece marcado e trava o check da Voalle. Banco: `setores.voalle_abertura_automatica`. |
+| 02/12/2026 | 1.23.0 | **Sem rolagem na página** (computador) no **Kanban** (cada coluna rola por dentro) e na **demanda**: descrição recolhível (*Mostrar tudo / Mostrar menos*), histórico com rolagem própria que abre no evento mais recente e com a caixa de comentário no rodapé, lateral compacta. **Voalle no cartão Ações** (*Enviar para a Voalle* ou *Consultar status*); o reenvio foi para o menu ⋯ como *Reenviar para a Voalle (novo protocolo)*; protocolo com a data do envio nos dados. README: nova seção 3.6 (tela da demanda) e explicação de para que serve o envio manual, por que não duplica a demanda e o que o reenvio faz na Voalle. |
+| 02/12/2026 | 1.22.0 | **Tela da demanda:** Triagem, Novo andamento/Reabrir e Apontamento interno viram botões no cartão *Ações* que abrem modais no meio da tela; menu **⋯** no cartão *Dados* com *Alterar solicitante* (o botão *Definir solicitante* só aparece sem solicitante) e *Excluir demanda* (o bloco de exclusão saiu da lateral e virou modal). **Tema claro/escuro/automático** escolhido no topo e salvo por pessoa (`usuarios.tema`, `POST /conta/tema`). Correções: o botão do andamento não fica mais travado em "Enviando..." ao cancelar a pergunta de integração à Voalle; a regra antiga de tipos de evento em `db/schema.sql` passou a aceitar `solicitante` (o esquema roda inteiro a cada início e falhava quando já havia trocas de solicitante gravadas). |
+| 02/12/2026 | 1.21.0 | **Sem solicitante e troca de solicitante:** na abertura do atendimento, opção *Sem solicitante (definir depois)* (fica só no sistema). Na demanda, *Definir/Alterar solicitante* (solicitante, setor e motivo opcional): evento *Solicitante alterado* no histórico, aviso à pessoa e relato na Voalle quando há protocolo. Banco: `demandas.sem_solicitante` e o tipo de evento `solicitante`. Importadas 46 demandas do quadro de tarefas do Vanderson (sem solicitante, status *Recebida*). |
+| 02/12/2026 | 1.20.0 | **Atendente registra demanda para si:** em *Nova demanda*, *Registrar um atendimento meu* com **solicitante** (cadastrado ou de fora) e **setor**, o atendente como responsável e o check **Enviar para a Voalle** (desmarcado = só no sistema). **Ao concluir** qualquer demanda sem protocolo na Voalle, a tela pergunta se deseja integrar (*Integrar e concluir* / *Concluir só no sistema*). Banco: `demandas.aberta_por`, `solicitante_externo`, `solicitante_setor_id`, `sem_voalle`. Dashboards e lixeira usam o nome/setor informados. |
+| 02/12/2026 | 1.19.0 | **Kanban individual:** *Demandas › Kanban* passa a mostrar só as demandas em que o usuário logado é o responsável (título *Meu Kanban*); sai o filtro de responsável; a ordem só pode ser alterada pelo responsável; *Ordem da equipe* virou *Minha ordem*. |
+| 02/12/2026 | 1.18.0 | **Organização pessoal** (menu para todos): quadro privado estilo Trello com listas e cartões livres; arrastar cartões entre listas e reordenar listas; cores de cartão e lista (paleta, seletor ou hexadecimal); cartão aberto com troca de lista, título, concluído, etiquetas, datas, checklist, membros, descrição, comentários e atividade (*Mostrar detalhes*); arquivar/excluir listas e cartões, com a gaveta discreta **Arquivados**. Banco: `usuarios.org_iniciado` e tabelas `org_*`. Usuário excluído de vez leva o quadro junto. Dados fictícios de demonstração da 1.16.0 removidos. |
+| 02/12/2026 | 1.17.0 | **Dashboards: filtro por atendente** (Todos, Sem atendente ou uma pessoa da equipe), aplicado a indicadores, gráficos, quebras e lista, e mostrado no resumo do filtro. |
+| 02/12/2026 | 1.16.0 | **Filtros nos Dashboards:** agrupamento (semanal/mensal/anual), período livre (De/Até), status (em aberto, encerradas ou andamento específico) e situação de entrega (em dia, atrasadas, sem prazo), aplicados a indicadores, gráficos e quebras, com resumo do filtro e avisos. Nova tabela **Demandas do filtro**. Situação de entrega também vale para demandas abertas (vencida = atrasada). **Minha conta:** o administrador não vê mais "fale com um administrador"; vê o atalho para Cadastros › Usuários. |
+| 02/12/2026 | 1.15.1 | **Telas independentes:** Lista, Kanban, Dashboards e Excluídas não mostram mais abas para as outras telas, e as telas de Cadastros não mostram mais as abas entre si (cada uma tem o próprio título); a navegação é só pelo menu lateral. **Dashboards** virou item do menu sem submenu (o período semanal/mensal/anual fica só dentro da tela). Correção de texto: "Entregas dos últimos...". |
+| 02/12/2026 | 1.15.0 | **Kanban da equipe** (Não iniciadas, Em andamento, Finalizadas; arrastar só dentro da coluna; ordenação por coluna no menu ⋮; resumo em gaveta com *Ver demanda completa*), **cores de prioridade** (nome + cor), **Dashboards** (semanal/mensal/anual: entregues, no prazo × atrasadas, tempo médio, por setor, pessoa, categoria e subcategoria, gráficos de tendência), **avisos de prazo** próximo/hoje/vencido (sino + e-mail, `PRAZO_AVISO_DIAS`), **menu lateral** com submenus ao passar o mouse para todos os perfis, **animação de carregamento** em envios e navegação e **regras de design** adaptadas da taste-skill (CLAUDE.md e CSS; cor dos itens internos trocada de roxo para verde-azulado). Banco: `tipos_andamento.etapa`, `demandas.kanban_posicao`, tabela `avisos_prazo`. |
+| 02/12/2026 | 1.14.1 | Novo documento `docs/voalle-categorias-a-criar.txt`: comparação com as categorias que já existem na Voalle e roteiro do que criar (61 categorias e 63 matrizes, com códigos sugeridos). |
+| 02/12/2026 | 1.14.0 | **Planilha de matrizes da Voalle**: `scripts/exportar-categorias.js` gera `docs/categorias-voalle.csv` (63 linhas: categorias, subcategorias e itens da T.I) para preencher os códigos de matriz e tipo, e `scripts/importar-matrizes.js` importa (com modo `--simular`). Confirmado que a API da Voalle não tem endpoint que liste as matrizes. |
+| 02/12/2026 | 1.13.0 | **Categorias em 3 níveis** (categoria › subcategoria › item) na triagem, nos cadastros, na exibição e na Voalle; a matriz vale do nível mais específico. **Categorias oficiais da equipe Sistemas (T.I)** cadastradas automaticamente: 8 categorias, 46 subcategorias e 9 itens (Problemas na Voalle). Exemplo *Geral › Outros* desativado. Nova coluna `demandas.item_id`. |
+| 02/12/2026 | 1.12.1 | Correção: o administrador inicial do `.env` era recriado a cada início do sistema quando o admin original tinha o e-mail alterado. Agora ele só é criado na primeira instalação (quando não existe nenhum admin). O usuário "Administrador" duplicado foi removido. |
+| 02/12/2026 | 1.12.0 | **Título no protocolo da Voalle**: equipes com tipo e SLA definidos em *Cadastros > Equipes* abrem pela abertura detalhada, com o título da demanda no cabeçalho (a simplificada não tem campo de título e mostra o nome do tipo). Título enviado sem o número da demanda. README explica que o parâmetro do ERP precisa de tipo interno. |
+| 02/12/2026 | 1.11.0 | **Toda demanda abre protocolo na Voalle automaticamente**, pela abertura simplificada (`opensolicitation`), só com título, descrição e solicitante; o tipo/local vêm do parâmetro do ERP "Abre Solicitação – Via API", com tipo/SLA alternativos opcionais por equipe. **Triagem aplica a matriz da categoria** (`solicitationmaintenance`: tipo, SLA, prazo e GUT recalculados); novo campo "Matriz Voalle"/"Tipo Voalle" em Categorias. **Conclusão encerra a solicitação** (status 4) com a solução. **Reabertura** de solicitação já encerrada abre novo protocolo. Novas variáveis `VOALLE_ABERTURA_AUTOMATICA` e `VOALLE_STATUS_CONCLUSAO` = 4 por padrão. |
+| 30/11/2026 | 1.10.0 | **Excluídas no Painel da equipe** (aba com contador; atendentes consultam, admin age). **Lixeira de usuários**: excluir move para a lixeira (perde o acesso, libera e-mail/CPF com cópia guardada); **Restaurar** ou **Excluir do histórico**. **Abertura automática na Voalle** por equipe (tipo, SLA não manual e local em *Cadastros > Equipes*): a solicitação é criada junto com a demanda, e **comentários, apontamentos, andamentos, triagem (prazo/categoria), suporte, solução e reabertura viram relatos**, assinados por quem fez a ação (ou pelo integrador). |
+| 30/11/2026 | 1.9.0 | **Lixeira de demandas**: excluir passa a mover para a lixeira (some de tudo, mas guarda histórico e imagens). Em *Cadastros > Excluídas*: **Restaurar** (volta como estava, com e-mail ao solicitante), **Excluir definitivamente** e **Remover do histórico** dos registros. Botão **Remover do histórico** também em *Usuários excluídos*. Novo serviço `lixeira.js`; colunas `demandas.excluida_em`, `excluida_por`, `motivo_exclusao`. |
+| 30/11/2026 | 1.8.0 | **Exclusão de usuários** pelo admin: apagado por completo se não tem registros, ou com **histórico preservado** (some da lista, perde o acesso, e-mail/CPF/senha apagados e liberados, nome mantido como "(excluído)", demandas em que era responsável voltam para *Sem atendente*); tabela *Usuários excluídos*. **Imagens na abertura da demanda** (mesmo esquema dos comentários), exibidas no card Descrição. Confirmações de exclusão via `data-confirmar`. |
+| 30/11/2026 | 1.7.1 | Formulário de novo usuário reorganizado: rótulo em cada campo, CPF em destaque e obrigatório, com formatação automática (também na lista de usuários). Aviso no topo de *Cadastros > Usuários* com os usuários ativos sem CPF. |
+| 30/11/2026 | 1.7.0 | **Exclusão de demandas pelo administrador** (só da própria equipe): motivo e confirmação pelo número da demanda; apaga demanda, histórico, imagens (inclusive do disco) e notificações; registro em `demandas_excluidas` e na nova aba *Cadastros > Excluídas*; e-mail ao solicitante; a solicitação na Voalle é mantida, com aviso. |
+| 30/11/2026 | 1.6.2 | Ícone da Mais Internet como ícone do site: favicon (com `/favicon.ico` redirecionando), atalho do celular, topo das telas e tela de login. |
+| 30/11/2026 | 1.6.1 | Ajuste visual conferido na documentação oficial do Material UI (via MCP `mui-mcp`): texto do corpo e botões em 14px e espaçamento dos botões conforme o MUI. Paleta, textos, divisores e tema escuro já conferiam. |
+| 30/11/2026 | 1.6.0 | **Imagens** em comentários, apontamentos e andamentos: várias por envio, uma abaixo da outra, com descrição por imagem e/ou geral, colar print com Ctrl+V, validação pela assinatura do arquivo e acesso controlado (`/anexos/:id`), volume Docker `anexos`. **Central de notificações** para todos: sino com contador (atualiza sozinho), menu com botão Ir, tela com ler/excluir uma, ler todas, excluir lidas e excluir todas, com avisos de nova demanda, responsável, prazo, andamento, comentário, apontamento, reabertura e Voalle. **Interface Material Design** (paleta MUI, Roboto, Material Symbols, tema escuro automático) e **MCP do Material UI** em `.mcp.json`. Novas tabelas `anexos` e `notificacoes`; variáveis `UPLOAD_DIR` e `UPLOAD_MAX_MB`. |
+| 30/11/2026 | 1.5.0 | **Equipes de atendimento** (Sistemas (T.I) e Marketing): o solicitante escolhe a equipe, cada equipe tem fila, painel e e-mails próprios, e uma não vê as demandas da outra (nem o admin). Admin gerencia usuários de todas as equipes e define quem atende cada uma (aba Equipes, categorias por equipe). **CPF obrigatório** nos usuários. **Voalle automática**: solicitante e responsável pelo CPF, prazo da última triagem (SLA Manual), descrição com demanda, suporte de terceiros e solução, responsável trocado ao assumir, e relatos automáticos de suporte de terceiros e conclusão. Mensagem obrigatória ao concluir e ao encaminhar ao suporte. Correção: IDs `BIGINT` agora voltam como número. |
+| 30/11/2026 | 1.4.0 | **Integração real com a Voalle**: módulo ajustado à API oficial (token com `syndata`; tipos internos, SLAs e locais paginados com cache de 10 min; busca de pessoa por CPF/CNPJ; abertura de solicitação interna `opendetailedsolicitation` com SLA Manual usando o prazo da demanda; consulta via `getsolicitationdata`). Nova tela de envio (solicitante Voalle, cliente opcional, tipo por equipe, SLA, prioridade, local). Campos `usuarios.voalle_pessoa_id` (ID Voalle no cadastro de usuários) e `demandas.voalle_assignment_id`. Variáveis `VOALLE_PESSOA_ID_PADRAO`, `VOALLE_TIPO_PADRAO`, `VOALLE_SLA_PADRAO` e `VOALLE_LOCAL_PADRAO`; removidas `VOALLE_PATH_*`, `VOALLE_USERNAME`, `VOALLE_PASSWORD` e `VOALLE_GRANT_TYPE`. |
+| 18/11/2026 | 1.3.1 | Porta padrão alterada de 3000 para **4000** (sistema, Docker, `.env`, firewall e links dos e-mails), para rodar junto com outro sistema que usa a 3000. |
+| 18/11/2026 | 1.3.0 | Docker: `Dockerfile` e `docker-compose.yml` (PostgreSQL 17 com volume persistente + sistema, reinício automático, fuso de São Paulo), novas variáveis `POSTGRES_USER`, `POSTGRES_PASSWORD` e `PORTA_EXTERNA`, e comandos de operação e backup. Docker passa a ser a forma recomendada. |
+| 18/11/2026 | 1.2.0 | Acesso pela rede local: nova variável `HOST`, o servidor mostra o endereço de rede ao iniciar, e foi documentada a liberação da porta no firewall e o `APP_URL` com o IP. |
+| 18/11/2026 | 1.1.0 | Novo comando `npm run local`: roda o sistema sem instalar PostgreSQL, com banco embutido e dados em `.pgdata/`. |
+| 18/11/2026 | 1.0.0 | Primeira versão: Fase 1 completa (login, perfis, nova demanda, minhas demandas, painel com filtros e prazo vencido, detalhe com triagem, assumir, andamento, reabertura, comentários e apontamentos, histórico, e-mails automáticos, cadastros do admin) e estrutura da Fase 2 (módulo Voalle com token, busca de cliente, tipos, setores, criação de solicitação, consulta de status, log de chamadas, bloqueio de duplicidade). |

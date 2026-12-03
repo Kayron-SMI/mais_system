@@ -1,0 +1,209 @@
+<%- include('partials/header') %>
+<%
+  const k = indicadores;
+  const num = function (v) { return Number(v || 0).toLocaleString('pt-BR'); };
+  const dias = function (v) { return v === null ? '–' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }); };
+  const LEG_PRAZO = [{ classe: 'ok', nome: 'No prazo' }, { classe: 'atraso', nome: 'Atrasadas' }, { classe: 'neutro', nome: 'Sem prazo' }];
+%>
+<h1><span class="material-symbols-outlined">monitoring</span> <%= titulo %></h1>
+
+<%
+  const F = filtros;
+  const nomeStatus = F.status === 'todos' ? 'Todos' : F.status === 'abertas' ? 'Em aberto' : F.status === 'encerradas' ? 'Encerradas'
+    : ((tipos.find(function (t) { return String(t.id) === String(F.status); }) || {}).nome || 'Todos');
+  const nomeAtendente = F.responsavel === 'todos' ? 'Todos' : F.responsavel === 'sem' ? 'Sem atendente'
+    : ((atendentes.find(function (a) { return String(a.id) === String(F.responsavel); }) || {}).nome || 'Todos');
+  const filtrado = F.status !== 'todos' || F.entrega !== 'todas' || F.responsavel !== 'todos';
+%>
+<form class="filtros dash-filtros" method="get" data-personalizado="<%= F.personalizado ? '1' : '0' %>">
+  <fieldset class="segmentado" aria-label="Agrupar por">
+    <% Object.keys(agrupamentos).forEach(function (a) { %>
+      <label class="<%= F.agrupamento === a ? 'ativo' : '' %>"><input type="radio" name="agrupamento" value="<%= a %>" <%= F.agrupamento === a ? 'checked' : '' %> data-enviar-ao-mudar><%= agrupamentos[a].nome %></label>
+    <% }) %>
+  </fieldset>
+  <label>De <input type="date" name="de" value="<%= F.de %>"></label>
+  <label>Até <input type="date" name="ate" value="<%= F.ate %>"></label>
+  <label>Status
+    <select name="status">
+      <option value="todos" <%= F.status === 'todos' ? 'selected' : '' %>>Todos</option>
+      <option value="abertas" <%= F.status === 'abertas' ? 'selected' : '' %>>Em aberto</option>
+      <option value="encerradas" <%= F.status === 'encerradas' ? 'selected' : '' %>>Encerradas</option>
+      <optgroup label="Por andamento">
+      <% tipos.forEach(function (t) { %>
+        <option value="<%= t.id %>" <%= String(F.status) === String(t.id) ? 'selected' : '' %>><%= t.nome %></option>
+      <% }) %>
+      </optgroup>
+    </select>
+  </label>
+  <label>Atendente
+    <select name="responsavel">
+      <option value="todos" <%= F.responsavel === 'todos' ? 'selected' : '' %>>Todos</option>
+      <option value="sem" <%= F.responsavel === 'sem' ? 'selected' : '' %>>Sem atendente</option>
+      <% atendentes.forEach(function (a) { %>
+        <option value="<%= a.id %>" <%= String(F.responsavel) === String(a.id) ? 'selected' : '' %>><%= a.nome %></option>
+      <% }) %>
+    </select>
+  </label>
+  <label>Situação de entrega
+    <select name="entrega">
+      <% Object.keys(entregas).forEach(function (e) { %>
+        <option value="<%= e %>" <%= F.entrega === e ? 'selected' : '' %>><%= entregas[e] %></option>
+      <% }) %>
+    </select>
+  </label>
+  <div class="grupo-botoes">
+    <button class="botao"><span class="material-symbols-outlined">filter_alt</span>Filtrar</button>
+    <% if (F.personalizado || filtrado) { %><a class="botao secundario" href="/painel/dashboards?agrupamento=<%= F.agrupamento %>">Limpar filtros</a><% } %>
+  </div>
+</form>
+<% F.avisos.forEach(function (a) { %>
+  <div class="aviso alerta"><span class="material-symbols-outlined">warning</span><span><%= a %></span></div>
+<% }) %>
+<p class="dica dash-resumo">
+  <span class="material-symbols-outlined">info</span>
+  <span><strong><%= fmtData(F.de) %> a <%= fmtData(F.ate) %></strong><%= F.personalizado ? '' : ' (' + agrupamentos[F.agrupamento].padrao + ')' %>
+  · Status: <strong><%= nomeStatus %></strong> · Entrega: <strong><%= entregas[F.entrega] %></strong> · Atendente: <strong><%= nomeAtendente %></strong>.
+  Abertas contam pela data de abertura; entregues, pela data de conclusão. Só demandas da sua equipe.</span>
+</p>
+
+<section class="indicadores" aria-label="Indicadores">
+  <div class="indicador">
+    <span class="indicador-rotulo">Entregues</span>
+    <strong class="indicador-valor"><%= num(k.entregues) %></strong>
+    <span class="indicador-contexto"><%= num(k.abertas) %> aberta(s) no período</span>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Entregues no prazo</span>
+    <strong class="indicador-valor"><%= k.pct_no_prazo === null ? '–' : k.pct_no_prazo + '%' %></strong>
+    <span class="indicador-contexto"><%= num(k.no_prazo) %> de <%= num(k.no_prazo + k.atrasadas) %> com prazo</span>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Entregues com atraso</span>
+    <strong class="indicador-valor"><%= num(k.atrasadas) %></strong>
+    <span class="indicador-contexto">concluídas depois do prazo</span>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Tempo médio de entrega</span>
+    <strong class="indicador-valor"><%= dias(k.tempo_medio) %><% if (k.tempo_medio !== null) { %> <small>dias</small><% } %></strong>
+    <span class="indicador-contexto">da abertura à conclusão</span>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Em aberto agora</span>
+    <strong class="indicador-valor"><%= num(k.em_aberto) %></strong>
+    <span class="indicador-contexto">
+      <% if (k.vencidas) { %><span class="status-texto critico"><span class="material-symbols-outlined">error</span><%= num(k.vencidas) %> vencida(s)</span><% } else { %>nenhuma vencida<% } %>
+      <% if (k.vencem_logo) { %> · <span class="status-texto alerta"><span class="material-symbols-outlined">schedule</span><%= num(k.vencem_logo) %> vence(m) em breve</span><% } %>
+    </span>
+  </div>
+</section>
+
+<section class="cartao grafico-cartao">
+  <div class="grafico-cabecalho">
+    <h2>Tendência: abertas e entregues</h2>
+    <ul class="legenda">
+      <li><span class="chave-linha s1"></span>Abertas</li>
+      <li><span class="chave-linha s2"></span>Entregues</li>
+    </ul>
+  </div>
+  <div class="grafico-area"><%- svgTendencia %></div>
+  <details class="tabela-grafico">
+    <summary>Ver tabela</summary>
+    <div class="tabela-rolagem"><table class="tabela">
+      <thead><tr><th>Período</th><% serie.forEach(function (s) { %><th><%= s.rotulo %></th><% }) %></tr></thead>
+      <tbody>
+        <tr><th>Abertas</th><% serie.forEach(function (s) { %><td><%= s.abertas %></td><% }) %></tr>
+        <tr><th>Entregues</th><% serie.forEach(function (s) { %><td><%= s.entregues %></td><% }) %></tr>
+      </tbody>
+    </table></div>
+  </details>
+</section>
+
+<section class="cartao grafico-cartao">
+  <div class="grafico-cabecalho">
+    <h2>Entregas dentro do prazo e atrasadas</h2>
+    <ul class="legenda">
+      <% LEG_PRAZO.forEach(function (l) { %><li><span class="chave <%= l.classe %>"></span><%= l.nome %></li><% }) %>
+    </ul>
+  </div>
+  <div class="grafico-area"><%- svgPrazo %></div>
+  <details class="tabela-grafico">
+    <summary>Ver tabela</summary>
+    <div class="tabela-rolagem"><table class="tabela">
+      <thead><tr><th>Período</th><% serie.forEach(function (s) { %><th><%= s.rotulo %></th><% }) %></tr></thead>
+      <tbody>
+        <tr><th>No prazo</th><% serie.forEach(function (s) { %><td><%= s.no_prazo %></td><% }) %></tr>
+        <tr><th>Atrasadas</th><% serie.forEach(function (s) { %><td><%= s.atrasadas %></td><% }) %></tr>
+        <tr><th>Sem prazo</th><% serie.forEach(function (s) { %><td><%= s.sem_prazo %></td><% }) %></tr>
+      </tbody>
+    </table></div>
+  </details>
+</section>
+
+<div class="grade-quebras">
+<% Object.keys(quebras).forEach(function (chave) { const q = quebras[chave]; const max = Math.max(1, ...q.linhas.map(function (l) { return l.total; })); %>
+  <section class="cartao grafico-cartao">
+    <div class="grafico-cabecalho">
+      <h2><%= q.titulo %></h2>
+      <ul class="legenda">
+        <% LEG_PRAZO.forEach(function (l) { %><li><span class="chave <%= l.classe %>"></span><%= l.nome %></li><% }) %>
+      </ul>
+    </div>
+    <% if (!q.linhas.length) { %>
+      <p class="vazio pequeno">Nenhuma entrega no período.</p>
+    <% } else { %>
+    <ul class="barras-h">
+      <% q.linhas.forEach(function (l) { %>
+        <li>
+          <span class="barras-h-nome" title="<%= l.nome %>"><%= l.nome %></span>
+          <span class="barras-h-trilho" data-tip="<%= l.nome %> · <%= l.total %> entregue(s)|ok:No prazo: <%= l.no_prazo %>|atraso:Atrasadas: <%= l.atrasadas %>|neutro:Sem prazo: <%= l.sem_prazo %>">
+            <span class="barras-h-barra" style="width: <%= (l.total / max * 100).toFixed(2) %>%">
+              <% [['ok', l.no_prazo], ['atraso', l.atrasadas], ['neutro', l.sem_prazo]].forEach(function (p) { if (p[1]) { %><span class="seg <%= p[0] %>" style="flex-grow: <%= p[1] %>"></span><% } }) %>
+            </span>
+          </span>
+          <span class="barras-h-valor"><%= l.total %></span>
+        </li>
+      <% }) %>
+    </ul>
+    <details class="tabela-grafico">
+      <summary>Ver tabela</summary>
+      <div class="tabela-rolagem"><table class="tabela">
+        <thead><tr><th>Nome</th><th>No prazo</th><th>Atrasadas</th><th>Sem prazo</th><th>Total</th></tr></thead>
+        <tbody>
+        <% q.linhas.forEach(function (l) { %><tr><td><%= l.nome %></td><td><%= l.no_prazo %></td><td><%= l.atrasadas %></td><td><%= l.sem_prazo %></td><td><strong><%= l.total %></strong></td></tr><% }) %>
+        </tbody>
+      </table></div>
+    </details>
+    <% } %>
+  </section>
+<% }) %>
+</div>
+<section class="cartao">
+  <div class="grafico-cabecalho">
+    <h2>Demandas do filtro <span class="chip"><%= demandas.length %><%= demandas.length === 200 ? '+' : '' %></span></h2>
+    <span class="dica">Abertas ou entregues no período, das mais recentes para as mais antigas<%= demandas.length === 200 ? ' (mostrando as 200 primeiras)' : '' %>.</span>
+  </div>
+  <% if (!demandas.length) { %>
+    <p class="vazio pequeno">Nenhuma demanda com esses filtros.</p>
+  <% } else { const SIT = { em_dia: ['ok', 'task_alt', 'Em dia'], atrasada: ['vencido', 'running_with_errors', 'Atrasada'], sem_prazo: ['', 'event', 'Sem prazo'] }; %>
+  <div class="tabela-rolagem"><table class="tabela">
+    <thead><tr><th>#</th><th>Título</th><th>Solicitante</th><th>Prioridade</th><th>Status</th><th>Responsável</th><th>Prazo</th><th>Entrega</th></tr></thead>
+    <tbody>
+    <% demandas.forEach(function (d) { const s = SIT[d.situacao]; const pr = prioridade(d.peso); %>
+      <tr class="<%= d.encerrada ? 'encerrada' : '' %>">
+        <td><a href="/demandas/<%= d.id %>">#<%= d.id %></a></td>
+        <td><a href="/demandas/<%= d.id %>"><%= d.titulo %></a></td>
+        <td><%= d.solicitante_nome %><% if (d.solicitante_setor) { %><small> – <%= d.solicitante_setor %></small><% } %></td>
+        <td><span class="prio <%= pr.classe %>"><%= pr.nome %></span></td>
+        <td><span class="selo <%= d.encerrada ? 'selo-ok' : '' %>"><%= d.status_nome %></span></td>
+        <td><%= d.responsavel_nome || 'Sem atendente' %></td>
+        <td><%= d.prazo ? fmtData(d.prazo) : '–' %></td>
+        <td><span class="prazo-tag <%= s[0] %>"><span class="material-symbols-outlined"><%= s[1] %></span><%= s[2] %></span></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table></div>
+  <% } %>
+</section>
+<div class="tooltip-grafico" id="tooltip-grafico" role="status" hidden></div>
+<script src="/js/graficos.js"></script>
+<%- include('partials/footer') %>

@@ -1,0 +1,31 @@
+<%- include('partials/header') %>
+<div class="org-cabecalho">
+  <h1><span class="material-symbols-outlined">dashboard_customize</span> <%= titulo %></h1>
+  <span class="dica org-privado"><span class="material-symbols-outlined">lock</span>Só você vê este quadro.</span>
+  <button type="button" class="botao-texto org-arq-botao" id="org-abrir-arquivados" title="Listas e cartões arquivados">
+    <span class="material-symbols-outlined">inventory_2</span>Arquivados<span class="org-arq-qtd" id="org-qtd-arq"></span>
+  </button>
+</div>
+<p class="dica org-ajuda">Arraste os cartões entre as listas e arraste o topo de uma lista para mudar a ordem. Pelo teclado: <kbd>Alt</kbd> + setas movem o cartão selecionado; <kbd>Enter</kbd> abre.</p>
+
+<div class="org-quadro" id="org" data-csrf="<%= csrfToken %>" data-usuario="<%= usuario.id %>">
+  <noscript><p class="vazio">Ative o JavaScript do navegador para usar a organização pessoal.</p></noscript>
+</div>
+
+<div class="org-aviso" id="org-aviso" role="alert" hidden></div>
+
+<dialog class="org-modal" id="org-modal" aria-label="Cartão"></dialog>
+
+<dialog class="gaveta" id="org-arquivados" aria-labelledby="org-arq-titulo">
+  <div class="gaveta-corpo">
+    <div class="gaveta-topo">
+      <h2 id="org-arq-titulo"><span class="material-symbols-outlined">inventory_2</span> Itens arquivados</h2>
+      <button type="button" class="icone-botao escuro" data-fechar-arquivados aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
+    </div>
+    <div id="org-arq-conteudo"><p class="dica">Carregando…</p></div>
+  </div>
+</dialog>
+
+<script type="application/json" id="org-dados"><%- JSON.stringify({ estado, pessoas, limites }).replace(/</g, '\\u003c') %></script>
+<script src="/js/organizacao.js"></script>
+<%- include('partials/footer') %>

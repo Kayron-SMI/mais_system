@@ -1,0 +1,42 @@
+# Mais System: banco PostgreSQL + aplicação
+# Subir:   docker compose up -d --build
+# Parar:   docker compose down          (os dados ficam no volume "dados_banco")
+name: pedidos-sistemas
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mi_pedidos
+      POSTGRES_USER: ${POSTGRES_USER:-pedidos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+      TZ: America/Sao_Paulo
+    volumes:
+      - dados_banco:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d mi_pedidos"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-pedidos}:${POSTGRES_PASSWORD}@db:5432/mi_pedidos
+      HOST: 0.0.0.0
+      PORT: 4000
+      TZ: America/Sao_Paulo
+    volumes:
+      - anexos:/app/uploads
+    ports:
+      - "${PORTA_EXTERNA:-4000}:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  dados_banco:
+  anexos:

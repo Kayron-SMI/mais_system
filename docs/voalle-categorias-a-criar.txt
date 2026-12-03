@@ -1,0 +1,335 @@
+﻿VOALLE – CATEGORIAS E MATRIZES A CRIAR
+Sistema de Pedidos Internos – equipe Sistemas (T.I)
+Gerado a partir de docs/categorias-voalle.csv em 02/12/2026
+==============================================================================
+
+COMO FUNCIONA
+- Na Voalle, as CATEGORIAS são uma lista única, reaproveitada pelas matrizes.
+  Cada MATRIZ combina categorias por nível (1, 2, 3...), ligada a um tipo de
+  solicitação (interno) e à equipe.
+- O sistema envia o código da MATRIZ na triagem. Vale a matriz do nível mais
+  específico escolhido: item > subcategoria > categoria.
+- Os códigos abaixo são SUGESTÕES. Todos começam com "TI." para não chocar com
+  os códigos que já existem. Se usar exatamente estes códigos de matriz, a
+  planilha docs/categorias-voalle.csv pode ser preenchida automaticamente.
+- "Outro problema" e "Ajustes" aparecem em mais de um lugar, mas na Voalle basta
+  UMA categoria de cada (reaproveitada nas matrizes).
+
+Resumo:
+  - Categorias a criar: 61 (8 de nível 1, 44 de nível 2 – sendo 2 compartilhadas –, 9 de nível 3)
+  - Matrizes essenciais: 54 (uma por subcategoria sem itens e por item)
+  - Matrizes opcionais (reserva): 9 (para quando a triagem para na categoria
+    ou na subcategoria "Problemas na Voalle", sem escolher o nível abaixo)
+
+==============================================================================
+PARTE 1 – CATEGORIAS QUE JÁ EXISTEM E PODEM SER REAPROVEITADAS (opcional)
+==============================================================================
+Nenhuma das outras categorias existentes corresponde às do sistema: as parecidas
+(ex.: "Alteração de Senha", "Configuração de Equipamento", "Faturamento de Nota
+Fiscal") são de atendimento a CLIENTE, não de demandas internas da T.I.
+
+  30     Watch      -> pode ser usada no lugar de "Watch TV" (nível 1), se o nome "Watch" servir
+  CHP    Ajustes    -> pode ser usada no lugar de "Ajustes" (Power BI › Ajustes e Sistemas Internos › Ajustes); o código CHP sugere chip, então só reaproveite se essa categoria for genérica
+
+Se reaproveitar, use o código existente no lugar do sugerido nas matrizes da Parte 3.
+
+==============================================================================
+PARTE 2 – CATEGORIAS A CRIAR (61)
+==============================================================================
+Código sugerido          Nome da categoria
+------------------------------------------------------------------------------
+
+[Chips]
+  TI.CHP                 Chips
+    TI.CHP.01            Problema na portabilidade
+    TI.CHP.02            Erro na ativação
+    TI.CHP.03            Configuração de APN
+    TI.CHP.04            Dados móveis não funcionam
+    TI.CHP.05            Problema com SMS
+    TI.CHP.06            Problema com ligações
+
+[Watch TV]
+  TI.WTV                 Watch TV
+    TI.WTV.01            Problema de acesso
+    TI.WTV.02            Recuperação de acesso
+    TI.WTV.03            Travamento na reprodução
+
+[Native]
+  TI.NAT                 Native
+    TI.NAT.01            Ramal não funciona
+    TI.NAT.02            Problema no áudio
+    TI.NAT.03            Problema nas ligações
+    TI.NAT.04            Configurar novo ramal
+    TI.NAT.05            Alterar responsável pelo ramal
+    TI.NAT.06            Alterar configuração de ramal
+    TI.NAT.07            Outra solicitação ou problema
+
+[Voalle]
+  TI.VOA                 Voalle
+    TI.VOA.01            Produtos e Serviços
+    TI.VOA.02            Contratos
+    TI.VOA.03            Solicitações / Ordens de Serviço
+    TI.VOA.04            Faturamento
+    TI.VOA.05            Cadastros
+    TI.VOA.06            Parametrização de Rotinas
+    TI.VOA.07            Verificação de Informações
+    TI.VOA.08            Liberação de Rotina
+    TI.VOA.09            Remoção de Acesso
+    TI.VOA.10            Redefinição de Senha
+    TI.VOA.11            Changelog
+    TI.VOA.12            Verificação App Cliente
+    TI.VOA.13            Problemas na Voalle
+      TI.VOA.13.01       Sistema lento ou instável
+      TI.VOA.13.02       Sistema indisponível
+      TI.VOA.13.03       Problema para acessar o sistema
+      TI.VOA.13.04       Erro em Produtos e Serviços
+      TI.VOA.13.05       Erro em Contratos
+      TI.VOA.13.06       Erro em Solicitações / Ordens de Serviço
+      TI.VOA.13.07       Erro no Faturamento
+      TI.VOA.13.08       Erro em Cadastros
+      TI.VOA.13.09       Erro em Outra Rotina
+
+[Power BI]
+  TI.PBI                 Power BI
+    TI.PBI.01            Criação
+
+[Relatórios]
+  TI.REL                 Relatórios
+    TI.REL.01            Extração de Dados / Planilha
+    TI.REL.02            Consulta de Informações / Valores
+    TI.REL.03            Ajustes em Relatório
+    TI.REL.04            Correção de Dados
+
+[Verificação Técnica]
+  TI.VTC                 Verificação Técnica
+    TI.VTC.01            TV
+    TI.VTC.02            Totem
+    TI.VTC.03            LEDs
+    TI.VTC.04            PC
+    TI.VTC.05            Periféricos
+    TI.VTC.06            Impressora
+
+[Sistemas Internos]
+  TI.SIS                 Sistemas Internos
+    TI.SIS.01            Implementação
+    TI.SIS.02            Problemas
+
+[Compartilhadas – criar uma vez só]
+  TI.OUTRO               Outro problema   (usada em: Chips › Outro problema; Watch TV › Outro problema)
+  TI.AJUSTES             Ajustes   (usada em: Power BI › Ajustes; Sistemas Internos › Ajustes)
+
+==============================================================================
+PARTE 3 – MATRIZES A MONTAR
+==============================================================================
+Para cada matriz: tipo de solicitação INTERNO (ex.: SIS99 – Demandas Gerais/
+Melhorias, ou outro da equipe T.I), equipe T.I e o SLA desejado. As categorias
+vão em ordem: nível 1, nível 2, nível 3.
+
+3.1 ESSENCIAIS (54)
+------------------------------------------------------------------------------
+  M-TI.CHP.01
+     Caminho:    Chips › Problema na portabilidade
+     Categorias: 1) TI.CHP   2) TI.CHP.01
+  M-TI.CHP.02
+     Caminho:    Chips › Erro na ativação
+     Categorias: 1) TI.CHP   2) TI.CHP.02
+  M-TI.CHP.03
+     Caminho:    Chips › Configuração de APN
+     Categorias: 1) TI.CHP   2) TI.CHP.03
+  M-TI.CHP.04
+     Caminho:    Chips › Dados móveis não funcionam
+     Categorias: 1) TI.CHP   2) TI.CHP.04
+  M-TI.CHP.05
+     Caminho:    Chips › Problema com SMS
+     Categorias: 1) TI.CHP   2) TI.CHP.05
+  M-TI.CHP.06
+     Caminho:    Chips › Problema com ligações
+     Categorias: 1) TI.CHP   2) TI.CHP.06
+  M-TI.CHP.OUTRO
+     Caminho:    Chips › Outro problema
+     Categorias: 1) TI.CHP   2) TI.OUTRO
+  M-TI.WTV.01
+     Caminho:    Watch TV › Problema de acesso
+     Categorias: 1) TI.WTV   2) TI.WTV.01
+  M-TI.WTV.02
+     Caminho:    Watch TV › Recuperação de acesso
+     Categorias: 1) TI.WTV   2) TI.WTV.02
+  M-TI.WTV.03
+     Caminho:    Watch TV › Travamento na reprodução
+     Categorias: 1) TI.WTV   2) TI.WTV.03
+  M-TI.WTV.OUTRO
+     Caminho:    Watch TV › Outro problema
+     Categorias: 1) TI.WTV   2) TI.OUTRO
+  M-TI.NAT.01
+     Caminho:    Native › Ramal não funciona
+     Categorias: 1) TI.NAT   2) TI.NAT.01
+  M-TI.NAT.02
+     Caminho:    Native › Problema no áudio
+     Categorias: 1) TI.NAT   2) TI.NAT.02
+  M-TI.NAT.03
+     Caminho:    Native › Problema nas ligações
+     Categorias: 1) TI.NAT   2) TI.NAT.03
+  M-TI.NAT.04
+     Caminho:    Native › Configurar novo ramal
+     Categorias: 1) TI.NAT   2) TI.NAT.04
+  M-TI.NAT.05
+     Caminho:    Native › Alterar responsável pelo ramal
+     Categorias: 1) TI.NAT   2) TI.NAT.05
+  M-TI.NAT.06
+     Caminho:    Native › Alterar configuração de ramal
+     Categorias: 1) TI.NAT   2) TI.NAT.06
+  M-TI.NAT.07
+     Caminho:    Native › Outra solicitação ou problema
+     Categorias: 1) TI.NAT   2) TI.NAT.07
+  M-TI.VOA.01
+     Caminho:    Voalle › Produtos e Serviços
+     Categorias: 1) TI.VOA   2) TI.VOA.01
+  M-TI.VOA.02
+     Caminho:    Voalle › Contratos
+     Categorias: 1) TI.VOA   2) TI.VOA.02
+  M-TI.VOA.03
+     Caminho:    Voalle › Solicitações / Ordens de Serviço
+     Categorias: 1) TI.VOA   2) TI.VOA.03
+  M-TI.VOA.04
+     Caminho:    Voalle › Faturamento
+     Categorias: 1) TI.VOA   2) TI.VOA.04
+  M-TI.VOA.05
+     Caminho:    Voalle › Cadastros
+     Categorias: 1) TI.VOA   2) TI.VOA.05
+  M-TI.VOA.06
+     Caminho:    Voalle › Parametrização de Rotinas
+     Categorias: 1) TI.VOA   2) TI.VOA.06
+  M-TI.VOA.07
+     Caminho:    Voalle › Verificação de Informações
+     Categorias: 1) TI.VOA   2) TI.VOA.07
+  M-TI.VOA.08
+     Caminho:    Voalle › Liberação de Rotina
+     Categorias: 1) TI.VOA   2) TI.VOA.08
+  M-TI.VOA.09
+     Caminho:    Voalle › Remoção de Acesso
+     Categorias: 1) TI.VOA   2) TI.VOA.09
+  M-TI.VOA.10
+     Caminho:    Voalle › Redefinição de Senha
+     Categorias: 1) TI.VOA   2) TI.VOA.10
+  M-TI.VOA.11
+     Caminho:    Voalle › Changelog
+     Categorias: 1) TI.VOA   2) TI.VOA.11
+  M-TI.VOA.12
+     Caminho:    Voalle › Verificação App Cliente
+     Categorias: 1) TI.VOA   2) TI.VOA.12
+  M-TI.VOA.13.01
+     Caminho:    Voalle › Problemas na Voalle › Sistema lento ou instável
+     Categorias: 1) TI.VOA   2) TI.VOA.13   3) TI.VOA.13.01
+  M-TI.VOA.13.02
+     Caminho:    Voalle › Problemas na Voalle › Sistema indisponível
+     Categorias: 1) TI.VOA   2) TI.VOA.13   3) TI.VOA.13.02
+  M-TI.VOA.13.03
+     Caminho:    Voalle › Problemas na Voalle › Problema para acessar o sistema
+     Categorias: 1) TI.VOA   2) TI.VOA.13   3) TI.VOA.13.03
+  M-TI.VOA.13.04
+     Caminho:    Voalle › Problemas na Voalle › Erro em Produtos e Serviços
+     Categorias: 1) TI.VOA   2) TI.VOA.13   3) TI.VOA.13.04
+  M-TI.VOA.13.05
+     Caminho:    Voalle › Problemas na Voalle › Erro em Contratos
+     Categorias: 1) TI.VOA   2) TI.VOA.13   3) TI.VOA.13.05
+  M-TI.VOA.13.06
+     Caminho:    Voalle › Problemas na Voalle › Erro em Solicitações / Ordens de Serviço
+     Categorias: 1) TI.VOA   2) TI.VOA.13   3) TI.VOA.13.06
+  M-TI.VOA.13.07
+     Caminho:    Voalle › Problemas na Voalle › Erro no Faturamento
+     Categorias: 1) TI.VOA   2) TI.VOA.13   3) TI.VOA.13.07
+  M-TI.VOA.13.08
+     Caminho:    Voalle › Problemas na Voalle › Erro em Cadastros
+     Categorias: 1) TI.VOA   2) TI.VOA.13   3) TI.VOA.13.08
+  M-TI.VOA.13.09
+     Caminho:    Voalle › Problemas na Voalle › Erro em Outra Rotina
+     Categorias: 1) TI.VOA   2) TI.VOA.13   3) TI.VOA.13.09
+  M-TI.PBI.AJUSTES
+     Caminho:    Power BI › Ajustes
+     Categorias: 1) TI.PBI   2) TI.AJUSTES
+  M-TI.PBI.01
+     Caminho:    Power BI › Criação
+     Categorias: 1) TI.PBI   2) TI.PBI.01
+  M-TI.REL.01
+     Caminho:    Relatórios › Extração de Dados / Planilha
+     Categorias: 1) TI.REL   2) TI.REL.01
+  M-TI.REL.02
+     Caminho:    Relatórios › Consulta de Informações / Valores
+     Categorias: 1) TI.REL   2) TI.REL.02
+  M-TI.REL.03
+     Caminho:    Relatórios › Ajustes em Relatório
+     Categorias: 1) TI.REL   2) TI.REL.03
+  M-TI.REL.04
+     Caminho:    Relatórios › Correção de Dados
+     Categorias: 1) TI.REL   2) TI.REL.04
+  M-TI.VTC.01
+     Caminho:    Verificação Técnica › TV
+     Categorias: 1) TI.VTC   2) TI.VTC.01
+  M-TI.VTC.02
+     Caminho:    Verificação Técnica › Totem
+     Categorias: 1) TI.VTC   2) TI.VTC.02
+  M-TI.VTC.03
+     Caminho:    Verificação Técnica › LEDs
+     Categorias: 1) TI.VTC   2) TI.VTC.03
+  M-TI.VTC.04
+     Caminho:    Verificação Técnica › PC
+     Categorias: 1) TI.VTC   2) TI.VTC.04
+  M-TI.VTC.05
+     Caminho:    Verificação Técnica › Periféricos
+     Categorias: 1) TI.VTC   2) TI.VTC.05
+  M-TI.VTC.06
+     Caminho:    Verificação Técnica › Impressora
+     Categorias: 1) TI.VTC   2) TI.VTC.06
+  M-TI.SIS.01
+     Caminho:    Sistemas Internos › Implementação
+     Categorias: 1) TI.SIS   2) TI.SIS.01
+  M-TI.SIS.AJUSTES
+     Caminho:    Sistemas Internos › Ajustes
+     Categorias: 1) TI.SIS   2) TI.AJUSTES
+  M-TI.SIS.02
+     Caminho:    Sistemas Internos › Problemas
+     Categorias: 1) TI.SIS   2) TI.SIS.02
+
+3.2 OPCIONAIS – RESERVA (9)
+------------------------------------------------------------------------------
+Só são usadas se a triagem escolher a categoria sem subcategoria (ou
+"Problemas na Voalle" sem o item). Se preferir não criar, deixe a subcategoria
+sempre preenchida na triagem.
+
+  M-TI.CHP
+     Caminho:    Chips
+     Categorias: 1) TI.CHP
+  M-TI.WTV
+     Caminho:    Watch TV
+     Categorias: 1) TI.WTV
+  M-TI.NAT
+     Caminho:    Native
+     Categorias: 1) TI.NAT
+  M-TI.VOA
+     Caminho:    Voalle
+     Categorias: 1) TI.VOA
+  M-TI.VOA.13
+     Caminho:    Voalle › Problemas na Voalle
+     Categorias: 1) TI.VOA   2) TI.VOA.13
+  M-TI.PBI
+     Caminho:    Power BI
+     Categorias: 1) TI.PBI
+  M-TI.REL
+     Caminho:    Relatórios
+     Categorias: 1) TI.REL
+  M-TI.VTC
+     Caminho:    Verificação Técnica
+     Categorias: 1) TI.VTC
+  M-TI.SIS
+     Caminho:    Sistemas Internos
+     Categorias: 1) TI.SIS
+
+==============================================================================
+DEPOIS DE CRIAR
+==============================================================================
+1. Se os códigos das matrizes forem exatamente os sugeridos, peça para preencher
+   a planilha automaticamente. Senão, preencha a coluna "Código da matriz Voalle"
+   em docs/categorias-voalle.csv (e o "Código do tipo", se quiser forçar um tipo).
+2. Importe a planilha (README, seção 8 > Planilha de matrizes da Voalle).
+3. Faça uma triagem de teste e confira se a solicitação na Voalle ficou com as
+   mesmas categorias.

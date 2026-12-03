@@ -1,0 +1,328 @@
+<%- include('partials/header') %>
+<% const equipeVe = atende; const vencido = prazoVencido(demanda);
+   // Concluir sem protocolo na Voalle: a tela pergunta se deseja integrar
+   const perguntarIntegracao = equipeVe && voalleAtiva && !demanda.voalle_protocolo;
+   // Menu "⋯" dos dados: alterar solicitante (quem já tem) e excluir (admin)
+   const podeAlterarSol = equipeVe && !demanda.sem_solicitante;
+   const podeExcluir = equipeVe && usuario.perfil === 'admin';
+   const podeReenviar = equipeVe && voalleAtiva && !!demanda.voalle_protocolo; %>
+<div class="titulo-acao">
+  <h1>#<%= demanda.id %> · <%= demanda.titulo %></h1>
+  <a href="<%= equipeVe ? '/painel' : '/demandas/minhas' %>">← Voltar</a>
+</div>
+
+<div class="grade-detalhe tela-corpo">
+  <div class="coluna-principal">
+    <section class="cartao cartao-descricao">
+      <div class="cartao-cabecalho">
+        <h2>Descrição</h2>
+        <button type="button" class="botao-texto" data-alternar-recolher="descricao-<%= demanda.id %>" aria-controls="descricao-<%= demanda.id %>" aria-expanded="false" hidden>
+          <span class="material-symbols-outlined">expand_more</span><span data-rotulo>Mostrar tudo</span>
+        </button>
+      </div>
+      <div class="recolhivel recolhido" id="descricao-<%= demanda.id %>" data-recolhivel>
+        <p class="texto-livre"><%= demanda.descricao %></p>
+        <% const abertura = eventos.find(function (e) { return e.tipo === 'abertura'; }); %>
+        <%- include('partials/galeria', { anexos: abertura ? abertura.anexos : [] }) %>
+      </div>
+    </section>
+
+    <section class="cartao cartao-historico">
+      <h2>Histórico <small class="contagem">(<%= eventos.length %>)</small> <small class="contagem">· mais recente primeiro</small></h2>
+      <form method="post" action="/demandas/<%= demanda.id %>/comentarios" enctype="multipart/form-data" class="form-imagens comentar-rapido">
+        <%- include('partials/csrf') %>
+        <label for="comentario-<%= demanda.id %>" class="sr-only">Comentário</label>
+        <textarea id="comentario-<%= demanda.id %>" name="texto" rows="2" placeholder="<%= equipeVe ? 'Comentar (visível para o solicitante, que é avisado por e-mail)' : 'Comentar (a equipe é avisada por e-mail)' %>"></textarea>
+        <div class="comentar-acoes">
+          <%- include('partials/campo-imagens', { compacto: true }) %>
+          <button class="botao"><span class="material-symbols-outlined">send</span>Enviar comentário</button>
+        </div>
+      </form>
+      <ol class="linha-tempo" tabindex="0" aria-label="Histórico da demanda, do mais recente para o mais antigo">
+      <% eventos.slice().reverse().forEach(function (e) { %>
+        <li class="evento evento-<%= e.tipo %> <%= e.interno ? 'interno' : '' %>">
+          <div class="evento-topo">
+            <strong><%= ROTULOS_EVENTO[e.tipo] || e.tipo %></strong>
+            <% if (e.interno) { %><span class="selo selo-interno">Só equipe</span><% } %>
+            <span class="evento-meta"><%= e.autor_nome || 'Sistema' %> · <%= fmtDataHora(e.criado_em) %></span>
+          </div>
+          <% if (e.texto) { %><p class="texto-livre"><%= e.texto %></p><% } %>
+          <% if (e.tipo !== 'abertura') { %><%- include('partials/galeria', { anexos: e.anexos }) %><% } %>
+        </li>
+      <% }) %>
+      </ol>
+    </section>
+  </div>
+
+  <aside>
+    <section class="cartao">
+      <div class="cartao-cabecalho">
+        <h2>Dados</h2>
+        <% if (podeAlterarSol || podeExcluir || podeReenviar) { %>
+        <details class="menu-pontos">
+          <summary class="icone-botao" aria-label="Mais ações da demanda" title="Mais ações"><span class="material-symbols-outlined">more_horiz</span></summary>
+          <div class="menu-pontos-lista" role="menu">
+            <% if (podeAlterarSol) { %>
+              <button type="button" role="menuitem" data-abrir-dialogo="dlg-solicitante"><span class="material-symbols-outlined">person_edit</span>Alterar solicitante</button>
+            <% } %>
+            <% if (podeReenviar) { %>
+              <form method="post" action="/voalle/demandas/<%= demanda.id %>/enviar" class="menu-pontos-form" data-confirmar="<%= 'Reenviar a demanda #' + demanda.id + ' para a Voalle? Será criado um protocolo NOVO com os dados da triagem; o protocolo ' + demanda.voalle_protocolo + ' continua na Voalle.' %>">
+                <%- include('partials/csrf') %>
+                <input type="hidden" name="confirmar_reenvio" value="on">
+                <button role="menuitem"><span class="material-symbols-outlined">cloud_sync</span>Reenviar para a Voalle (novo protocolo)</button>
+              </form>
+            <% } %>
+            <% if (podeExcluir) { %>
+              <button type="button" role="menuitem" class="item-perigo" data-abrir-dialogo="dlg-excluir"><span class="material-symbols-outlined">delete</span>Excluir demanda</button>
+            <% } %>
+          </div>
+        </details>
+        <% } %>
+      </div>
+      <dl class="dados">
+        <dt>Equipe</dt><dd><%= demanda.equipe_nome %></dd>
+        <dt>Status</dt><dd><span class="selo <%= demanda.encerrada ? 'selo-ok' : '' %>"><%= demanda.status_nome %></span></dd>
+        <dt>Solicitante</dt><dd><% if (demanda.sem_solicitante) { %><span class="selo selo-alerta"><span class="material-symbols-outlined">person_off</span>Sem solicitante</span><% if (demanda.solicitante_setor) { %> – <%= demanda.solicitante_setor %><% } %><% } else { %><%= demanda.solicitante_nome %><% if (demanda.solicitante_setor) { %> – <%= demanda.solicitante_setor %><% } %><% if (demanda.solicitante_externo) { %> <small>(não cadastrado)</small><% } %><% } %></dd>
+        <% if (demanda.aberta_por && (demanda.aberta_por !== demanda.solicitante_id || demanda.solicitante_externo || demanda.sem_solicitante)) { %><dt>Registrada por</dt><dd><%= demanda.aberta_por_nome %></dd><% } %>
+        <dt>Responsável</dt><dd><%= demanda.responsavel_nome || 'Sem atendente' %></dd>
+        <dt>Prazo</dt><dd><%= demanda.prazo ? fmtData(demanda.prazo) : 'A definir pela equipe' %><% if (vencido) { %> <span class="selo selo-alerta">Vencido</span><% } %></dd>
+        <dt>Categoria</dt><dd><%= demanda.categoria_nome || '–' %><% if (demanda.subcategoria_nome) { %> › <%= demanda.subcategoria_nome %><% } %><% if (demanda.item_nome) { %> › <%= demanda.item_nome %><% } %></dd>
+        <% if (equipeVe) { %><dt>Prioridade</dt><dd><span class="prio <%= prioridade(demanda.peso).classe %>"><%= prioridade(demanda.peso).nome %></span><% if (demanda.peso) { %> <small>(peso <%= demanda.peso %>)</small><% } %></dd><% } %>
+        <dt>Aberta em</dt><dd><%= fmtDataHora(demanda.criada_em) %></dd>
+        <% if (demanda.concluida_em) { %><dt>Concluída em</dt><dd><%= fmtDataHora(demanda.concluida_em) %></dd><% } %>
+        <dt>Protocolo Voalle</dt><dd><%= demanda.voalle_protocolo || '–' %><% if (demanda.voalle_protocolo && demanda.voalle_enviado_em) { %> <small>(<%= fmtDataHora(demanda.voalle_enviado_em) %>)</small><% } %></dd>
+        <% if (equipeVe && demanda.sem_voalle && !demanda.voalle_protocolo) { %>
+          <dt>Integração</dt><dd><span class="selo">Só no sistema</span></dd>
+        <% } else if (equipeVe && demanda.voalle_status_integracao) { %>
+          <dt>Integração</dt><dd><span class="selo <%= demanda.voalle_status_integracao === 'falha' ? 'selo-alerta' : '' %>"><%= STATUS_INTEGRACAO[demanda.voalle_status_integracao] %></span></dd>
+        <% } %>
+      </dl>
+      <% if (equipeVe && demanda.sem_solicitante) { %>
+        <button type="button" class="botao secundario largo" data-abrir-dialogo="dlg-solicitante">
+          <span class="material-symbols-outlined">person_edit</span>Definir solicitante
+        </button>
+      <% } %>
+    </section>
+
+    <% if (equipeVe) { %>
+      <section class="cartao">
+        <h2>Ações</h2>
+        <div class="pilha-botoes">
+          <% if (demanda.responsavel_id !== usuario.id) { %>
+          <form method="post" action="/demandas/<%= demanda.id %>/assumir">
+            <%- include('partials/csrf') %>
+            <button class="botao largo"><span class="material-symbols-outlined">person_check</span>Assumir demanda</button>
+          </form>
+          <% } %>
+          <% if (!demanda.encerrada) { %>
+            <button type="button" class="botao largo <%= demanda.responsavel_id !== usuario.id ? 'secundario' : '' %>" data-abrir-dialogo="dlg-andamento"><span class="material-symbols-outlined">sync</span>Novo andamento</button>
+          <% } else { %>
+            <button type="button" class="botao secundario largo" data-abrir-dialogo="dlg-reabrir"><span class="material-symbols-outlined">replay</span>Reabrir demanda</button>
+          <% } %>
+          <div class="botoes-2">
+            <button type="button" class="botao secundario" data-abrir-dialogo="dlg-triagem"><span class="material-symbols-outlined">rule</span>Triagem</button>
+            <button type="button" class="botao secundario" data-abrir-dialogo="dlg-apontamento" title="Apontamento interno (só a equipe vê)"><span class="material-symbols-outlined">sticky_note_2</span>Apontamento</button>
+          </div>
+          <% if (voalleAtiva) { %>
+            <% if (demanda.voalle_protocolo) { %>
+              <form method="post" action="/voalle/demandas/<%= demanda.id %>/status">
+                <%- include('partials/csrf') %>
+                <button class="botao secundario largo"><span class="material-symbols-outlined">cloud_done</span>Consultar status na Voalle</button>
+              </form>
+            <% } else { %>
+              <% if (faltaEnvio) { %>
+                <button type="button" class="botao secundario largo" disabled aria-describedby="falta-envio"><span class="material-symbols-outlined">cloud_off</span>Enviar para a Voalle</button>
+                <p class="dica dica-acao" id="falta-envio"><span class="material-symbols-outlined">lock</span><%= faltaEnvio %></p>
+              <% } else { %>
+                <form method="post" action="/voalle/demandas/<%= demanda.id %>/enviar" data-confirmar="<%= 'Criar a solicitação na Voalle com os dados da triagem (tipo pela categoria, prioridade pelo peso e o prazo)?' %>">
+                  <%- include('partials/csrf') %>
+                  <button class="botao secundario largo" title="Cria a solicitação na Voalle com os dados da triagem"><span class="material-symbols-outlined">cloud_upload</span><%= demanda.voalle_status_integracao === 'falha' ? 'Tentar enviar à Voalle de novo' : 'Enviar para a Voalle' %></button>
+                </form>
+              <% } %>
+            <% } %>
+          <% } %>
+        </div>
+      </section>
+    <% } %>
+  </aside>
+</div>
+
+<% if (equipeVe) { %>
+<%# ---------- Modais da equipe (abrem no meio da tela) ---------- %>
+<dialog class="dialogo" id="dlg-triagem" aria-labelledby="dlg-triagem-titulo">
+  <form method="post" action="/demandas/<%= demanda.id %>/triagem" class="dialogo-corpo">
+    <%- include('partials/csrf') %>
+    <h2 id="dlg-triagem-titulo"><span class="material-symbols-outlined">rule</span>Triagem</h2>
+    <label>Responsável
+      <select name="responsavel_id">
+        <option value="">Sem atendente</option>
+        <% equipe.forEach(function (u) { %>
+          <option value="<%= u.id %>" <%= demanda.responsavel_id === u.id ? 'selected' : '' %>><%= u.nome %></option>
+        <% }) %>
+      </select>
+    </label>
+    <label>Categoria
+      <select name="categoria_id" id="categoria" required>
+        <option value="">Escolha...</option>
+        <% categorias.forEach(function (c) { %>
+          <option value="<%= c.id %>" <%= demanda.categoria_id === c.id ? 'selected' : '' %>><%= c.nome %></option>
+        <% }) %>
+      </select>
+    </label>
+    <label>Subcategoria
+      <select name="subcategoria_id" id="subcategoria">
+        <option value="">–</option>
+        <% categorias.forEach(function (c) { c.subcategorias.forEach(function (s) { %>
+          <option value="<%= s.id %>" data-pai="<%= c.id %>" <%= demanda.subcategoria_id === s.id ? 'selected' : '' %>><%= s.nome %></option>
+        <% }) }) %>
+      </select>
+    </label>
+    <label id="campo-item">Item
+      <select name="item_id" id="item">
+        <option value="">–</option>
+        <% categorias.forEach(function (c) { c.subcategorias.forEach(function (s) { (s.itens || []).forEach(function (i) { %>
+          <option value="<%= i.id %>" data-pai="<%= s.id %>" <%= demanda.item_id === i.id ? 'selected' : '' %>><%= i.nome %></option>
+        <% }) }) }) %>
+      </select>
+    </label>
+    <div class="linha">
+      <label>Prioridade (peso)
+        <select name="peso" required>
+          <% for (let p = 1; p <= 5; p++) { %>
+            <option value="<%= p %>" <%= (demanda.peso || 3) === p ? 'selected' : '' %>><%= p %> – <%= PRIORIDADES[p].nome %></option>
+          <% } %>
+        </select>
+      </label>
+      <label>Prazo <input type="date" name="prazo" value="<%= demanda.prazo || '' %>" required></label>
+    </div>
+    <label class="check"><input type="checkbox" name="precisa_voalle" <%= demanda.precisa_voalle ? 'checked' : '' %>> Precisa ir para a Voalle</label>
+    <% if (voalleAtiva && !demanda.voalle_protocolo) { %>
+      <p class="dica">Marcado, ao salvar, a demanda é enviada à Voalle com estes dados: tipo de solicitação pela categoria, prioridade pelo peso e o prazo.<% if (demanda.sem_solicitante) { %> <strong>Antes, defina o solicitante.</strong><% } %></p>
+    <% } %>
+    <div class="dialogo-acoes">
+      <button class="botao"><span class="material-symbols-outlined">save</span>Salvar triagem</button>
+      <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+    </div>
+  </form>
+</dialog>
+
+<% if (!demanda.encerrada) { %>
+<dialog class="dialogo" id="dlg-andamento" aria-labelledby="dlg-andamento-titulo">
+  <form method="post" action="/demandas/<%= demanda.id %>/andamento" enctype="multipart/form-data" class="dialogo-corpo form-imagens" id="form-andamento" <%- perguntarIntegracao ? 'data-perguntar-integracao' : '' %>>
+    <input type="hidden" name="integrar_voalle" value="">
+    <%- include('partials/csrf') %>
+    <h2 id="dlg-andamento-titulo"><span class="material-symbols-outlined">sync</span>Novo andamento</h2>
+    <label>Status
+      <select name="status_id" required>
+        <% tipos.forEach(function (t) { %>
+          <option value="<%= t.id %>" <%= t.encerra ? 'data-encerra' : '' %> <%= demanda.status_id === t.id ? 'selected' : '' %>><%= t.nome %><%= t.encerra ? ' (encerra)' : '' %></option>
+        <% }) %>
+      </select>
+    </label>
+    <label>Mensagem ao solicitante <textarea name="texto" rows="4" placeholder="Obrigatória ao concluir (solução) e ao encaminhar ao suporte de terceiros."></textarea></label>
+    <label>Alterar prazo (opcional) <input type="date" name="prazo"></label>
+    <%- include('partials/campo-imagens') %>
+    <div class="dialogo-acoes">
+      <button class="botao"><span class="material-symbols-outlined">send</span>Registrar andamento</button>
+      <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+    </div>
+  </form>
+</dialog>
+<% } else { %>
+<dialog class="dialogo" id="dlg-reabrir" aria-labelledby="dlg-reabrir-titulo">
+  <form method="post" action="/demandas/<%= demanda.id %>/reabrir" class="dialogo-corpo">
+    <%- include('partials/csrf') %>
+    <h2 id="dlg-reabrir-titulo"><span class="material-symbols-outlined">replay</span>Reabrir demanda</h2>
+    <label>Novo status
+      <select name="status_id" required>
+        <% tipos.filter(function (t) { return !t.encerra; }).forEach(function (t) { %>
+          <option value="<%= t.id %>" <%= t.nome === 'Em análise' ? 'selected' : '' %>><%= t.nome %></option>
+        <% }) %>
+      </select>
+    </label>
+    <label>Motivo <textarea name="texto" rows="3" required></textarea></label>
+    <div class="dialogo-acoes">
+      <button class="botao"><span class="material-symbols-outlined">replay</span>Reabrir</button>
+      <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+    </div>
+  </form>
+</dialog>
+<% } %>
+
+<dialog class="dialogo" id="dlg-apontamento" aria-labelledby="dlg-apontamento-titulo">
+  <form method="post" action="/demandas/<%= demanda.id %>/apontamentos" enctype="multipart/form-data" class="dialogo-corpo form-imagens">
+    <%- include('partials/csrf') %>
+    <h2 id="dlg-apontamento-titulo"><span class="material-symbols-outlined">sticky_note_2</span>Apontamento interno</h2>
+    <textarea name="texto" rows="4" placeholder="Só a equipe vê, aqui no Mais System. Não gera e-mail nem vai para a Voalle."></textarea>
+    <%- include('partials/campo-imagens') %>
+    <div class="dialogo-acoes">
+      <button class="botao"><span class="material-symbols-outlined">sticky_note_2</span>Registrar apontamento</button>
+      <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+    </div>
+  </form>
+</dialog>
+
+<% if (podeExcluir) { %>
+<dialog class="dialogo" id="dlg-excluir" aria-labelledby="dlg-excluir-titulo">
+  <form method="post" action="/demandas/<%= demanda.id %>/excluir" class="dialogo-corpo" data-confirmar="<%= 'Mover a demanda #' + demanda.id + ' para a lixeira?' %>">
+    <%- include('partials/csrf') %>
+    <h2 id="dlg-excluir-titulo" class="titulo-perigo"><span class="material-symbols-outlined">delete_forever</span>Excluir demanda</h2>
+    <p class="dica">Move a demanda para a <strong>lixeira</strong>: ela some de todas as telas, e o solicitante é avisado por e-mail. Em <em>Demandas &gt; Excluídas</em> dá para <strong>restaurar</strong> ou <strong>excluir definitivamente</strong>.<% if (demanda.voalle_protocolo && !demanda.voalle_encerrada_em && locals.cancelaVoalle) { %> A solicitação <strong><%= demanda.voalle_protocolo %></strong>, aberta na Voalle, é <strong>cancelada</strong> lá automaticamente, com o motivo no relato.<% } else if (demanda.voalle_protocolo && !demanda.voalle_encerrada_em) { %> A exclusão vira um relato na solicitação <strong><%= demanda.voalle_protocolo %></strong> da Voalle, com o motivo. O status lá não muda (o cancelamento automático não está configurado).<% } else if (demanda.voalle_protocolo) { %> A solicitação <strong><%= demanda.voalle_protocolo %></strong> já está encerrada na Voalle e não muda.<% } %></p>
+    <label>Motivo <textarea name="motivo" rows="2" required placeholder="Ex.: aberta em duplicidade, teste..."></textarea></label>
+    <label>Digite <strong><%= demanda.id %></strong> para confirmar <input name="confirmacao" inputmode="numeric" autocomplete="off" required></label>
+    <div class="dialogo-acoes">
+      <button class="botao perigo"><span class="material-symbols-outlined">delete</span>Mover para a lixeira</button>
+      <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+    </div>
+  </form>
+</dialog>
+<% } %>
+<% } %>
+
+<% if (perguntarIntegracao && !demanda.encerrada) { %>
+<dialog class="dialogo" id="dlg-integrar" aria-labelledby="dlg-integrar-titulo">
+  <div class="dialogo-corpo">
+    <h2 id="dlg-integrar-titulo" class="titulo-alerta"><span class="material-symbols-outlined">sync_problem</span> Demanda não integrada à Voalle</h2>
+    <p>Essa demanda <strong>não está integrada à Voalle</strong>. Deseja integrar?</p>
+    <% if (demanda.sem_solicitante) { %>
+    <p class="dica"><strong>Esta demanda está sem solicitante</strong>, e a Voalle precisa saber quem pediu. Para integrar, cancele, use <em>Definir solicitante</em> e conclua de novo.</p>
+    <% } else { %>
+    <p class="dica">Ao integrar, o sistema abre uma solicitação na Voalle com a descrição e o histórico desta demanda, registra a solução e encerra a solicitação lá, deixando tudo registrado na Voalle.</p>
+    <% } %>
+    <div class="dialogo-acoes">
+      <button type="button" class="botao" data-integrar="1" <%= demanda.sem_solicitante ? 'disabled' : '' %>><span class="material-symbols-outlined">cloud_upload</span>Integrar e concluir</button>
+      <button type="button" class="botao secundario" data-integrar="0">Concluir só no sistema</button>
+      <button type="button" class="botao-texto" data-integrar="">Cancelar</button>
+    </div>
+  </div>
+</dialog>
+<% } %>
+<% if (equipeVe) {
+     // Valores atuais para o diálogo (pessoa cadastrada: setor da demanda ou do cadastro)
+     const pessoaAtual = pessoas.find(function (p) { return p.id === demanda.solicitante_id; });
+     const solAtual = demanda.sem_solicitante ? { solicitante_id: '', setor_id: demanda.solicitante_setor_id }
+       : demanda.solicitante_externo ? { solicitante_id: 'externo', solicitante_nome: demanda.solicitante_externo, setor_id: demanda.solicitante_setor_id }
+       : { solicitante_id: demanda.solicitante_id, setor_id: demanda.solicitante_setor_id || (pessoaAtual && pessoaAtual.setor_id) }; %>
+<dialog class="dialogo" id="dlg-solicitante" aria-labelledby="dlg-solicitante-titulo">
+  <form method="post" action="/demandas/<%= demanda.id %>/solicitante" class="dialogo-corpo">
+    <%- include('partials/csrf') %>
+    <h2 id="dlg-solicitante-titulo"><span class="material-symbols-outlined">person_edit</span><%= demanda.sem_solicitante ? 'Definir solicitante' : 'Alterar solicitante' %></h2>
+    <% if (!demanda.sem_solicitante) { %>
+      <p>Atual: <strong><%= demanda.solicitante_nome %></strong><% if (demanda.solicitante_setor) { %> – <%= demanda.solicitante_setor %><% } %></p>
+    <% } %>
+    <%- include('partials/campos-solicitante', { pessoas: pessoas, setores: setores, sol: solAtual, permitirSem: false }) %>
+    <label>Motivo <small>(opcional)</small>
+      <textarea name="motivo" rows="3" maxlength="1000" placeholder="Por que o solicitante está sendo <%= demanda.sem_solicitante ? 'definido' : 'alterado' %>?"></textarea>
+    </label>
+    <p class="dica">A alteração fica registrada no histórico, com o motivo.
+      <% if (demanda.voalle_protocolo) { %>Na Voalle, vira um relato no protocolo <%= demanda.voalle_protocolo %> (a Voalle não permite trocar o solicitante de uma solicitação já aberta).<% } else if (voalleAtiva) { %>Quando a demanda for integrada à Voalle, a solicitação abre no nome do novo solicitante.<% } %>
+      A pessoa cadastrada escolhida passa a ver a demanda em <em>Meus chamados</em>; a anterior deixa de ver.</p>
+    <div class="dialogo-acoes">
+      <button class="botao"><span class="material-symbols-outlined">save</span>Salvar</button>
+      <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+    </div>
+  </form>
+</dialog>
+<script src="/js/solicitante.js"></script><script src="/js/demanda.js"></script><% } %>
+<script src="/js/anexos.js"></script>
+<%- include('partials/footer') %>

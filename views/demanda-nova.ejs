@@ -1,0 +1,66 @@
+<%- include('partials/header') %>
+<%
+  const daEquipe = ehEquipe(usuario);
+  const atendimento = daEquipe && valores.modo === 'atendimento';
+%>
+<h1>Abrir chamado</h1>
+<section class="cartao estreito">
+  <% if (erro) { %><div class="aviso erro"><span class="material-symbols-outlined">error</span><span><%= erro %></span></div><% } %>
+  <form method="post" action="/demandas" enctype="multipart/form-data" class="form-imagens" id="form-nova" data-modo="<%= atendimento ? 'atendimento' : 'pedido' %>">
+    <%- include('partials/csrf') %>
+    <% if (daEquipe) { %>
+    <fieldset>
+      <legend>Tipo de abertura</legend>
+      <div class="opcoes-equipe">
+        <label class="opcao-equipe">
+          <input type="radio" name="modo" value="pedido" <%= atendimento ? '' : 'checked' %>>
+          <span>Pedir para uma equipe<small>Você é o solicitante; a equipe escolhida atende.</small></span>
+        </label>
+        <label class="opcao-equipe">
+          <input type="radio" name="modo" value="atendimento" <%= atendimento ? 'checked' : '' %>>
+          <span>Registrar um atendimento meu<small>Alguém pediu para você: fica na <%= usuario.equipe_nome %> com você como responsável.</small></span>
+        </label>
+      </div>
+    </fieldset>
+    <% } %>
+
+    <fieldset data-so-modo="pedido" <%= atendimento ? 'hidden disabled' : '' %>>
+      <legend>Para qual equipe é o pedido?</legend>
+      <div class="opcoes-equipe">
+        <% equipes.forEach(function (e, i) { %>
+          <label class="opcao-equipe">
+            <input type="radio" name="equipe_id" value="<%= e.id %>" required <%= String(valores.equipe_id) === String(e.id) ? 'checked' : '' %>>
+            <span><%= e.nome %></span>
+          </label>
+        <% }) %>
+      </div>
+    </fieldset>
+
+    <% if (daEquipe) { %>
+    <fieldset data-so-modo="atendimento" <%= atendimento ? '' : 'hidden disabled' %>>
+      <legend>Quem pediu?</legend>
+      <%- include('partials/campos-solicitante', { pessoas: pessoas, setores: setores, sol: valores, permitirSem: true }) %>
+      <% if (voalleAtiva) { %>
+        <input type="hidden" name="voalle_campo" value="1">
+        <label class="check"><input type="checkbox" name="enviar_voalle" data-sol-voalle <%= valores.enviar_voalle === false || valores.solicitante_id === 'nenhum' ? '' : 'checked' %> <%= valores.solicitante_id === 'nenhum' ? 'disabled' : '' %>> Enviar para a Voalle (abre um protocolo lá)</label>
+        <p class="dica">Desmarque para a demanda ficar <strong>só no sistema</strong>. Ao concluir, o sistema pergunta se você deseja integrar à Voalle. <strong>Sem solicitante</strong>, ela fica só no sistema até você definir quem pediu.</p>
+        <p class="dica" data-sol-aviso-setor hidden><span class="material-symbols-outlined">cloud_off</span><span>Este setor está <strong>sem abertura automática na Voalle</strong> (Cadastros &gt; Setores): a demanda fica só no sistema, e o envio à Voalle é manual.</span></p>
+      <% } %>
+    </fieldset>
+    <% } %>
+
+    <label>Título
+      <input name="titulo" maxlength="200" value="<%= valores.titulo || '' %>" placeholder="Resumo do que você precisa" required>
+    </label>
+    <label>Descrição
+      <textarea name="descricao" rows="8" placeholder="Explique o pedido com o máximo de detalhes: o que, onde, cliente/contrato envolvido, exemplos..." required><%= valores.descricao || '' %></textarea>
+    </label>
+    <%- include('partials/campo-imagens') %>
+    <p class="dica" data-so-modo="pedido" <%= atendimento ? 'hidden' : '' %>>A equipe escolhida define responsável, categoria e prazo. Você recebe tudo por e-mail.</p>
+    <p class="dica" data-so-modo="atendimento" <%= atendimento ? '' : 'hidden' %>>Você fica como responsável. Categoria, prioridade e prazo são definidos na triagem, na tela da demanda.</p>
+    <button class="botao"><span class="material-symbols-outlined">send</span>Abrir demanda</button>
+  </form>
+</section>
+<script src="/js/anexos.js"></script>
+<% if (daEquipe) { %><script src="/js/solicitante.js"></script><script src="/js/demanda-nova.js"></script><% } %>
+<%- include('partials/footer') %>

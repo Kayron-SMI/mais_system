@@ -1,0 +1,221 @@
+// Métricas dos dashboards da equipe. Sempre filtradas por equipe_id e fora da lixeira.
+// "Entregue" = demanda encerrada, contada na data de conclusão (fuso de São Paulo).
+// Situação de entrega de cada demanda:
+//   em dia   = encerrada até o dia do prazo, ou aberta com prazo de hoje em diante;
+//   atrasada = encerrada depois do prazo, ou aberta com o prazo já vencido;
+//   sem prazo = não tem prazo.
+// Filtros: agrupamento (semanal/mensal/anual), período (de/até), status, situação de entrega e atendente (responsável).
+const db = require('../db');
+const { hoje, diasAvisoPrazo } = require('../helpers');
+
+const TZ = 'America/Sao_Paulo';
+const AGRUPAMENTOS = {
+  semanal: { unidade: 'week', qtd: 12, nome: 'Semanal', padrao: 'últimas 12 semanas' },
+  mensal: { unidade: 'month', qtd: 12, nome: 'Mensal', padrao: 'últimos 12 meses' },
+  anual: { unidade: 'year', qtd: 5, nome: 'Anual', padrao: 'últimos 5 anos' },
+};
+const ENTREGAS = { todas: 'Todas', em_dia: 'Em dia', atrasada: 'Atrasadas', sem_prazo: 'Sem prazo' };
+const MAX_PERIODOS = 60; // máximo de pontos no gráfico
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MAX_ITENS = 8; // por quebra; o resto vira "Outros"
+const DATA_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function rotulo(unidade, ini) {
+  const [a, m, d] = ini.split('-');
+  if (unidade === 'week') return `${d}/${m}`;
+  if (unidade === 'month') return `${MESES[Number(m) - 1]}/${a.slice(2)}`;
+  return a;
+}
+
+const LOCAL = (col) => `(${col} AT TIME ZONE '${TZ}')`;
+const ENTREGUE = 'd.encerrada AND d.concluida_em IS NOT NULL';
+const NO_PRAZO = `d.prazo IS NOT NULL AND ${LOCAL('d.concluida_em')}::date <= d.prazo`;
+const ATRASADA = `d.prazo IS NOT NULL AND ${LOCAL('d.concluida_em')}::date > d.prazo`;
+// Situação de entrega de qualquer demanda (aberta ou encerrada); $hoje é o parâmetro da data de hoje
+const SITUACAO = (hojeParam) => `CASE
+    WHEN d.prazo IS NULL THEN 'sem_prazo'
+    WHEN d.encerrada THEN CASE WHEN ${LOCAL('COALESCE(d.concluida_em, d.atualizada_em)')}::date <= d.prazo THEN 'em_dia' ELSE 'atrasada' END
+    WHEN d.prazo < ${hojeParam}::date THEN 'atrasada'
+    ELSE 'em_dia' END`;
+
+const QUEBRAS = {
+  setor: { titulo: 'Por setor do solicitante', expr: "COALESCE(ds.nome, ss.nome, 'Sem setor')" }, // setor informado na abertura vale primeiro
+  pessoa: { titulo: 'Por pessoa (responsável)', expr: "COALESCE(r.nome, 'Sem responsável')" },
+  categoria: { titulo: 'Por tipo de solicitação (categoria)', expr: "COALESCE(c.nome, 'Sem categoria')" },
+  subcategoria: {
+    titulo: 'Por subcategoria',
+    expr: "CASE WHEN sc.id IS NULL THEN COALESCE(c.nome || ' (sem subcategoria)', 'Sem categoria') ELSE c.nome || ' › ' || sc.nome END",
+  },
+};
+
+function juntarOutros(linhas) {
+  if (linhas.length <= MAX_ITENS) return linhas;
+  const resto = linhas.slice(MAX_ITENS - 1);
+  const outros = resto.reduce((acc, l) => {
+    acc.no_prazo += l.no_prazo; acc.atrasadas += l.atrasadas; acc.sem_prazo += l.sem_prazo; acc.total += l.total;
+    return acc;
+  }, { nome: `Outros (${resto.length})`, no_prazo: 0, atrasadas: 0, sem_prazo: 0, total: 0 });
+  return [...linhas.slice(0, MAX_ITENS - 1), outros];
+}
+
+// Soma/subtrai unidades a uma data 'AAAA-MM-DD' (UTC, sem fuso)
+function somar(data, unidade, n) {
+  const d = new Date(data + 'T00:00:00Z');
+  if (unidade === 'week') d.setUTCDate(d.getUTCDate() + 7 * n);
+  else if (unidade === 'month') d.setUTCMonth(d.getUTCMonth() + n);
+  else d.setUTCFullYear(d.getUTCFullYear() + n);
+  return d.toISOString().slice(0, 10);
+}
+function inicioDaUnidade(data, unidade) {
+  const d = new Date(data + 'T00:00:00Z');
+  if (unidade === 'week') d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); // segunda-feira
+  else if (unidade === 'month') d.setUTCDate(1);
+  else { d.setUTCMonth(0); d.setUTCDate(1); }
+  return d.toISOString().slice(0, 10);
+}
+
+// Normaliza os filtros recebidos da tela
+function lerFiltros(q = {}, tiposValidos = [], atendentesValidos = []) {
+  const agrupamento = AGRUPAMENTOS[q.agrupamento || q.periodo] ? (q.agrupamento || q.periodo) : 'mensal';
+  const { unidade, qtd } = AGRUPAMENTOS[agrupamento];
+  const dataHoje = hoje();
+  const avisos = [];
+  let ate = DATA_RE.test(q.ate || '') ? q.ate : dataHoje;
+  let de = DATA_RE.test(q.de || '') ? q.de : somar(inicioDaUnidade(ate, unidade), unidade, -(qtd - 1));
+  if (de > ate) { [de, ate] = [ate, de]; avisos.push('A data inicial era maior que a final: as datas foram invertidas.'); }
+  const minimo = somar(inicioDaUnidade(ate, unidade), unidade, -(MAX_PERIODOS - 1));
+  if (de < minimo) { de = minimo; avisos.push(`Período longo demais para o agrupamento ${AGRUPAMENTOS[agrupamento].nome.toLowerCase()}: mostrando os últimos ${MAX_PERIODOS} pontos. Use um agrupamento maior.`); }
+  let status = String(q.status || 'todos');
+  if (!['todos', 'abertas', 'encerradas'].includes(status) && !tiposValidos.includes(Number(status))) status = 'todos';
+  const entrega = ENTREGAS[q.entrega] ? q.entrega : 'todas';
+  let responsavel = String(q.responsavel || 'todos');
+  if (responsavel !== 'todos' && responsavel !== 'sem' && !atendentesValidos.includes(Number(responsavel))) responsavel = 'todos';
+  const personalizado = !!(q.de || q.ate);
+  return { agrupamento, unidade, de, ate, status, entrega, responsavel, avisos, personalizado };
+}
+
+async function metricas(equipeId, filtrosBrutos = {}) {
+  if (!equipeId) throw new Error('metricas exige equipeId');
+  const { rows: tipos } = await db.query('SELECT id, nome, encerra FROM tipos_andamento WHERE ativo ORDER BY ordem, nome');
+  // Atendentes da equipe + quem já foi responsável por demandas dela (mesmo que tenha saído da equipe)
+  const { rows: atendentes } = await db.query(
+    `SELECT u.id, u.nome FROM usuarios u
+      WHERE (u.equipe_id = $1 AND u.perfil IN ('atendente', 'admin') AND u.excluido_em IS NULL)
+         OR u.id IN (SELECT responsavel_id FROM demandas WHERE equipe_id = $1 AND excluida_em IS NULL AND responsavel_id IS NOT NULL)
+      ORDER BY u.nome`,
+    [equipeId]
+  );
+  const f = lerFiltros(filtrosBrutos, tipos.map((t) => t.id), atendentes.map((a) => a.id));
+  const dataHoje = hoje();
+
+  // Filtro base (equipe, lixeira, status, atendente, situação de entrega) num CTE reaproveitado em todas as consultas
+  const params = [equipeId, f.unidade, f.de, f.ate, dataHoje];
+  const conds = ['d.equipe_id = $1', 'd.excluida_em IS NULL'];
+  if (f.status === 'abertas') conds.push('NOT d.encerrada');
+  else if (f.status === 'encerradas') conds.push('d.encerrada');
+  else if (f.status !== 'todos') { params.push(Number(f.status)); conds.push(`d.status_id = $${params.length}`); }
+  if (f.responsavel === 'sem') conds.push('d.responsavel_id IS NULL');
+  else if (f.responsavel !== 'todos') { params.push(Number(f.responsavel)); conds.push(`d.responsavel_id = $${params.length}`); }
+  let condEntrega = 'TRUE';
+  if (f.entrega !== 'todas') { params.push(f.entrega); condEntrega = `situacao = $${params.length}`; }
+  // A base já traz a situação de entrega, o período (unidade do agrupamento) e se cai na janela:
+  // assim toda consulta usa os mesmos parâmetros ($1 a $5)
+  const BASE = `base AS (SELECT * FROM (
+      SELECT d.*, ${SITUACAO('$5')} AS situacao,
+             date_trunc($2, ${LOCAL('d.criada_em')}) AS per_abertura,
+             date_trunc($2, ${LOCAL('d.concluida_em')}) AS per_entrega,
+             ${LOCAL('d.criada_em')}::date BETWEEN $3::date AND $4::date AS jan_abertura,
+             COALESCE(${LOCAL('d.concluida_em')}::date BETWEEN $3::date AND $4::date, FALSE) AS jan_entrega
+        FROM demandas d WHERE ${conds.join(' AND ')}) x WHERE ${condEntrega})`;
+  const NA_JANELA = (col) => (col === 'd.criada_em' ? 'd.jan_abertura' : 'd.jan_entrega');
+
+  // Série por período: abertas e entregues (no prazo / atrasadas / sem prazo)
+  const { rows: serie } = await db.query(
+    `WITH ${BASE}, b AS (
+       SELECT generate_series(date_trunc($2, $3::date), date_trunc($2, $4::date), ('1 ' || $2)::interval) AS ini
+     )
+     SELECT to_char(b.ini, 'YYYY-MM-DD') AS ini,
+            (SELECT count(*)::int FROM base d WHERE d.per_abertura = b.ini AND ${NA_JANELA('d.criada_em')}) AS abertas,
+            (SELECT count(*)::int FROM base d WHERE ${ENTREGUE} AND d.per_entrega = b.ini AND ${NA_JANELA('d.concluida_em')} AND ${NO_PRAZO}) AS no_prazo,
+            (SELECT count(*)::int FROM base d WHERE ${ENTREGUE} AND d.per_entrega = b.ini AND ${NA_JANELA('d.concluida_em')} AND ${ATRASADA}) AS atrasadas,
+            (SELECT count(*)::int FROM base d WHERE ${ENTREGUE} AND d.per_entrega = b.ini AND ${NA_JANELA('d.concluida_em')} AND d.prazo IS NULL) AS sem_prazo
+       FROM b ORDER BY b.ini`,
+    params
+  );
+  for (const s of serie) {
+    s.rotulo = rotulo(f.unidade, s.ini);
+    s.entregues = s.no_prazo + s.atrasadas + s.sem_prazo;
+  }
+
+  // Indicadores do período e da situação atual (com os mesmos filtros de status e entrega)
+  params.push(diasAvisoPrazo());
+  const pDias = `$${params.length}`;
+  const { rows: [k] } = await db.query(
+    `WITH ${BASE}
+     SELECT
+       count(*) FILTER (WHERE ${NA_JANELA('d.criada_em')})::int AS abertas,
+       count(*) FILTER (WHERE ${ENTREGUE} AND ${NA_JANELA('d.concluida_em')})::int AS entregues,
+       count(*) FILTER (WHERE ${ENTREGUE} AND ${NA_JANELA('d.concluida_em')} AND ${NO_PRAZO})::int AS no_prazo,
+       count(*) FILTER (WHERE ${ENTREGUE} AND ${NA_JANELA('d.concluida_em')} AND ${ATRASADA})::int AS atrasadas,
+       avg(EXTRACT(EPOCH FROM (d.concluida_em - d.criada_em)) / 86400)
+         FILTER (WHERE ${ENTREGUE} AND ${NA_JANELA('d.concluida_em')}) AS tempo_medio,
+       count(*) FILTER (WHERE NOT d.encerrada)::int AS em_aberto,
+       count(*) FILTER (WHERE NOT d.encerrada AND d.prazo < $5::date)::int AS vencidas,
+       count(*) FILTER (WHERE NOT d.encerrada AND d.prazo BETWEEN $5::date AND $5::date + ${pDias}::int)::int AS vencem_logo
+     FROM base d`,
+    params
+  );
+  params.pop();
+  const comPrazo = k.no_prazo + k.atrasadas;
+  const indicadores = {
+    ...k,
+    pct_no_prazo: comPrazo ? Math.round((k.no_prazo / comPrazo) * 100) : null,
+    tempo_medio: k.tempo_medio === null ? null : Number(k.tempo_medio),
+  };
+
+  // Quebras das entregues no período
+  const quebras = {};
+  for (const [chave, q] of Object.entries(QUEBRAS)) {
+    const { rows } = await db.query(
+      `WITH ${BASE}
+       SELECT ${q.expr} AS nome,
+              count(*) FILTER (WHERE ${NO_PRAZO})::int AS no_prazo,
+              count(*) FILTER (WHERE ${ATRASADA})::int AS atrasadas,
+              count(*) FILTER (WHERE d.prazo IS NULL)::int AS sem_prazo,
+              count(*)::int AS total
+         FROM base d
+         JOIN usuarios s ON s.id = d.solicitante_id
+         LEFT JOIN setores ss ON ss.id = s.setor_id AND NOT d.sem_solicitante
+         LEFT JOIN setores ds ON ds.id = d.solicitante_setor_id
+         LEFT JOIN usuarios r ON r.id = d.responsavel_id
+         LEFT JOIN categorias c ON c.id = d.categoria_id
+         LEFT JOIN categorias sc ON sc.id = d.subcategoria_id
+        WHERE ${ENTREGUE} AND ${NA_JANELA('d.concluida_em')}
+        GROUP BY 1 ORDER BY total DESC, nome`,
+      params
+    );
+    quebras[chave] = { titulo: q.titulo, linhas: juntarOutros(rows) };
+  }
+
+  // Demandas do filtro: abertas OU entregues no período (as 200 mais recentes)
+  const { rows: demandas } = await db.query(
+    `WITH ${BASE}
+     SELECT d.id, d.titulo, d.peso, d.prazo, d.encerrada, d.criada_em, d.concluida_em,
+            t.nome AS status_nome, r.nome AS responsavel_nome, CASE WHEN d.sem_solicitante THEN 'Sem solicitante' ELSE COALESCE(d.solicitante_externo, s.nome) END AS solicitante_nome, COALESCE(ds.nome, ss.nome) AS solicitante_setor,
+            d.situacao
+       FROM base d
+       JOIN tipos_andamento t ON t.id = d.status_id
+       JOIN usuarios s ON s.id = d.solicitante_id
+       LEFT JOIN setores ss ON ss.id = s.setor_id AND NOT d.sem_solicitante
+       LEFT JOIN setores ds ON ds.id = d.solicitante_setor_id
+       LEFT JOIN usuarios r ON r.id = d.responsavel_id
+      WHERE ${NA_JANELA('d.criada_em')} OR (${ENTREGUE} AND ${NA_JANELA('d.concluida_em')})
+      ORDER BY COALESCE(d.concluida_em, d.criada_em) DESC
+      LIMIT 200`,
+    params
+  );
+
+  return { filtros: f, agrupamentos: AGRUPAMENTOS, entregas: ENTREGAS, tipos, atendentes, serie, indicadores, quebras, demandas };
+}
+
+module.exports = { metricas, lerFiltros, AGRUPAMENTOS, ENTREGAS };

@@ -1,0 +1,178 @@
+<%- include('../partials/header') %>
+<h1><span class="material-symbols-outlined">person</span> Usuários</h1>
+
+<% if (semCpf.length) { %>
+  <div class="aviso alerta">
+    <span class="material-symbols-outlined">badge</span>
+    <span><strong><%= semCpf.length %> usuário(s) ativo(s) sem CPF:</strong> <%= semCpf.map(function (u) { return u.nome; }).join(', ') %>. Sem CPF, a pessoa não é encontrada na Voalle e as demandas dela não podem ser enviadas. Preencha na lista abaixo e clique em Salvar.</span>
+  </div>
+<% } %>
+
+<section class="cartao">
+  <h2>Novo usuário</h2>
+  <p class="dica">
+    <strong>Solicitante</strong>: só abre e acompanha as próprias demandas (para qualquer equipe).
+    <strong>Atendente</strong>: atende a fila da equipe escolhida.
+    <strong>Administrador</strong>: atende a fila da equipe dele e gerencia os cadastros de todos.
+    O <strong>CPF</strong> é obrigatório: identifica a pessoa na Voalle (solicitante e responsável).
+  </p>
+  <form method="post" action="/admin/usuarios" class="grade-form">
+    <%- include('../partials/csrf') %>
+    <label>Nome <span class="obrigatorio">*</span>
+      <input name="nome" required>
+    </label>
+    <label>CPF <span class="obrigatorio">*</span>
+      <input name="cpf" class="campo-cpf" placeholder="000.000.000-00" inputmode="numeric" maxlength="14" pattern="\d{3}\.?\d{3}\.?\d{3}-?\d{2}" title="CPF com 11 dígitos" autocomplete="off" required>
+      <small>Usado para encontrar a pessoa na Voalle.</small>
+    </label>
+    <label>E-mail <span class="obrigatorio">*</span>
+      <input name="email" type="email" required>
+    </label>
+    <label>Senha inicial <span class="obrigatorio">*</span>
+      <input name="senha" type="password" minlength="8" autocomplete="new-password" required>
+      <small>Mínimo de 8 caracteres.</small>
+    </label>
+    <label>Perfil <span class="obrigatorio">*</span>
+      <select name="perfil">
+        <% Object.entries(perfis).forEach(function ([v, r]) { %><option value="<%= v %>"><%= r %></option><% }) %>
+      </select>
+    </label>
+    <label>Equipe que atende
+      <select name="equipe_id">
+        <option value="">– (solicitante não tem)</option>
+        <% equipes.filter(function (e) { return e.ativo; }).forEach(function (e) { %><option value="<%= e.id %>"><%= e.nome %></option><% }) %>
+      </select>
+      <small>Obrigatória para atendente e administrador.</small>
+    </label>
+    <label>Setor
+      <select name="setor_id">
+        <option value="">Sem setor</option>
+        <% setores.filter(function (s) { return s.ativo; }).forEach(function (s) { %><option value="<%= s.id %>"><%= s.nome %></option><% }) %>
+      </select>
+    </label>
+    <div class="grade-form-acao">
+      <button class="botao"><span class="material-symbols-outlined">person_add</span>Criar usuário</button>
+    </div>
+  </form>
+</section>
+
+<section class="cartao">
+  <h2>Usuários</h2>
+  <div class="tabela-rolagem">
+  <table class="tabela tabela-edicao">
+    <thead><tr><th>Nome</th><th>E-mail</th><th>CPF</th><th>Perfil</th><th>Equipe que atende</th><th>Setor</th><th>Nova senha</th><th>Ativo</th><th></th></tr></thead>
+    <tbody>
+    <% usuarios.forEach(function (u) { const f = 'u' + u.id; %>
+      <tr class="<%= u.ativo ? '' : 'inativo' %>">
+        <td><input form="<%= f %>" name="nome" value="<%= u.nome %>" required></td>
+        <td><input form="<%= f %>" name="email" type="email" value="<%= u.email %>" required></td>
+        <td>
+          <input form="<%= f %>" name="cpf" class="campo-cpf" value="<%= fmtCpf(u.cpf) %>" placeholder="000.000.000-00" inputmode="numeric" maxlength="14" autocomplete="off" style="width:9.5rem" required>
+          <% if (!u.cpf) { %><span class="selo selo-alerta">Sem CPF</span><% } else if (u.voalle_pessoa_id) { %><small title="ID da pessoa na Voalle, encontrado pelo CPF">Voalle #<%= u.voalle_pessoa_id %></small><% } %>
+        </td>
+        <td>
+          <select form="<%= f %>" name="perfil">
+            <% Object.entries(perfis).forEach(function ([v, r]) { %><option value="<%= v %>" <%= u.perfil === v ? 'selected' : '' %>><%= r %></option><% }) %>
+          </select>
+        </td>
+        <td>
+          <select form="<%= f %>" name="equipe_id">
+            <option value="">–</option>
+            <% equipes.forEach(function (e) { %><option value="<%= e.id %>" <%= u.equipe_id === e.id ? 'selected' : '' %>><%= e.nome %></option><% }) %>
+          </select>
+        </td>
+        <td>
+          <select form="<%= f %>" name="setor_id">
+            <option value="">–</option>
+            <% setores.forEach(function (s) { %><option value="<%= s.id %>" <%= u.setor_id === s.id ? 'selected' : '' %>><%= s.nome %></option><% }) %>
+          </select>
+        </td>
+        <td><input form="<%= f %>" name="senha" type="password" minlength="8" placeholder="manter"></td>
+        <td><input form="<%= f %>" name="ativo" type="checkbox" <%= u.ativo ? 'checked' : '' %>></td>
+        <td>
+          <div class="acoes-linha">
+            <form id="<%= f %>" method="post" action="/admin/usuarios/<%= u.id %>"><%- include('../partials/csrf') %><button class="botao secundario pequeno">Salvar</button></form>
+            <% if (u.id !== usuario.id) { %>
+            <form method="post" action="/admin/usuarios/<%= u.id %>/excluir" data-confirmar="<%= 'Excluir o usuário ' + u.nome + '?\n\nEle vai para a lixeira de usuários: perde o acesso na hora, e o e-mail e o CPF ficam livres. As demandas em que ele é o responsável voltam para Sem atendente.\n\nDá para restaurar depois, no fim desta página.' %>">
+              <%- include('../partials/csrf') %>
+              <button class="icone-botao escuro" title="Excluir usuário" aria-label="Excluir <%= u.nome %>"><span class="material-symbols-outlined">person_remove</span></button>
+            </form>
+            <% } %>
+          </div>
+        </td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="cartao" id="lixeira-usuarios">
+  <h2><span class="material-symbols-outlined">delete</span> Lixeira de usuários</h2>
+  <p class="dica">Usuários excluídos que ainda podem voltar. Eles não entram no sistema e não aparecem em nenhuma lista. <strong>Restaurar</strong> devolve o acesso com o mesmo e-mail, CPF, senha, perfil e equipe. <strong>Excluir do histórico</strong> apaga de vez: se ele não tem nenhum registro, o cadastro some; se tem, só o nome fica no histórico das demandas.</p>
+  <% if (!lixeiraUsuarios.length) { %>
+    <p class="vazio">A lixeira de usuários está vazia.</p>
+  <% } else { %>
+  <div class="tabela-rolagem">
+  <table class="tabela">
+    <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Equipe</th><th>Excluído por</th><th>Quando</th><th></th></tr></thead>
+    <tbody>
+    <% lixeiraUsuarios.forEach(function (x) { %>
+      <tr>
+        <td><%= x.nome %></td>
+        <td><%= x.email_original || '–' %></td>
+        <td><%= PERFIS[x.perfil] || x.perfil %></td>
+        <td><%= x.equipe_nome || '–' %></td>
+        <td><%= x.excluido_por_nome || '–' %></td>
+        <td><%= fmtDataHora(x.excluido_em) %></td>
+        <td>
+          <div class="acoes-linha">
+            <form method="post" action="/admin/usuarios/<%= x.id %>/restaurar">
+              <%- include('../partials/csrf') %>
+              <button class="botao secundario pequeno"><span class="material-symbols-outlined">restore_from_trash</span>Restaurar</button>
+            </form>
+            <form method="post" action="/admin/usuarios/<%= x.id %>/apagar" data-confirmar="<%= 'Excluir ' + x.nome + ' do histórico?\n\nNão dá para restaurar depois. Se ele tiver registros, só o nome fica no histórico das demandas.' %>">
+              <%- include('../partials/csrf') %>
+              <button class="icone-botao escuro" title="Excluir do histórico" aria-label="Excluir <%= x.nome %> do histórico"><span class="material-symbols-outlined">delete_forever</span></button>
+            </form>
+          </div>
+        </td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <% } %>
+</section>
+
+<% if (excluidos.length) { %>
+<section class="cartao">
+  <h2>Usuários excluídos definitivamente</h2>
+  <p class="dica">Registro de quem foi excluído do histórico. <strong>Apagado</strong>: o cadastro foi removido por completo. <strong>Histórico preservado</strong>: só o nome continua nas demandas. Não dá para restaurar. <strong>Remover do histórico</strong> apaga só este registro.</p>
+  <div class="tabela-rolagem">
+  <table class="tabela">
+    <thead><tr><th>Nome</th><th>Perfil</th><th>Equipe</th><th>Como</th><th>Excluído por</th><th>Quando</th><th></th></tr></thead>
+    <tbody>
+    <% excluidos.forEach(function (x) { %>
+      <tr>
+        <td><%= x.nome %></td>
+        <td><%= PERFIS[x.perfil] || x.perfil %></td>
+        <td><%= x.equipe_nome || '–' %></td>
+        <td><span class="selo <%= x.modo === 'apagado' ? '' : 'selo-interno' %>"><%= x.modo === 'apagado' ? 'Apagado' : 'Histórico preservado' %></span></td>
+        <td><%= x.excluido_por_nome || '–' %></td>
+        <td><%= fmtDataHora(x.excluido_em) %></td>
+        <td>
+          <form method="post" action="/admin/usuarios/excluidos/<%= x.id %>/remover" data-confirmar="<%= 'Remover do histórico o registro de ' + x.nome + '?' %>">
+            <%- include('../partials/csrf') %>
+            <button class="icone-botao escuro" title="Remover do histórico" aria-label="Remover do histórico o registro de <%= x.nome %>"><span class="material-symbols-outlined">playlist_remove</span></button>
+          </form>
+        </td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+<% } %>
+<script src="/js/cpf.js"></script>
+<%- include('../partials/footer') %>

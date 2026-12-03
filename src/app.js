@@ -1,0 +1,93 @@
+const path = require('path');
+const express = require('express');
+const session = require('express-session');
+const PgSession = require('connect-pg-simple')(session);
+
+const { pool } = require('./db');
+const helpers = require('./helpers');
+const voalle = require('./services/voalle');
+const { carregarUsuario, exigirLogin } = require('./middleware/auth');
+const csrf = require('./middleware/csrf');
+const { receberImagens } = require('./services/anexos');
+const { contarNaoLidas, listar: listarNotificacoes } = require('./services/notificacoes');
+
+const app = express();
+
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, '..', 'views'));
+app.set('trust proxy', 1);
+
+app.use(express.static(path.join(__dirname, '..', 'public')));
+// Fonte Roboto e ícones Material Symbols servidos pelo próprio sistema (funciona sem internet)
+const modulos = path.join(__dirname, '..', 'node_modules');
+const cacheLongo = { maxAge: '30d', immutable: true };
+app.use('/vendor/roboto', express.static(path.join(modulos, '@fontsource', 'roboto', 'files'), cacheLongo));
+app.use('/vendor/material-symbols', express.static(path.join(modulos, 'material-symbols'), cacheLongo));
+app.get('/favicon.ico', (req, res) => res.redirect(301, '/img/icone.png'));
+app.use(express.urlencoded({ extended: false }));
+
+app.use(session({
+  store: new PgSession({ pool, tableName: 'session' }),
+  secret: process.env.SESSION_SECRET || 'defina-SESSION_SECRET-no-env',
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.COOKIE_SECURE === 'true',
+    maxAge: 1000 * 60 * 60 * 10, // 10 horas
+  },
+}));
+
+// Disponibiliza os helpers e a mensagem "flash" em todas as telas
+app.use((req, res, next) => {
+  Object.assign(res.locals, helpers);
+  res.locals.voalleAtiva = voalle.estaConfigurada();
+  res.locals.flash = req.session.flash || null;
+  delete req.session.flash;
+  res.locals.caminho = req.path;
+  next();
+});
+
+app.use(carregarUsuario);
+// Formulários com imagens (multipart) precisam ser lidos antes da checagem de CSRF
+app.use(receberImagens);
+app.use(csrf);
+
+// Contador e últimas notificações para o sino do topo
+app.use(async (req, res, next) => {
+  res.locals.notifQtd = 0;
+  res.locals.notifRecentes = [];
+  if (req.usuario && req.method === 'GET' && !req.path.startsWith('/anexos/') && req.path !== '/notificacoes/contagem') {
+    [res.locals.notifQtd, res.locals.notifRecentes] = await Promise.all([
+      contarNaoLidas(req.usuario.id),
+      listarNotificacoes(req.usuario.id, { somenteNaoLidas: true, limite: 6 }),
+    ]);
+  }
+  next();
+});
+
+app.use('/', require('./routes/auth'));
+app.use('/demandas', exigirLogin, require('./routes/demandas'));
+app.use('/painel', exigirLogin, require('./routes/painel'));
+app.use('/voalle', exigirLogin, require('./routes/voalle'));
+app.use('/admin', exigirLogin, require('./routes/admin'));
+app.use('/notificacoes', exigirLogin, require('./routes/notificacoes'));
+app.use('/organizacao', exigirLogin, require('./routes/organizacao'));
+app.use('/anexos', exigirLogin, require('./routes/anexos'));
+
+app.get('/', exigirLogin, (req, res) => {
+  res.redirect(helpers.ehEquipe(req.usuario) ? '/painel' : '/demandas/minhas');
+});
+
+app.use((req, res) => {
+  res.status(404).render('erro', { titulo: 'Página não encontrada', mensagem: 'O endereço acessado não existe.' });
+});
+
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  console.error(err);
+  res.status(500).render('erro', { titulo: 'Erro interno', mensagem: 'Algo deu errado. Tente novamente.' });
+});
+
+module.exports = app;

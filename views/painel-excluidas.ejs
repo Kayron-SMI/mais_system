@@ -1,0 +1,83 @@
+<%- include('partials/header') %>
+<h1><span class="material-symbols-outlined">delete</span> <%= titulo %></h1>
+<% const ehAdmin = usuario.perfil === 'admin'; %>
+<% if (!ehAdmin) { %>
+  <div class="aviso alerta"><span class="material-symbols-outlined">info</span><span>Você pode consultar as demandas excluídas da equipe. Restaurar, excluir definitivamente e remover registros são ações do administrador.</span></div>
+<% } %>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">delete</span> Lixeira</h2>
+  <p class="dica">Demandas excluídas que ainda podem voltar. Elas não aparecem em nenhuma tela, mas o histórico e as imagens continuam guardados. <strong>Restaurar</strong> traz a demanda de volta exatamente como estava e avisa o solicitante por e-mail. <strong>Excluir definitivamente</strong> apaga tudo e deixa só o registro abaixo.</p>
+  <% if (!lixeira.length) { %>
+    <p class="vazio">A lixeira está vazia.</p>
+  <% } else { %>
+  <div class="tabela-rolagem">
+  <table class="tabela">
+    <thead><tr><th>#</th><th>Título</th><th>Solicitante</th><th>Protocolo Voalle</th><th>Motivo</th><th>Excluída por</th><th>Quando</th><% if (ehAdmin) { %><th></th><% } %></tr></thead>
+    <tbody>
+    <% lixeira.forEach(function (d) { %>
+      <tr>
+        <td>#<%= d.id %></td>
+        <td><%= d.titulo %><br><small><%= d.qtd_eventos %> evento(s)<%= d.qtd_imagens ? ' · ' + d.qtd_imagens + ' imagem(ns)' : '' %></small></td>
+        <td><%= d.solicitante_nome %></td>
+        <td><%= d.voalle_protocolo || '–' %></td>
+        <td class="texto-livre"><%= d.motivo_exclusao || '–' %></td>
+        <td><%= d.excluida_por_nome || '–' %></td>
+        <td><%= fmtDataHora(d.excluida_em) %></td>
+        <% if (ehAdmin) { %>
+        <td>
+          <div class="acoes-linha">
+            <form method="post" action="/painel/excluidas/<%= d.id %>/restaurar">
+              <%- include('partials/csrf') %>
+              <button class="botao secundario pequeno"><span class="material-symbols-outlined">restore_from_trash</span>Restaurar</button>
+            </form>
+            <form method="post" action="/painel/excluidas/<%= d.id %>/apagar" data-confirmar="<%= 'Excluir DEFINITIVAMENTE a demanda #' + d.id + ' (' + d.titulo + ')?\n\nO histórico e as imagens serão apagados e não dá para restaurar depois.' + (d.voalle_protocolo ? '\n\nA solicitação ' + d.voalle_protocolo + ' continua na Voalle.' : '') %>">
+              <%- include('partials/csrf') %>
+              <button class="icone-botao escuro" title="Excluir definitivamente" aria-label="Excluir definitivamente a demanda <%= d.id %>"><span class="material-symbols-outlined">delete_forever</span></button>
+            </form>
+          </div>
+        </td>
+        <% } %>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <% } %>
+</section>
+
+<section class="cartao">
+  <h2>Excluídas definitivamente</h2>
+  <p class="dica">Registro das demandas apagadas de vez: o conteúdo não existe mais e não dá para restaurar. Aqui ficam quem excluiu, quando, o motivo e um resumo. <strong>Remover do histórico</strong> apaga só este registro.</p>
+  <% if (!excluidas.length) { %>
+    <p class="vazio">Nenhum registro.</p>
+  <% } else { %>
+  <div class="tabela-rolagem">
+  <table class="tabela">
+    <thead><tr><th>#</th><th>Título</th><th>Solicitante</th><th>Protocolo Voalle</th><th>Motivo</th><th>Excluída por</th><th>Quando</th><% if (ehAdmin) { %><th></th><% } %></tr></thead>
+    <tbody>
+    <% excluidas.forEach(function (x) { const r = x.resumo || {}; %>
+      <tr>
+        <td>#<%= x.demanda_id %></td>
+        <td><%= x.titulo %><br><small><%= r.status || '' %><%= r.eventos ? ' · ' + r.eventos + ' evento(s)' : '' %><%= r.imagens ? ' · ' + r.imagens + ' imagem(ns)' : '' %></small></td>
+        <td><%= x.solicitante_nome || '–' %></td>
+        <td><%= x.voalle_protocolo || '–' %></td>
+        <td class="texto-livre"><%= x.motivo %></td>
+        <td><%= x.excluida_por_nome || '–' %></td>
+        <td><%= fmtDataHora(x.excluida_em) %></td>
+        <% if (ehAdmin) { %>
+        <td>
+          <form method="post" action="/painel/excluidas/registro/<%= x.id %>/remover" data-confirmar="<%= 'Remover do histórico o registro da demanda #' + x.demanda_id + '?' %>">
+            <%- include('partials/csrf') %>
+            <button class="icone-botao escuro" title="Remover do histórico" aria-label="Remover do histórico o registro da demanda <%= x.demanda_id %>"><span class="material-symbols-outlined">playlist_remove</span></button>
+          </form>
+        </td>
+        <% } %>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <% } %>
+</section>
+<%- include('partials/footer') %>

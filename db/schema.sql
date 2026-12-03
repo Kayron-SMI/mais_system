@@ -1,0 +1,340 @@
+-- Esquema do Sistema de Pedidos Internos.
+-- Idempotente: pode ser executado várias vezes (npm run db:schema).
+-- Alterações futuras: acrescente no FINAL deste arquivo usando
+-- "ALTER TABLE ... ADD COLUMN IF NOT EXISTS ..." e registre no README.
+
+CREATE TABLE IF NOT EXISTS setores (
+  id    SERIAL PRIMARY KEY,
+  nome  TEXT NOT NULL UNIQUE,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS usuarios (
+  id         SERIAL PRIMARY KEY,
+  nome       TEXT NOT NULL,
+  email      TEXT NOT NULL UNIQUE,
+  senha_hash TEXT NOT NULL,
+  perfil     TEXT NOT NULL CHECK (perfil IN ('solicitante', 'atendente', 'admin')),
+  setor_id   INT REFERENCES setores(id),
+  ativo      BOOLEAN NOT NULL DEFAULT TRUE,
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Categorias e subcategorias na mesma tabela (subcategoria = tem categoria_pai_id)
+CREATE TABLE IF NOT EXISTS categorias (
+  id               SERIAL PRIMARY KEY,
+  nome             TEXT NOT NULL,
+  categoria_pai_id INT REFERENCES categorias(id),
+  ativo            BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS categorias_nome_pai_uk
+  ON categorias (COALESCE(categoria_pai_id, 0), lower(nome));
+
+CREATE TABLE IF NOT EXISTS tipos_andamento (
+  id      SERIAL PRIMARY KEY,
+  nome    TEXT NOT NULL UNIQUE,
+  ordem   INT NOT NULL DEFAULT 0,
+  encerra BOOLEAN NOT NULL DEFAULT FALSE,
+  ativo   BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS demandas (
+  id               SERIAL PRIMARY KEY,
+  titulo           TEXT NOT NULL,
+  descricao        TEXT NOT NULL,
+  solicitante_id   INT NOT NULL REFERENCES usuarios(id),
+  responsavel_id   INT REFERENCES usuarios(id),
+  categoria_id     INT REFERENCES categorias(id),
+  subcategoria_id  INT REFERENCES categorias(id),
+  peso             SMALLINT CHECK (peso BETWEEN 1 AND 5),
+  prazo            DATE,
+  status_id        INT NOT NULL REFERENCES tipos_andamento(id),
+  encerrada        BOOLEAN NOT NULL DEFAULT FALSE,
+  triada_em        TIMESTAMPTZ,
+  concluida_em     TIMESTAMPTZ,
+  criada_em        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  atualizada_em    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- Integração Voalle
+  precisa_voalle            BOOLEAN NOT NULL DEFAULT FALSE,
+  voalle_protocolo          TEXT,
+  voalle_enviado_em         TIMESTAMPTZ,
+  voalle_status_integracao  TEXT CHECK (voalle_status_integracao IN ('pendente', 'enviado', 'falha'))
+);
+CREATE INDEX IF NOT EXISTS demandas_solicitante_idx ON demandas (solicitante_id);
+CREATE INDEX IF NOT EXISTS demandas_responsavel_idx ON demandas (responsavel_id);
+CREATE INDEX IF NOT EXISTS demandas_encerrada_prazo_idx ON demandas (encerrada, prazo);
+
+-- Histórico: todo evento da demanda (interno = só a equipe vê)
+CREATE TABLE IF NOT EXISTS eventos (
+  id         SERIAL PRIMARY KEY,
+  demanda_id INT NOT NULL REFERENCES demandas(id) ON DELETE CASCADE,
+  autor_id   INT REFERENCES usuarios(id),
+  tipo       TEXT NOT NULL CHECK (tipo IN (
+               'abertura', 'triagem', 'assumir', 'andamento', 'comentario',
+               'apontamento', 'reabertura', 'voalle_envio', 'voalle_falha', 'voalle_status')),
+  texto      TEXT,
+  dados      JSONB,
+  interno    BOOLEAN NOT NULL DEFAULT FALSE,
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS eventos_demanda_idx ON eventos (demanda_id, criado_em);
+
+-- Log de todas as chamadas à API da Voalle
+CREATE TABLE IF NOT EXISTS voalle_logs (
+  id          SERIAL PRIMARY KEY,
+  demanda_id  INT REFERENCES demandas(id) ON DELETE SET NULL,
+  usuario_id  INT REFERENCES usuarios(id),
+  operacao    TEXT NOT NULL,
+  metodo      TEXT,
+  url         TEXT,
+  requisicao  JSONB,
+  resposta    JSONB,
+  http_status INT,
+  sucesso     BOOLEAN NOT NULL,
+  erro        TEXT,
+  criado_em   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS voalle_logs_demanda_idx ON voalle_logs (demanda_id, criado_em);
+
+-- Sessões de login (connect-pg-simple)
+CREATE TABLE IF NOT EXISTS "session" (
+  "sid"    VARCHAR NOT NULL COLLATE "default" PRIMARY KEY,
+  "sess"   JSON NOT NULL,
+  "expire" TIMESTAMP(6) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" ("expire");
+
+-- v1.4.0 – Integração Voalle real (solicitação interna)
+-- ID da pessoa/colaborador na Voalle (usado como solicitante "personId")
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS voalle_pessoa_id BIGINT;
+-- Id interno da tarefa (assignmentId) devolvido pela Voalle junto com o protocolo
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS voalle_assignment_id BIGINT;
+
+-- v1.5.0 – Equipes de atendimento (Sistemas, Marketing...) e CPF dos usuários
+CREATE TABLE IF NOT EXISTS equipes (
+  id    SERIAL PRIMARY KEY,
+  nome  TEXT NOT NULL UNIQUE,
+  ativo BOOLEAN NOT NULL DEFAULT TRUE
+);
+INSERT INTO equipes (nome) VALUES ('Sistemas (T.I)'), ('Marketing') ON CONFLICT (nome) DO NOTHING;
+
+-- CPF (só dígitos): identifica o usuário na Voalle (solicitante e responsável)
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cpf TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS usuarios_cpf_uk ON usuarios (cpf) WHERE cpf IS NOT NULL;
+-- Equipe que o atendente/admin atende (solicitante puro fica sem equipe)
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS equipe_id INT REFERENCES equipes(id);
+UPDATE usuarios SET equipe_id = (SELECT id FROM equipes WHERE nome = 'Sistemas (T.I)')
+ WHERE equipe_id IS NULL AND perfil IN ('atendente', 'admin');
+
+-- Equipe destino da demanda (cada equipe só vê as suas)
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS equipe_id INT REFERENCES equipes(id);
+UPDATE demandas SET equipe_id = (SELECT id FROM equipes WHERE nome = 'Sistemas (T.I)') WHERE equipe_id IS NULL;
+ALTER TABLE demandas ALTER COLUMN equipe_id SET NOT NULL;
+CREATE INDEX IF NOT EXISTS demandas_equipe_idx ON demandas (equipe_id, encerrada);
+
+-- Categorias por equipe (NULL = vale para todas as equipes)
+ALTER TABLE categorias ADD COLUMN IF NOT EXISTS equipe_id INT REFERENCES equipes(id);
+
+-- Novos tipos de evento: sincronização com a Voalle (responsável e relatos)
+ALTER TABLE eventos DROP CONSTRAINT IF EXISTS eventos_tipo_check;
+-- (inclui 'solicitante', da v1.21.0: o esquema roda inteiro a cada início e esta regra não pode recusar eventos já gravados)
+ALTER TABLE eventos ADD CONSTRAINT eventos_tipo_check CHECK (tipo IN (
+  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante',
+  'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
+
+-- v1.6.0 – Imagens anexadas a comentários, apontamentos e andamentos
+CREATE TABLE IF NOT EXISTS anexos (
+  id            SERIAL PRIMARY KEY,
+  evento_id     INT NOT NULL REFERENCES eventos(id) ON DELETE CASCADE,
+  demanda_id    INT NOT NULL REFERENCES demandas(id) ON DELETE CASCADE,
+  arquivo       TEXT NOT NULL UNIQUE,      -- nome no disco (aleatório)
+  nome_original TEXT NOT NULL,
+  mime          TEXT NOT NULL,
+  tamanho       INT NOT NULL,
+  legenda       TEXT,                      -- descrição desta imagem (opcional)
+  ordem         SMALLINT NOT NULL DEFAULT 0,
+  criado_em     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS anexos_evento_idx ON anexos (evento_id, ordem);
+
+-- v1.6.0 – Central de notificações
+CREATE TABLE IF NOT EXISTS notificacoes (
+  id         SERIAL PRIMARY KEY,
+  usuario_id INT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  demanda_id INT NOT NULL REFERENCES demandas(id) ON DELETE CASCADE,
+  evento_id  INT REFERENCES eventos(id) ON DELETE CASCADE,
+  tipo       TEXT NOT NULL,
+  titulo     TEXT NOT NULL,
+  texto      TEXT,
+  lida       BOOLEAN NOT NULL DEFAULT FALSE,
+  criada_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS notificacoes_usuario_idx ON notificacoes (usuario_id, lida, criada_em DESC);
+
+-- v1.7.0 – Registro de demandas excluídas pelo administrador (a demanda, o histórico e as imagens são apagados)
+CREATE TABLE IF NOT EXISTS demandas_excluidas (
+  id               SERIAL PRIMARY KEY,
+  demanda_id       INT NOT NULL,
+  titulo           TEXT NOT NULL,
+  equipe_id        INT REFERENCES equipes(id),
+  equipe_nome      TEXT,
+  solicitante_id   INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  solicitante_nome TEXT,
+  voalle_protocolo TEXT,
+  motivo           TEXT NOT NULL,
+  resumo           JSONB,                 -- cópia dos dados principais e contagens
+  excluida_por     INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  excluida_em      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS demandas_excluidas_equipe_idx ON demandas_excluidas (equipe_id, excluida_em DESC);
+
+-- v1.8.0 – Exclusão de usuários
+-- Usuário com histórico: o cadastro é "esvaziado" (sem e-mail, CPF e senha válidos), mantendo só o nome para o histórico.
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS excluido_em TIMESTAMPTZ;
+ALTER TABLE usuarios ALTER COLUMN email DROP NOT NULL;
+CREATE TABLE IF NOT EXISTS usuarios_excluidos (
+  id           SERIAL PRIMARY KEY,
+  usuario_id   INT,                -- id antigo (NULL se o cadastro foi apagado por completo)
+  nome         TEXT NOT NULL,
+  perfil       TEXT,
+  equipe_nome  TEXT,
+  modo         TEXT NOT NULL CHECK (modo IN ('apagado', 'historico_preservado')),
+  detalhes     JSONB,              -- contagens de registros ligados ao usuário
+  excluido_por INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  excluido_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- v1.9.0 – Lixeira de demandas: excluir move para a lixeira (dá para restaurar); "excluir definitivamente" apaga de vez
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS excluida_em TIMESTAMPTZ;
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS excluida_por INT REFERENCES usuarios(id) ON DELETE SET NULL;
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS motivo_exclusao TEXT;
+CREATE INDEX IF NOT EXISTS demandas_lixeira_idx ON demandas (equipe_id, excluida_em) WHERE excluida_em IS NOT NULL;
+
+-- v1.10.0 – Lixeira de usuários: excluir move para a lixeira (dá para restaurar); "excluir do histórico" apaga de vez
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS excluido_por INT REFERENCES usuarios(id) ON DELETE SET NULL;
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS email_original TEXT;  -- e-mail guardado enquanto está na lixeira (o campo email fica livre)
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS cpf_original TEXT;    -- idem para o CPF
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS apagado_em TIMESTAMPTZ; -- preenchido = excluído de vez (só o nome ficou para o histórico)
+-- Exclusões feitas antes da lixeira já tinham apagado os dados: contam como "excluído de vez"
+UPDATE usuarios SET apagado_em = excluido_em WHERE excluido_em IS NOT NULL AND apagado_em IS NULL AND email_original IS NULL AND cpf_original IS NULL;
+
+-- v1.10.0 – Abertura automática na Voalle (configurada por equipe)
+ALTER TABLE equipes ADD COLUMN IF NOT EXISTS voalle_auto BOOLEAN NOT NULL DEFAULT FALSE; -- abre a solicitação assim que a demanda é aberta
+ALTER TABLE equipes ADD COLUMN IF NOT EXISTS voalle_tipo_id INT;   -- tipo de solicitação (interna) usado na abertura
+ALTER TABLE equipes ADD COLUMN IF NOT EXISTS voalle_sla_id INT;    -- SLA usado na abertura (não pode ser Manual: ainda não há prazo)
+ALTER TABLE equipes ADD COLUMN IF NOT EXISTS voalle_local_id INT;  -- local de atendimento (opcional)
+
+-- v1.11.0 – Toda demanda abre protocolo na Voalle (abertura simplificada); triagem aplica a matriz da categoria; encerramento
+ALTER TABLE categorias ADD COLUMN IF NOT EXISTS voalle_matriz_codigo TEXT; -- código da matriz de categorização da Voalle
+ALTER TABLE categorias ADD COLUMN IF NOT EXISTS voalle_tipo_codigo TEXT;   -- código do tipo de solicitação (opcional)
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS voalle_matriz_aplicada TEXT;      -- última matriz aplicada na triagem
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS voalle_encerrada_em TIMESTAMPTZ;  -- quando a solicitação foi encerrada na Voalle
+
+-- v1.13.0 – Terceiro nível de categoria (categoria › subcategoria › item)
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS item_id INT REFERENCES categorias(id);
+
+-- v1.15.0 – Kanban, avisos de prazo e dashboards
+-- Etapa do Kanban de cada tipo de andamento: nao_iniciada | andamento | finalizada (finalizada = encerra a demanda)
+ALTER TABLE tipos_andamento ADD COLUMN IF NOT EXISTS etapa TEXT;
+UPDATE tipos_andamento
+   SET etapa = CASE WHEN encerra THEN 'finalizada' WHEN nome = 'Recebida' THEN 'nao_iniciada' ELSE 'andamento' END
+ WHERE etapa IS NULL;
+-- Posição da demanda dentro da coluna do Kanban (organização da equipe; vazio = depois das organizadas)
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS kanban_posicao INT;
+-- Avisos de prazo já enviados (um por demanda, tipo e prazo: se o prazo mudar, avisa de novo)
+CREATE TABLE IF NOT EXISTS avisos_prazo (
+  demanda_id INT NOT NULL REFERENCES demandas(id) ON DELETE CASCADE,
+  tipo       TEXT NOT NULL CHECK (tipo IN ('prazo_proximo', 'prazo_hoje', 'prazo_vencido')),
+  prazo      DATE NOT NULL,
+  avisado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (demanda_id, tipo, prazo)
+);
+CREATE INDEX IF NOT EXISTS demandas_concluida_idx ON demandas (equipe_id, concluida_em) WHERE concluida_em IS NOT NULL;
+
+-- v1.18.0 – Organização pessoal: quadro estilo Trello, um por usuário e privado (só o dono vê e mexe)
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS org_iniciado BOOLEAN NOT NULL DEFAULT FALSE; -- já ganhou as listas e etiquetas iniciais
+CREATE TABLE IF NOT EXISTS org_listas (
+  id           SERIAL PRIMARY KEY,
+  usuario_id   INT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  titulo       TEXT NOT NULL,
+  cor          TEXT,                 -- #rrggbb ou vazio
+  posicao      INT NOT NULL DEFAULT 0,
+  arquivada_em TIMESTAMPTZ,          -- preenchido = arquivada (some do quadro, fica em "Arquivados")
+  criada_em    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS org_listas_usuario_idx ON org_listas (usuario_id, posicao);
+CREATE TABLE IF NOT EXISTS org_cartoes (
+  id            SERIAL PRIMARY KEY,
+  usuario_id    INT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  lista_id      INT NOT NULL REFERENCES org_listas(id) ON DELETE CASCADE,
+  titulo        TEXT NOT NULL,
+  descricao     TEXT,
+  cor           TEXT,
+  posicao       INT NOT NULL DEFAULT 0,
+  concluido     BOOLEAN NOT NULL DEFAULT FALSE,
+  inicio        DATE,
+  prazo         DATE,
+  arquivado_em  TIMESTAMPTZ,
+  criado_em     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS org_cartoes_lista_idx ON org_cartoes (lista_id, posicao);
+CREATE INDEX IF NOT EXISTS org_cartoes_usuario_idx ON org_cartoes (usuario_id);
+CREATE TABLE IF NOT EXISTS org_etiquetas (
+  id         SERIAL PRIMARY KEY,
+  usuario_id INT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  nome       TEXT NOT NULL DEFAULT '',
+  cor        TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS org_cartao_etiquetas (
+  cartao_id   INT NOT NULL REFERENCES org_cartoes(id) ON DELETE CASCADE,
+  etiqueta_id INT NOT NULL REFERENCES org_etiquetas(id) ON DELETE CASCADE,
+  PRIMARY KEY (cartao_id, etiqueta_id)
+);
+CREATE TABLE IF NOT EXISTS org_cartao_membros (
+  cartao_id  INT NOT NULL REFERENCES org_cartoes(id) ON DELETE CASCADE,
+  usuario_id INT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  PRIMARY KEY (cartao_id, usuario_id)
+);
+CREATE TABLE IF NOT EXISTS org_checklist (
+  id        SERIAL PRIMARY KEY,
+  cartao_id INT NOT NULL REFERENCES org_cartoes(id) ON DELETE CASCADE,
+  texto     TEXT NOT NULL,
+  feito     BOOLEAN NOT NULL DEFAULT FALSE,
+  posicao   INT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS org_checklist_cartao_idx ON org_checklist (cartao_id, posicao);
+-- Comentários e atividade do cartão (atividade = registro automático: criou, moveu, concluiu...)
+CREATE TABLE IF NOT EXISTS org_atividades (
+  id         SERIAL PRIMARY KEY,
+  cartao_id  INT NOT NULL REFERENCES org_cartoes(id) ON DELETE CASCADE,
+  usuario_id INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  tipo       TEXT NOT NULL CHECK (tipo IN ('comentario', 'atividade')),
+  texto      TEXT NOT NULL,
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS org_atividades_cartao_idx ON org_atividades (cartao_id, criado_em);
+
+-- v1.20.0 – Atendente abre demanda para si mesmo (informa o solicitante e o setor) e escolhe se vai para a Voalle
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS aberta_por INT REFERENCES usuarios(id) ON DELETE SET NULL; -- quem registrou (atendente)
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS solicitante_externo TEXT;   -- nome de quem pediu, quando não é usuário do sistema
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS solicitante_setor_id INT REFERENCES setores(id); -- setor informado na abertura (vale no lugar do setor do cadastro)
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS sem_voalle BOOLEAN NOT NULL DEFAULT FALSE; -- "Enviar para a Voalle" desmarcado: fica só no sistema
+
+-- v1.21.0 – Demanda sem solicitante (definido depois) e troca de solicitante com histórico
+-- sem_solicitante = TRUE: ainda não se sabe quem pediu; solicitante_id guarda quem registrou (só para o vínculo),
+-- não conta como solicitante (não recebe avisos de solicitante, não aparece em "Minhas demandas") e não vai para a Voalle.
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS sem_solicitante BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE eventos DROP CONSTRAINT IF EXISTS eventos_tipo_check;
+ALTER TABLE eventos ADD CONSTRAINT eventos_tipo_check CHECK (tipo IN (
+  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante',
+  'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
+
+-- v1.22.0 – Tema da interface escolhido por cada pessoa: auto (segue o sistema operacional), claro ou escuro
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS tema TEXT NOT NULL DEFAULT 'auto';
+ALTER TABLE usuarios DROP CONSTRAINT IF EXISTS usuarios_tema_check;
+ALTER TABLE usuarios ADD CONSTRAINT usuarios_tema_check CHECK (tema IN ('auto', 'claro', 'escuro'));
+
+-- v1.24.0 – Abertura automática na Voalle por setor do solicitante (Cadastros > Setores).
+-- FALSE: demandas desse setor ficam só no sistema (sem_voalle) e a equipe envia manualmente.
+ALTER TABLE setores ADD COLUMN IF NOT EXISTS voalle_abertura_automatica BOOLEAN NOT NULL DEFAULT TRUE;

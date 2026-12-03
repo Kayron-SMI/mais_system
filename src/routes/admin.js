@@ -1,0 +1,430 @@
+// Cadastros do administrador: usuários, equipes, setores, categorias e tipos de andamento.
+// O admin gerencia os usuários de TODAS as equipes (cria, redefine senha, define quem atende),
+// mas só vê as demandas da própria equipe.
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const db = require('../db');
+const { exigirAdmin } = require('../middleware/auth');
+const { registrarEvento } = require('../services/eventos');
+const voalle = require('../services/voalle');
+const { PERFIS, inteiro, texto, cpfValido } = require('../helpers');
+
+const router = express.Router();
+router.use(exigirAdmin);
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function voltar(req, res, destino, tipo, msg) {
+  req.session.flash = { tipo, msg };
+  res.redirect(destino);
+}
+
+// Executa a gravação e traduz erros comuns do banco
+async function salvar(req, res, destino, msgOk, fn) {
+  try {
+    await fn();
+    voltar(req, res, destino, 'ok', msgOk);
+  } catch (err) {
+    if (err.code === '23505') {
+      const campo = /cpf/.test(err.constraint || '') ? 'CPF' : /email/.test(err.constraint || '') ? 'e-mail' : 'nome';
+      return voltar(req, res, destino, 'erro', `Já existe um cadastro com esse ${campo}.`);
+    }
+    if (err.erroValidacao) return voltar(req, res, destino, 'erro', err.message);
+    throw err;
+  }
+}
+
+function validacao(msg) {
+  const e = new Error(msg);
+  e.erroValidacao = true;
+  return e;
+}
+
+const listarEquipes = async () => (await db.query('SELECT * FROM equipes ORDER BY nome')).rows;
+
+router.get('/', (req, res) => res.redirect('/admin/usuarios'));
+
+// ---------- Usuários ----------
+
+router.get('/usuarios', async (req, res) => {
+  const [{ rows: usuarios }, { rows: setores }, equipes] = await Promise.all([
+    db.query(`SELECT u.*, s.nome AS setor_nome, e.nome AS equipe_nome FROM usuarios u
+                LEFT JOIN setores s ON s.id = u.setor_id LEFT JOIN equipes e ON e.id = u.equipe_id
+               WHERE u.excluido_em IS NULL
+               ORDER BY u.ativo DESC, e.nome NULLS FIRST, u.nome`),
+    db.query('SELECT * FROM setores ORDER BY nome'),
+    listarEquipes(),
+  ]);
+  const semCpf = usuarios.filter((u) => u.ativo && !u.cpf);
+  const { rows: lixeiraUsuarios } = await db.query(
+    `SELECT u.id, u.nome, u.email_original, u.perfil, u.excluido_em, e.nome AS equipe_nome, x.nome AS excluido_por_nome
+       FROM usuarios u LEFT JOIN equipes e ON e.id = u.equipe_id LEFT JOIN usuarios x ON x.id = u.excluido_por
+      WHERE u.excluido_em IS NOT NULL AND u.apagado_em IS NULL ORDER BY u.excluido_em DESC`
+  );
+  const { rows: excluidos } = await db.query(
+    `SELECT x.*, u.nome AS excluido_por_nome FROM usuarios_excluidos x LEFT JOIN usuarios u ON u.id = x.excluido_por
+      ORDER BY x.excluido_em DESC LIMIT 50`
+  );
+  res.render('admin/usuarios', { titulo: 'Cadastros – Usuários', usuarios, setores, equipes, perfis: PERFIS, semCpf, excluidos, lixeiraUsuarios });
+});
+
+async function lerUsuario(body) {
+  const u = {
+    nome: texto(body.nome),
+    email: texto(body.email).toLowerCase(),
+    cpf: texto(body.cpf).replace(/\D/g, ''),
+    perfil: texto(body.perfil),
+    setorId: inteiro(body.setor_id),
+    equipeId: inteiro(body.equipe_id),
+    senha: body.senha || '',
+  };
+  if (!u.nome) throw validacao('Informe o nome.');
+  if (!EMAIL_RE.test(u.email)) throw validacao('E-mail inválido.');
+  if (!cpfValido(u.cpf)) throw validacao(`CPF inválido para ${u.nome}. O CPF é obrigatório: identifica a pessoa na Voalle.`);
+  if (!PERFIS[u.perfil]) throw validacao('Perfil inválido.');
+  if (u.perfil === 'solicitante') {
+    u.equipeId = null; // solicitante não atende nenhuma equipe
+  } else {
+    if (!u.equipeId) throw validacao('Atendentes e administradores precisam de uma equipe (ex.: Sistemas (T.I) ou Marketing).');
+    const { rows } = await db.query('SELECT 1 FROM equipes WHERE id = $1', [u.equipeId]);
+    if (!rows.length) throw validacao('Equipe inválida.');
+  }
+  if (u.senha && u.senha.length < 8) throw validacao('A senha precisa ter pelo menos 8 caracteres.');
+  return u;
+}
+
+router.post('/usuarios', (req, res) => salvar(req, res, '/admin/usuarios', 'Usuário criado.', async () => {
+  const u = await lerUsuario(req.body);
+  if (!u.senha) throw validacao('Informe a senha inicial.');
+  await db.query(
+    'INSERT INTO usuarios (nome, email, cpf, perfil, setor_id, equipe_id, senha_hash) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+    [u.nome, u.email, u.cpf, u.perfil, u.setorId, u.equipeId, await bcrypt.hash(u.senha, 10)]
+  );
+}));
+
+router.post('/usuarios/:id', (req, res) => salvar(req, res, '/admin/usuarios', 'Usuário atualizado.', async () => {
+  const id = inteiro(req.params.id);
+  const u = await lerUsuario(req.body);
+  const ativo = req.body.ativo === 'on';
+  if (id === req.usuario.id && (!ativo || u.perfil !== 'admin')) {
+    throw validacao('Você não pode desativar nem tirar o perfil de administrador da sua própria conta.');
+  }
+  // Mudou o CPF: o ID da pessoa na Voalle será buscado de novo no próximo envio
+  await db.query(
+    `UPDATE usuarios SET nome = $1, email = $2, perfil = $3, setor_id = $4, equipe_id = $5, ativo = $6,
+            voalle_pessoa_id = CASE WHEN cpf IS DISTINCT FROM $7 THEN NULL ELSE voalle_pessoa_id END,
+            cpf = $7
+      WHERE id = $8 AND excluido_em IS NULL`,
+    [u.nome, u.email, u.perfil, u.setorId, u.equipeId, ativo, u.cpf, id]
+  );
+  if (u.senha) {
+    await db.query('UPDATE usuarios SET senha_hash = $1 WHERE id = $2 AND excluido_em IS NULL', [await bcrypt.hash(u.senha, 10), id]);
+  }
+}));
+
+// ---------- Lixeira de usuários ----------
+// Excluir: move para a lixeira. O usuário perde o acesso na hora e some das listas; e-mail e CPF ficam livres
+//   (guardados em email_original/cpf_original) e as demandas em que era o responsável voltam para "Sem atendente".
+// Restaurar: volta como estava (se o e-mail e o CPF ainda estiverem livres).
+// Excluir do histórico: sem nenhum registro ligado, o cadastro é apagado; com histórico, fica só o nome.
+
+async function usuarioNaLixeira(client, id) {
+  const { rows: [u] } = await client.query(
+    `SELECT u.*, e.nome AS equipe_nome FROM usuarios u LEFT JOIN equipes e ON e.id = u.equipe_id
+      WHERE u.id = $1 AND u.excluido_em IS NOT NULL AND u.apagado_em IS NULL FOR UPDATE OF u`,
+    [id]
+  );
+  return u || null;
+}
+
+router.post('/usuarios/:id/excluir', async (req, res) => {
+  const id = inteiro(req.params.id);
+  if (id === req.usuario.id) return voltar(req, res, '/admin/usuarios', 'erro', 'Você não pode excluir a sua própria conta.');
+
+  const resultado = await db.transacao(async (client) => {
+    const { rows: [u] } = await client.query(
+      'SELECT * FROM usuarios WHERE id = $1 AND excluido_em IS NULL FOR UPDATE', [id]
+    );
+    if (!u) return null;
+    // Demandas em que era o responsável voltam para "Sem atendente", com registro no histórico
+    const { rows: demandas } = await client.query(
+      'SELECT id, encerrada FROM demandas WHERE responsavel_id = $1 AND excluida_em IS NULL', [id]
+    );
+    await client.query('UPDATE demandas SET responsavel_id = NULL WHERE responsavel_id = $1', [id]);
+    for (const d of demandas) {
+      await registrarEvento(client, {
+        demandaId: d.id, autorId: null, tipo: 'apontamento', interno: true,
+        texto: `Responsável removido: ${u.nome} foi excluído do sistema. A demanda voltou para "Sem atendente".`,
+      });
+    }
+    await client.query('DELETE FROM notificacoes WHERE usuario_id = $1', [id]);
+    await client.query(
+      `UPDATE usuarios SET email_original = email, cpf_original = cpf, email = NULL, cpf = NULL,
+              ativo = FALSE, excluido_em = now(), excluido_por = $1
+        WHERE id = $2`,
+      [req.usuario.id, id]
+    );
+    return { u, emAberto: demandas.filter((d) => !d.encerrada).length };
+  });
+
+  if (!resultado) return voltar(req, res, '/admin/usuarios', 'erro', 'Usuário não encontrado.');
+  let msg = `Usuário ${resultado.u.nome} movido para a lixeira: perdeu o acesso, e o e-mail e o CPF ficaram livres. Dá para restaurar no fim desta página.`;
+  if (resultado.emAberto) msg += ` ${resultado.emAberto} demanda(s) em aberto voltaram para "Sem atendente".`;
+  voltar(req, res, '/admin/usuarios', 'ok', msg);
+});
+
+router.post('/usuarios/:id/restaurar', async (req, res) => {
+  const id = inteiro(req.params.id);
+  const resultado = await db.transacao(async (client) => {
+    const u = await usuarioNaLixeira(client, id);
+    if (!u) return { erro: 'Usuário não encontrado na lixeira.' };
+    // O e-mail e o CPF ficaram livres enquanto ele estava na lixeira: confere se ninguém os pegou
+    const { rows: conflitos } = await client.query(
+      `SELECT nome, CASE WHEN email = $1 THEN 'e-mail' ELSE 'CPF' END AS campo FROM usuarios
+        WHERE id <> $3 AND ((email IS NOT NULL AND email = $1) OR (cpf IS NOT NULL AND cpf = $2))`,
+      [u.email_original, u.cpf_original, id]
+    );
+    if (conflitos.length) {
+      return { erro: `Não dá para restaurar ${u.nome}: o ${conflitos[0].campo} dele agora é de ${conflitos[0].nome}. Altere o cadastro de ${conflitos[0].nome} ou exclua ${u.nome} do histórico.` };
+    }
+    if (u.equipe_id) {
+      const { rows: [eq] } = await client.query('SELECT ativo FROM equipes WHERE id = $1', [u.equipe_id]);
+      if (!eq || !eq.ativo) await client.query('UPDATE usuarios SET equipe_id = NULL WHERE id = $1', [id]);
+    }
+    await client.query(
+      `UPDATE usuarios SET email = email_original, cpf = cpf_original, email_original = NULL, cpf_original = NULL,
+              ativo = TRUE, excluido_em = NULL, excluido_por = NULL
+        WHERE id = $1`,
+      [id]
+    );
+    return { u };
+  });
+  if (resultado.erro) return voltar(req, res, '/admin/usuarios', 'erro', resultado.erro);
+  voltar(req, res, '/admin/usuarios', 'ok', `Usuário ${resultado.u.nome} restaurado, com o mesmo e-mail, CPF, senha, perfil e equipe. As demandas que voltaram para "Sem atendente" não voltam para ele automaticamente.`);
+});
+
+router.post('/usuarios/:id/apagar', async (req, res) => {
+  const id = inteiro(req.params.id);
+  const resultado = await db.transacao(async (client) => {
+    const u = await usuarioNaLixeira(client, id);
+    if (!u) return null;
+    const { rows: [c] } = await client.query(
+      `SELECT (SELECT count(*) FROM demandas WHERE solicitante_id = $1)::int AS demandas_abertas_por_ele,
+              (SELECT count(*) FROM demandas WHERE responsavel_id = $1 OR excluida_por = $1)::int AS outras_demandas,
+              (SELECT count(*) FROM eventos WHERE autor_id = $1)::int AS registros_no_historico,
+              (SELECT count(*) FROM voalle_logs WHERE usuario_id = $1)::int AS chamadas_voalle`,
+      [id]
+    );
+    const temHistorico = c.demandas_abertas_por_ele + c.outras_demandas + c.registros_no_historico + c.chamadas_voalle > 0;
+    // Quadro pessoal (Organização pessoal) é só dele: sai junto
+    await client.query('DELETE FROM org_listas WHERE usuario_id = $1', [id]);
+    await client.query('DELETE FROM org_etiquetas WHERE usuario_id = $1', [id]);
+    if (temHistorico) {
+      // Fica só o nome, para o histórico das demandas continuar legível
+      await client.query(
+        `UPDATE usuarios SET nome = $1, email_original = NULL, cpf_original = NULL, senha_hash = '!',
+                voalle_pessoa_id = NULL, equipe_id = NULL, setor_id = NULL, apagado_em = now()
+          WHERE id = $2`,
+        [`${u.nome} (excluído)`, id]
+      );
+    } else {
+      await client.query('DELETE FROM usuarios WHERE id = $1', [id]);
+    }
+    await client.query(
+      `INSERT INTO usuarios_excluidos (usuario_id, nome, perfil, equipe_nome, modo, detalhes, excluido_por)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [temHistorico ? id : null, u.nome, u.perfil, u.equipe_nome, temHistorico ? 'historico_preservado' : 'apagado', JSON.stringify(c), req.usuario.id]
+    );
+    return { u, temHistorico };
+  });
+  if (!resultado) return voltar(req, res, '/admin/usuarios', 'erro', 'Usuário não encontrado na lixeira.');
+  voltar(req, res, '/admin/usuarios', 'ok', resultado.temHistorico
+    ? `${resultado.u.nome} excluído do histórico. Como tinha registros, só o nome ficou nas demandas.`
+    : `${resultado.u.nome} excluído do histórico: o cadastro foi apagado por completo.`);
+});
+
+// ---------- Equipes ----------
+
+router.get('/equipes', async (req, res) => {
+  const { rows: equipes } = await db.query(
+    `SELECT e.*,
+            (SELECT count(*) FROM usuarios u WHERE u.equipe_id = e.id AND u.ativo)::int AS qtd_atendentes,
+            (SELECT count(*) FROM demandas d WHERE d.equipe_id = e.id AND NOT d.encerrada AND d.excluida_em IS NULL)::int AS qtd_abertas
+       FROM equipes e ORDER BY e.ativo DESC, e.nome`
+  );
+  // Listas da Voalle para a configuração da abertura automática (cache de 10 min)
+  let voalleListas = null;
+  let voalleErro = null;
+  if (voalle.estaConfigurada()) {
+    try {
+      const ctx = { usuarioId: req.usuario.id };
+      const [tipos, slas, locais] = await Promise.all([voalle.listarTiposSolicitacao(ctx), voalle.listarSlas(ctx), voalle.listarLocais(ctx)]);
+      const tiposPorEquipe = {};
+      for (const tp of tipos) (tiposPorEquipe[tp.equipe] = tiposPorEquipe[tp.equipe] || []).push(tp);
+      voalleListas = { tiposPorEquipe, slas: slas.filter((s) => !s.manual), locais };
+    } catch (err) {
+      voalleErro = err.message;
+    }
+  }
+  res.render('admin/equipes', { titulo: 'Cadastros – Equipes', equipes, voalleListas, voalleErro });
+});
+
+// Tipo/SLA alternativos da equipe na Voalle: usados só se a abertura simplificada não estiver parametrizada no ERP
+router.post('/equipes/:id/voalle', (req, res) => salvar(req, res, '/admin/equipes', 'Configuração da Voalle salva.', async () => {
+  const id = inteiro(req.params.id);
+  const tipoId = inteiro(req.body.voalle_tipo_id);
+  const slaId = inteiro(req.body.voalle_sla_id);
+  const localId = inteiro(req.body.voalle_local_id);
+  if (tipoId || slaId) {
+    if (!voalle.estaConfigurada()) throw validacao('A integração com a Voalle não está configurada no .env.');
+    if (!tipoId || !slaId) throw validacao('Informe o tipo de solicitação e o SLA juntos (ou deixe os dois vazios).');
+    const ctx = { usuarioId: req.usuario.id };
+    const [tipos, slas] = await Promise.all([voalle.listarTiposSolicitacao(ctx), voalle.listarSlas(ctx)]);
+    if (!tipos.some((tp) => tp.id === tipoId)) throw validacao('Tipo de solicitação não encontrado na Voalle.');
+    const sla = slas.find((s) => s.id === slaId);
+    if (!sla) throw validacao('SLA não encontrado na Voalle.');
+    if (sla.manual) throw validacao('O SLA Manual exige prazo, que só existe depois da triagem. Escolha outro SLA.');
+  }
+  await db.query(
+    'UPDATE equipes SET voalle_tipo_id = $1, voalle_sla_id = $2, voalle_local_id = $3 WHERE id = $4',
+    [tipoId, slaId, localId, id]
+  );
+}));
+
+router.post('/equipes', (req, res) => salvar(req, res, '/admin/equipes', 'Equipe criada.', async () => {
+  const nome = texto(req.body.nome);
+  if (!nome) throw validacao('Informe o nome da equipe.');
+  await db.query('INSERT INTO equipes (nome) VALUES ($1)', [nome]);
+}));
+
+router.post('/equipes/:id', (req, res) => salvar(req, res, '/admin/equipes', 'Equipe atualizada.', async () => {
+  const id = inteiro(req.params.id);
+  const nome = texto(req.body.nome);
+  const ativo = req.body.ativo === 'on';
+  if (!nome) throw validacao('Informe o nome da equipe.');
+  if (!ativo && id === req.usuario.equipe_id) throw validacao('Você não pode desativar a sua própria equipe.');
+  await db.query('UPDATE equipes SET nome = $1, ativo = $2 WHERE id = $3', [nome, ativo, id]);
+}));
+
+// ---------- Setores ----------
+
+router.get('/setores', async (req, res) => {
+  const { rows: setores } = await db.query(
+    `SELECT s.*, (SELECT count(*) FROM usuarios u WHERE u.setor_id = s.id AND u.excluido_em IS NULL)::int AS qtd_usuarios
+       FROM setores s ORDER BY s.ativo DESC, s.nome`
+  );
+  res.render('admin/setores', { titulo: 'Cadastros – Setores', setores });
+});
+
+router.post('/setores', (req, res) => salvar(req, res, '/admin/setores', 'Setor criado.', async () => {
+  const nome = texto(req.body.nome);
+  if (!nome) throw validacao('Informe o nome do setor.');
+  await db.query('INSERT INTO setores (nome, voalle_abertura_automatica) VALUES ($1, $2)', [nome, req.body.voalle_abertura_automatica === 'on']);
+}));
+
+router.post('/setores/:id', (req, res) => salvar(req, res, '/admin/setores', 'Setor atualizado.', async () => {
+  const nome = texto(req.body.nome);
+  if (!nome) throw validacao('Informe o nome do setor.');
+  await db.query('UPDATE setores SET nome = $1, ativo = $2, voalle_abertura_automatica = $3 WHERE id = $4',
+    [nome, req.body.ativo === 'on', req.body.voalle_abertura_automatica === 'on', inteiro(req.params.id)]);
+}));
+
+// ---------- Categorias (3 níveis: categoria › subcategoria › item) ----------
+
+router.get('/categorias', async (req, res) => {
+  const [{ rows }, equipes] = await Promise.all([
+    db.query('SELECT c.*, e.nome AS equipe_nome FROM categorias c LEFT JOIN equipes e ON e.id = c.equipe_id ORDER BY c.nome'),
+    listarEquipes(),
+  ]);
+  const filhos = (id) => rows.filter((x) => x.categoria_pai_id === id);
+  const categorias = rows
+    .filter((c) => !c.categoria_pai_id)
+    .map((c) => ({ ...c, subcategorias: filhos(c.id).map((s) => ({ ...s, itens: filhos(s.id) })) }));
+  res.render('admin/categorias', { titulo: 'Cadastros – Categorias', categorias, equipes });
+});
+
+router.post('/categorias', (req, res) => salvar(req, res, '/admin/categorias', 'Categoria criada.', async () => {
+  const nome = texto(req.body.nome);
+  const paiId = inteiro(req.body.categoria_pai_id);
+  let equipeId = inteiro(req.body.equipe_id);
+  if (!nome) throw validacao('Informe o nome.');
+  if (paiId) {
+    // O pai pode ser uma categoria principal (cria subcategoria) ou uma subcategoria (cria item). Item não tem filhos.
+    const { rows } = await db.query(
+      `SELECT c.equipe_id, c.categoria_pai_id, p.categoria_pai_id AS avo_id, COALESCE(p.equipe_id, c.equipe_id) AS equipe_raiz
+         FROM categorias c LEFT JOIN categorias p ON p.id = c.categoria_pai_id WHERE c.id = $1`,
+      [paiId]
+    );
+    if (!rows.length) throw validacao('Categoria de cima inválida.');
+    if (rows[0].avo_id) throw validacao('Um item não pode ter itens dentro dele (no máximo 3 níveis).');
+    equipeId = rows[0].equipe_raiz; // subcategorias e itens herdam a equipe da categoria principal
+  }
+  await db.query('INSERT INTO categorias (nome, categoria_pai_id, equipe_id) VALUES ($1, $2, $3)', [nome, paiId, equipeId]);
+}));
+
+router.post('/categorias/:id', (req, res) => salvar(req, res, '/admin/categorias', 'Categoria atualizada.', async () => {
+  const id = inteiro(req.params.id);
+  const nome = texto(req.body.nome);
+  if (!nome) throw validacao('Informe o nome.');
+  // Códigos da Voalle: a matriz é aplicada na solicitação durante a triagem (tipo, SLA e prazo recalculados)
+  const matriz = texto(req.body.voalle_matriz_codigo).slice(0, 60) || null;
+  const tipoCodigo = texto(req.body.voalle_tipo_codigo).slice(0, 60) || null;
+  if (tipoCodigo && !matriz) throw validacao('O código do tipo de solicitação só vale junto com o código da matriz.');
+  await db.query(
+    'UPDATE categorias SET nome = $1, ativo = $2, voalle_matriz_codigo = $3, voalle_tipo_codigo = $4 WHERE id = $5',
+    [nome, req.body.ativo === 'on', matriz, tipoCodigo, id]
+  );
+  if (req.body.equipe_id !== undefined) {
+    // Só categorias principais trocam de equipe; subcategorias e itens acompanham
+    const equipeId = inteiro(req.body.equipe_id);
+    await db.query(
+      `UPDATE categorias SET equipe_id = $1
+        WHERE (id = $2 AND categoria_pai_id IS NULL)
+           OR categoria_pai_id = $2
+           OR categoria_pai_id IN (SELECT id FROM categorias WHERE categoria_pai_id = $2)`,
+      [equipeId, id]
+    );
+  }
+}));
+
+// A lixeira de demandas fica no Painel da equipe (/painel/excluidas); mantém o endereço antigo funcionando
+router.get('/excluidas', (req, res) => res.redirect('/painel/excluidas'));
+
+// Remove um registro do histórico de usuários excluídos
+router.post('/usuarios/excluidos/:id/remover', async (req, res) => {
+  const r = await db.query('DELETE FROM usuarios_excluidos WHERE id = $1', [inteiro(req.params.id)]);
+  voltar(req, res, '/admin/usuarios', r.rowCount ? 'ok' : 'erro', r.rowCount ? 'Registro removido do histórico de usuários excluídos.' : 'Registro não encontrado.');
+});
+
+// ---------- Tipos de andamento ----------
+
+// Coluna do Kanban: quem encerra a demanda é sempre Finalizadas; os demais, Não iniciadas ou Em andamento
+function etapaKanban(body) {
+  if (body.encerra === 'on') return 'finalizada';
+  return body.etapa === 'nao_iniciada' ? 'nao_iniciada' : 'andamento';
+}
+
+router.get('/andamentos', async (req, res) => {
+  const { rows: tipos } = await db.query('SELECT * FROM tipos_andamento ORDER BY ordem, nome');
+  res.render('admin/andamentos', { titulo: 'Cadastros – Tipos de andamento', tipos });
+});
+
+router.post('/andamentos', (req, res) => salvar(req, res, '/admin/andamentos', 'Tipo de andamento criado.', async () => {
+  const nome = texto(req.body.nome);
+  if (!nome) throw validacao('Informe o nome.');
+  await db.query(
+    'INSERT INTO tipos_andamento (nome, ordem, encerra, etapa) VALUES ($1, $2, $3, $4)',
+    [nome, inteiro(req.body.ordem) || 0, req.body.encerra === 'on', etapaKanban(req.body)]
+  );
+}));
+
+router.post('/andamentos/:id', (req, res) => salvar(req, res, '/admin/andamentos', 'Tipo de andamento atualizado.', async () => {
+  const nome = texto(req.body.nome);
+  if (!nome) throw validacao('Informe o nome.');
+  await db.query(
+    'UPDATE tipos_andamento SET nome = $1, ordem = $2, encerra = $3, ativo = $4, etapa = $5 WHERE id = $6',
+    [nome, inteiro(req.body.ordem) || 0, req.body.encerra === 'on', req.body.ativo === 'on', etapaKanban(req.body), inteiro(req.params.id)]
+  );
+}));
+
+module.exports = router;

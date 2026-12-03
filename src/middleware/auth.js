@@ -1,0 +1,50 @@
+const db = require('../db');
+const { ehEquipe } = require('../helpers');
+
+// Recarrega o usuário logado a cada requisição (respeita desativação e troca de perfil)
+async function carregarUsuario(req, res, next) {
+  res.locals.usuario = null;
+  if (!req.session.usuarioId) return next();
+  const { rows } = await db.query(
+    `SELECT u.id, u.nome, u.email, u.cpf, u.perfil, u.ativo, u.setor_id, s.nome AS setor_nome,
+            u.equipe_id, e.nome AS equipe_nome, u.tema
+       FROM usuarios u
+       LEFT JOIN setores s ON s.id = u.setor_id
+       LEFT JOIN equipes e ON e.id = u.equipe_id AND e.ativo
+      WHERE u.id = $1`,
+    [req.session.usuarioId]
+  );
+  const usuario = rows[0];
+  if (!usuario || !usuario.ativo) {
+    req.session.usuarioId = null;
+    return next();
+  }
+  // Equipe desativada = sem acesso ao atendimento
+  if (!usuario.equipe_nome) usuario.equipe_id = null;
+  req.usuario = usuario;
+  res.locals.usuario = usuario;
+  next();
+}
+
+function exigirLogin(req, res, next) {
+  if (!req.usuario) {
+    return res.redirect('/login?voltar=' + encodeURIComponent(req.originalUrl));
+  }
+  next();
+}
+
+function exigirEquipe(req, res, next) {
+  if (!ehEquipe(req.usuario)) return negar(res);
+  next();
+}
+
+function exigirAdmin(req, res, next) {
+  if (!req.usuario || req.usuario.perfil !== 'admin') return negar(res);
+  next();
+}
+
+function negar(res) {
+  res.status(403).render('erro', { titulo: 'Acesso negado', mensagem: 'Você não tem permissão para acessar esta página.' });
+}
+
+module.exports = { carregarUsuario, exigirLogin, exigirEquipe, exigirAdmin, negar };

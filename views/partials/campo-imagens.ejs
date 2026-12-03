@@ -1,0 +1,13 @@
+<%# Campo de imagens reutilizável. Cada imagem escolhida ganha uma prévia e um campo de descrição (legenda_N). %>
+<div class="campo-imagens" data-max="10">
+  <label class="botao secundario pequeno anexar">
+    <span class="material-symbols-outlined">add_photo_alternate</span>Anexar imagens
+    <input type="file" name="imagens" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden>
+  </label>
+  <% if (locals.compacto) { %>
+  <span class="dica">ou cole um print (Ctrl+V) no texto · até 10</span>
+  <% } else { %>
+  <span class="dica">JPG, PNG, GIF ou WEBP · até 10 imagens · também dá para colar (Ctrl+V) um print no texto. Cada imagem pode ter a própria descrição; o texto acima vale para todas.</span>
+  <% } %>
+  <div class="previas"></div>
+</div>

@@ -1,0 +1,123 @@
+<%- include('partials/header') %>
+<%
+  const COLUNAS = [
+    { chave: 'nao_iniciada', nome: 'Não iniciadas', icone: 'radio_button_unchecked' },
+    { chave: 'andamento', nome: 'Em andamento', icone: 'progress_activity' },
+    { chave: 'finalizada', nome: 'Finalizadas', icone: 'check_circle' },
+  ];
+  const dmy = function (v) { return v ? fmtData(v).slice(0, 5) : ''; };
+  // Situação do prazo mostrada no card
+  const tagPrazo = function (d) {
+    if (d.encerrada) {
+      if (!d.prazo) return { classe: '', icone: 'task_alt', texto: 'Entregue ' + dmy(d.concluida_em) };
+      const conc = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(d.concluida_em));
+      return conc <= String(d.prazo).slice(0, 10)
+        ? { classe: 'ok', icone: 'task_alt', texto: 'Entregue no prazo' }
+        : { classe: 'vencido', icone: 'running_with_errors', texto: 'Entregue com atraso' };
+    }
+    const s = situacaoPrazo(d);
+    const dias = diasParaPrazo(d);
+    if (!s) return { classe: '', icone: 'event', texto: 'Sem prazo' };
+    if (s === 'vencido') return { classe: 'vencido', icone: 'event_busy', texto: 'Venceu ' + dmy(d.prazo) };
+    if (s === 'hoje') return { classe: 'alerta', icone: 'alarm', texto: 'Vence hoje' };
+    if (s === 'proximo') return { classe: 'alerta', icone: 'schedule', texto: dias === 1 ? 'Vence amanhã' : 'Vence em ' + dias + ' dias' };
+    return { classe: '', icone: 'event', texto: 'Prazo ' + dmy(d.prazo) };
+  };
+  const dados = {};
+%>
+<h1><span class="material-symbols-outlined">view_kanban</span> <%= titulo %></h1>
+
+<div class="filtros" role="search">
+  <label>Busca rápida
+    <input type="search" id="kanban-busca" placeholder="Título, nº, solicitante, protocolo" autocomplete="off">
+  </label>
+</div>
+<p class="dica kanban-ajuda">
+  <span class="material-symbols-outlined">drag_indicator</span>
+  <span>Este quadro é <strong>só seu</strong>: mostra apenas as demandas em que você é o <strong>responsável</strong> (as sem responsável ficam na lista da equipe, no menu Demandas). Arraste os cards para organizar a ordem <strong>dentro da coluna</strong> (ou use Alt + ↑/↓ no teclado). A coluna muda sozinha conforme o <strong>status</strong> da demanda.
+  Finalizadas mostra os últimos <%= diasFinalizadas %> dias. Clique num card para ver o resumo.</span>
+</p>
+
+<div class="kanban tela-corpo" id="kanban" data-csrf="<%= csrfToken %>">
+<% COLUNAS.forEach(function (col) { const lista = colunas[col.chave]; %>
+  <section class="kanban-coluna" data-coluna="<%= col.chave %>" aria-labelledby="col-<%= col.chave %>">
+    <header class="kanban-topo">
+      <span class="material-symbols-outlined kanban-icone"><%= col.icone %></span>
+      <h2 id="col-<%= col.chave %>"><%= col.nome %></h2>
+      <span class="chip" data-contador><%= lista.length %></span>
+      <details class="menu-pontos">
+        <summary class="icone-botao escuro" aria-label="Ordenar a coluna <%= col.nome %>" title="Ordenar"><span class="material-symbols-outlined">more_vert</span></summary>
+        <div class="menu-pontos-lista" role="menu">
+          <span class="menu-pontos-titulo">Ordenar por</span>
+          <button type="button" role="menuitemradio" data-ordem="manual"><span class="material-symbols-outlined">drag_indicator</span>Minha ordem (arrastar)</button>
+          <button type="button" role="menuitemradio" data-ordem="prioridade"><span class="material-symbols-outlined">priority_high</span>Prioridade (maior primeiro)</button>
+          <button type="button" role="menuitemradio" data-ordem="prazo"><span class="material-symbols-outlined">event</span>Prazo (mais próximo)</button>
+          <button type="button" role="menuitemradio" data-ordem="recentes"><span class="material-symbols-outlined">schedule</span>Mais recentes</button>
+        </div>
+      </details>
+    </header>
+    <p class="kanban-modo" hidden></p>
+    <ol class="kanban-lista" data-lista="<%= col.chave %>">
+    <% lista.forEach(function (d) {
+         const p = prioridade(d.peso);
+         const tag = tagPrazo(d);
+         const categoria = [d.categoria_nome, d.subcategoria_nome, d.item_nome].filter(Boolean).join(' › ');
+         dados[d.id] = {
+           id: d.id, titulo: d.titulo, descricao: String(d.descricao || '').slice(0, 900) + (String(d.descricao || '').length > 900 ? '…' : ''),
+           status: d.status_nome, prioridade: p.nome, prioridadeClasse: p.classe,
+           prazo: d.prazo ? fmtData(d.prazo) : 'A definir', prazoSituacao: tag.texto, prazoClasse: tag.classe,
+           responsavel: d.responsavel_nome || 'Sem atendente', solicitante: d.solicitante_nome + (d.solicitante_setor ? ' – ' + d.solicitante_setor : ''),
+           categoria: categoria || 'Não triada', criada: fmtDataHora(d.criada_em), concluida: d.concluida_em ? fmtDataHora(d.concluida_em) : '',
+           protocolo: d.voalle_protocolo || '',
+         };
+    %>
+      <li class="kcard <%= p.classe %>" tabindex="0" draggable="true" data-id="<%= d.id %>" data-peso="<%= d.peso || 0 %>"
+          data-prazo="<%= d.prazo || '9999-12-31' %>" data-criada="<%= new Date(d.criada_em).toISOString() %>"
+          data-busca="<%= ('#' + d.id + ' ' + d.titulo + ' ' + d.solicitante_nome + ' ' + (d.responsavel_nome || '') + ' ' + (d.voalle_protocolo || '')).toLowerCase() %>"
+          aria-label="Demanda #<%= d.id %>: <%= d.titulo %>. Prioridade <%= p.nome %>. <%= tag.texto %>.">
+        <div class="kcard-topo">
+          <span class="kcard-num">#<%= d.id %></span>
+          <span class="prio <%= p.classe %>"><%= p.nome %></span>
+        </div>
+        <strong class="kcard-titulo"><%= d.titulo %></strong>
+        <% if (categoria) { %><span class="kcard-cat"><%= categoria %></span><% } %>
+        <div class="kcard-rodape">
+          <span class="prazo-tag <%= tag.classe %>"><span class="material-symbols-outlined"><%= tag.icone %></span><%= tag.texto %></span>
+          <span class="avatar mini <%= d.responsavel_nome ? '' : 'vazio-av' %>" title="<%= d.responsavel_nome ? 'Responsável: ' + d.responsavel_nome : 'Sem atendente' %>"><%= d.responsavel_nome ? d.responsavel_nome.trim().charAt(0).toUpperCase() : '–' %></span>
+        </div>
+      </li>
+    <% }) %>
+    </ol>
+    <p class="kanban-vazio" <%= lista.length ? 'hidden' : '' %>>Nenhuma demanda.</p>
+  </section>
+<% }) %>
+</div>
+
+<dialog class="gaveta" id="gaveta" aria-labelledby="gaveta-titulo">
+<div class="gaveta-corpo">
+  <div class="gaveta-topo">
+    <span class="kcard-num" id="gaveta-num"></span>
+    <span class="selo" id="gaveta-status"></span>
+    <button type="button" class="icone-botao escuro" id="gaveta-fechar" aria-label="Fechar resumo"><span class="material-symbols-outlined">close</span></button>
+  </div>
+  <h2 id="gaveta-titulo"></h2>
+  <dl class="dados gaveta-dados">
+    <dt>Prioridade</dt><dd><span class="prio" id="gaveta-prio"></span></dd>
+    <dt>Prazo</dt><dd><span id="gaveta-prazo"></span> <span class="prazo-tag" id="gaveta-prazo-sit"></span></dd>
+    <dt>Responsável</dt><dd id="gaveta-resp"></dd>
+    <dt>Solicitante</dt><dd id="gaveta-solic"></dd>
+    <dt>Categoria</dt><dd id="gaveta-cat"></dd>
+    <dt>Aberta em</dt><dd id="gaveta-criada"></dd>
+    <dt id="gaveta-concluida-rot">Concluída em</dt><dd id="gaveta-concluida"></dd>
+    <dt id="gaveta-protocolo-rot">Voalle</dt><dd id="gaveta-protocolo"></dd>
+  </dl>
+  <h3 class="gaveta-sub">Descrição</h3>
+  <p class="texto-livre gaveta-desc" id="gaveta-desc"></p>
+  <div class="gaveta-acoes">
+    <a class="botao" id="gaveta-link" href="#"><span class="material-symbols-outlined">open_in_new</span>Ver demanda completa</a>
+  </div>
+</div>
+</dialog>
+<script type="application/json" id="kanban-dados"><%- JSON.stringify(dados).replace(/</g, '\\u003c') %></script>
+<script src="/js/kanban.js"></script>
+<%- include('partials/footer') %>

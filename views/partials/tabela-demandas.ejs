@@ -1,0 +1,45 @@
+<%# Tabela de demandas. Variáveis: demandas, mostrarSolicitante %>
+<% if (!demandas.length) { %>
+  <p class="vazio">Nenhuma demanda encontrada.</p>
+<% } else { %>
+<div class="tabela-rolagem">
+<table class="tabela">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Título</th>
+      <% if (!mostrarSolicitante) { %><th>Equipe</th><% } %>
+      <% if (mostrarSolicitante) { %><th>Solicitante</th><th>Prioridade</th><% } %>
+      <th>Status</th>
+      <th>Responsável</th>
+      <th>Prazo</th>
+      <th>Voalle</th>
+    </tr>
+  </thead>
+  <tbody>
+  <% demandas.forEach(function (d) { const vencido = prazoVencido(d); const sit = situacaoPrazo(d); const pr = prioridade(d.peso); %>
+    <tr class="<%= vencido ? 'vencida' : (sit === 'hoje' || sit === 'proximo') ? 'prazo-alerta' : '' %> <%= d.encerrada ? 'encerrada' : '' %>">
+      <td><a href="/demandas/<%= d.id %>">#<%= d.id %></a></td>
+      <td><a href="/demandas/<%= d.id %>"><%= d.titulo %></a></td>
+      <% if (!mostrarSolicitante) { %><td><%= d.equipe_nome %></td><% } %>
+      <% if (mostrarSolicitante) { %>
+        <td><%= d.solicitante_nome %><% if (d.solicitante_setor) { %><small> – <%= d.solicitante_setor %></small><% } %></td>
+        <td><span class="prio <%= pr.classe %>"><%= pr.nome %></span></td>
+      <% } %>
+      <td><span class="selo <%= d.encerrada ? 'selo-ok' : '' %>"><%= d.status_nome %></span></td>
+      <td><%= d.responsavel_nome || 'Sem atendente' %></td>
+      <td>
+        <%= d.prazo ? fmtData(d.prazo) : 'A definir' %>
+        <% if (vencido) { %><span class="selo selo-alerta">Vencido</span><% } else if (sit === 'hoje') { %><span class="prazo-tag alerta"><span class="material-symbols-outlined">alarm</span>Vence hoje</span><% } else if (sit === 'proximo') { %><span class="prazo-tag alerta"><span class="material-symbols-outlined">schedule</span>Vence em <%= diasParaPrazo(d) %> dia(s)</span><% } %>
+      </td>
+      <td>
+        <% if (d.voalle_protocolo) { %><%= d.voalle_protocolo %>
+        <% } else if (mostrarSolicitante && d.voalle_status_integracao) { %><span class="selo <%= d.voalle_status_integracao === 'falha' ? 'selo-alerta' : '' %>"><%= STATUS_INTEGRACAO[d.voalle_status_integracao] %></span>
+        <% } else { %>–<% } %>
+      </td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+</div>
+<% } %>

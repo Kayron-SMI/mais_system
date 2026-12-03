@@ -1,0 +1,35 @@
+{
+  "name": "mi-pedidos-internos",
+  "version": "1.26.0",
+  "description": "Mais System: chamados internos do setor de Sistemas da Mais Internet",
+  "private": true,
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "local": "node scripts/local.js",
+    "db:schema": "node scripts/db-schema.js",
+    "db:seed": "node scripts/db-seed.js",
+    "db:setup": "npm run db:schema && npm run db:seed",
+    "check": "node scripts/check.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@fontsource/roboto": "^5.2.6",
+    "bcryptjs": "^2.4.3",
+    "connect-pg-simple": "^10.0.0",
+    "dotenv": "^16.4.7",
+    "ejs": "^3.1.10",
+    "express": "^5.1.0",
+    "express-session": "^1.18.1",
+    "material-symbols": "^0.31.3",
+    "multer": "^2.0.2",
+    "nodemailer": "^6.9.16",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "embedded-postgres": "^17.5.0-beta.15"
+  }
+}

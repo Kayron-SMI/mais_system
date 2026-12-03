@@ -1,0 +1,149 @@
+<% const notifQtdTopo = locals.notifQtd || 0; const notifRecTopo = locals.notifRecentes || []; %>
+<!doctype html>
+<% const temaAtual = (locals.usuario && usuario.tema) || 'auto'; %>
+<html lang="pt-BR" data-tema="<%= temaAtual %>">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= notifQtdTopo ? '(' + notifQtdTopo + ') ' : '' %><%= titulo %> · Mais System</title>
+  <link rel="icon" type="image/png" href="/img/icone.png">
+  <link rel="apple-touch-icon" href="/img/icone.png">
+  <meta name="theme-color" content="#1976d2">
+  <link rel="stylesheet" href="/vendor/material-symbols/outlined.css">
+  <link rel="stylesheet" href="/css/style.css">
+  <% if (usuario) { %><script>try { if (localStorage.getItem('menu-recolhido') === '1') document.documentElement.classList.add('menu-recolhido'); } catch (e) {}</script><% } %>
+</head>
+<body class="<%= usuario ? 'com-menu' : '' %><%= locals.telaCheia ? ' tela-cheia' : '' %>">
+<div class="carregando" id="carregando" role="progressbar" aria-label="Carregando" hidden></div>
+<% if (usuario) {
+  const daEquipe = ehEquipe(usuario);
+  const ehAdmin = usuario.perfil === 'admin';
+  // Itens do menu lateral. subs = submenus (abrem ao passar o mouse)
+  const itens = [
+    { href: '/demandas/minhas', icone: 'support_agent', rotulo: 'Meus chamados', ativo: caminho === '/demandas/minhas' || caminho === '/demandas/nova' },
+  ];
+  if (daEquipe) {
+    itens.push({ href: '/painel', icone: 'inbox', rotulo: 'Demandas', dica: usuario.equipe_nome,
+      ativo: caminho === '/painel' || caminho.startsWith('/painel/kanban') || caminho.startsWith('/painel/excluidas'),
+      subs: [
+        { href: '/painel', icone: 'view_list', rotulo: 'Lista da equipe', ativo: caminho === '/painel' },
+        { href: '/painel/kanban', icone: 'view_kanban', rotulo: 'Kanban', ativo: caminho.startsWith('/painel/kanban') },
+        { href: '/painel/excluidas', icone: 'delete', rotulo: 'Excluídas', ativo: caminho.startsWith('/painel/excluidas') },
+      ] });
+    itens.push({ href: '/painel/dashboards', icone: 'monitoring', rotulo: 'Dashboards', ativo: caminho.startsWith('/painel/dashboards') });
+  }
+  if (ehAdmin) {
+    itens.push({ href: '/admin/usuarios', icone: 'settings', rotulo: 'Cadastros', ativo: caminho.startsWith('/admin'),
+      subs: [
+        { href: '/admin/usuarios', icone: 'person', rotulo: 'Usuários', ativo: caminho.startsWith('/admin/usuarios') },
+        { href: '/admin/equipes', icone: 'groups', rotulo: 'Equipes', ativo: caminho.startsWith('/admin/equipes') },
+        { href: '/admin/setores', icone: 'apartment', rotulo: 'Setores', ativo: caminho.startsWith('/admin/setores') },
+        { href: '/admin/categorias', icone: 'category', rotulo: 'Categorias', ativo: caminho.startsWith('/admin/categorias') },
+        { href: '/admin/andamentos', icone: 'timeline', rotulo: 'Tipos de andamento', ativo: caminho.startsWith('/admin/andamentos') },
+      ] });
+  }
+  itens.push({ href: '/organizacao', icone: 'dashboard_customize', rotulo: 'Organização pessoal', ativo: caminho.startsWith('/organizacao') });
+  itens.push({ href: '/notificacoes', icone: 'notifications', rotulo: 'Notificações', ativo: caminho.startsWith('/notificacoes'), qtd: notifQtdTopo });
+  itens.push({ href: '/conta', icone: 'account_circle', rotulo: 'Minha conta', ativo: caminho === '/conta' });
+%>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+<aside class="lateral" id="lateral" aria-label="Menu">
+  <div class="lateral-topo">
+    <a class="marca" href="/"><img src="/img/icone.png" alt="" class="logo"><span class="marca-texto">Mais <span>System</span></span></a>
+    <button type="button" class="icone-botao escuro recolher" id="recolher-menu" aria-label="Recolher menu" title="Recolher menu">
+      <span class="material-symbols-outlined">left_panel_close</span>
+    </button>
+  </div>
+  <nav class="menu-lateral" aria-label="Menu principal">
+    <ul>
+    <% itens.forEach(function (it) { %>
+      <li class="menu-grupo <%= it.ativo ? 'ativo' : '' %> <%= it.subs ? 'tem-sub' : '' %>">
+        <a class="menu-link" href="<%= it.href %>" <%- it.ativo ? 'aria-current="page"' : '' %>>
+          <span class="material-symbols-outlined"><%= it.icone %></span>
+          <span class="rotulo"><%= it.rotulo %></span>
+          <% if (it.qtd) { %><span class="chip qtd-menu" data-notif-qtd><%= it.qtd > 99 ? '99+' : it.qtd %></span><% } %>
+          <% if (it.subs) { %><span class="material-symbols-outlined seta">chevron_right</span><% } %>
+        </a>
+        <div class="submenu" role="group" aria-label="<%= it.rotulo %>">
+          <div class="submenu-painel">
+            <div class="submenu-titulo"><%= it.rotulo %><% if (it.dica) { %><small><%= it.dica %></small><% } %></div>
+            <% (it.subs || []).forEach(function (s) { %>
+              <a href="<%= s.href %>" class="<%= s.ativo ? 'ativo' : '' %>" <%- s.ativo ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined"><%= s.icone %></span><%= s.rotulo %></a>
+            <% }) %>
+            <% if (!it.subs) { %><a href="<%= it.href %>" class="so-recolhido"><span class="material-symbols-outlined"><%= it.icone %></span>Abrir</a><% } %>
+          </div>
+        </div>
+      </li>
+    <% }) %>
+    </ul>
+  </nav>
+</aside>
+<div class="fundo-menu" id="fundo-menu" hidden></div>
+<div class="area">
+<header class="barra-topo">
+  <button type="button" class="icone-botao escuro abrir-menu" id="abrir-menu" aria-controls="lateral" aria-expanded="false" aria-label="Abrir menu"><span class="material-symbols-outlined">menu</span></button>
+  <% if (daEquipe) { %><span class="equipe-topo" title="Sua equipe"><span class="material-symbols-outlined">groups</span><%= usuario.equipe_nome %></span><% } %>
+  <div class="acoes-topo">
+    <% const TEMAS = [['claro', 'light_mode', 'Claro'], ['escuro', 'dark_mode', 'Escuro'], ['auto', 'contrast', 'Automático (do sistema)']]; %>
+    <details class="menu-pontos tema-topo">
+      <summary class="icone-botao escuro" title="Tema" aria-label="Tema da interface"><span class="material-symbols-outlined" data-tema-icone><%= TEMAS.find(function (t) { return t[0] === temaAtual; })[1] %></span></summary>
+      <form method="post" action="/conta/tema" class="menu-pontos-lista" role="menu" data-tema-form>
+        <%- include('csrf') %>
+        <span class="menu-pontos-titulo">Tema</span>
+        <% TEMAS.forEach(function (t) { %>
+          <button name="tema" value="<%= t[0] %>" role="menuitemradio" aria-checked="<%= t[0] === temaAtual %>" data-icone="<%= t[1] %>"><span class="material-symbols-outlined"><%= t[1] %></span><%= t[2] %></button>
+        <% }) %>
+      </form>
+    </details>
+    <details class="notif">
+      <summary class="icone-botao escuro" title="Notificações" aria-label="Notificações: <%= notifQtdTopo %> não lida(s)">
+        <span class="material-symbols-outlined">notifications</span>
+        <span class="badge" id="notif-badge" <%= notifQtdTopo ? '' : 'hidden' %>><%= notifQtdTopo > 99 ? '99+' : notifQtdTopo %></span>
+      </summary>
+      <div class="notif-menu">
+        <div class="notif-menu-topo">
+          <strong>Notificações</strong>
+          <% if (notifQtdTopo) { %>
+          <form method="post" action="/notificacoes/ler-todas">
+            <%- include('csrf') %><input type="hidden" name="voltar" value="<%= caminho %>">
+            <button class="botao-texto">Marcar todas como lidas</button>
+          </form>
+          <% } %>
+        </div>
+        <% if (!notifRecTopo.length) { %>
+          <p class="vazio pequeno">Nenhuma notificação nova.</p>
+        <% } %>
+        <% notifRecTopo.forEach(function (n) { %>
+          <div class="notif-item">
+            <div class="notif-texto">
+              <strong><%= n.titulo %></strong>
+              <% if (n.texto) { %><span><%= n.texto %></span><% } %>
+              <small><%= fmtDataHora(n.criada_em) %></small>
+            </div>
+            <form method="post" action="/notificacoes/<%= n.id %>/ir">
+              <%- include('csrf') %>
+              <button class="botao pequeno">Ir</button>
+            </form>
+          </div>
+        <% }) %>
+        <a class="notif-ver-todas" href="/notificacoes">Ver todas as notificações</a>
+      </div>
+    </details>
+    <a href="/conta" class="usuario-topo" title="Minha conta">
+      <span class="avatar"><%= usuario.nome.trim().charAt(0).toUpperCase() %></span>
+      <span class="usuario-nome"><%= usuario.nome %><% if (usuario.setor_nome) { %><small><%= usuario.setor_nome %></small><% } %></span>
+    </a>
+    <form method="post" action="/logout">
+      <%- include('csrf') %>
+      <button class="icone-botao escuro" title="Sair" aria-label="Sair"><span class="material-symbols-outlined">logout</span></button>
+    </form>
+  </div>
+</header>
+<% } %>
+<main id="conteudo" class="<%= usuario ? '' : 'centro' %>">
+<% if (flash) { %>
+  <div class="aviso <%= flash.tipo %>">
+    <span class="material-symbols-outlined"><%= flash.tipo === 'ok' ? 'check_circle' : flash.tipo === 'alerta' ? 'warning' : 'error' %></span>
+    <span><%= flash.msg %></span>
+  </div>
+<% } %>

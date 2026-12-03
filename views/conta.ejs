@@ -1,0 +1,29 @@
+<%- include('partials/header') %>
+<h1>Minha conta</h1>
+<div class="grade-2">
+  <section class="cartao">
+    <h2>Dados</h2>
+    <dl class="dados">
+      <dt>Nome</dt><dd><%= usuario.nome %></dd>
+      <dt>E-mail</dt><dd><%= usuario.email %></dd>
+      <dt>Setor</dt><dd><%= usuario.setor_nome || '–' %></dd>
+      <dt>Perfil</dt><dd><%= PERFIS[usuario.perfil] %></dd>
+    </dl>
+    <% if (usuario.perfil === 'admin') { %>
+    <p class="dica">Para mudar nome, e-mail, CPF ou setor, use <a href="/admin/usuarios">Cadastros › Usuários</a>.</p>
+    <% } else { %>
+    <p class="dica">Para mudar nome, e-mail ou setor, fale com um administrador.</p>
+    <% } %>
+  </section>
+  <section class="cartao">
+    <h2>Trocar senha</h2>
+    <form method="post" action="/conta/senha">
+      <%- include('partials/csrf') %>
+      <label>Senha atual <input type="password" name="senha_atual" required></label>
+      <label>Nova senha <input type="password" name="nova_senha" minlength="8" required></label>
+      <label>Confirmar nova senha <input type="password" name="confirmar" minlength="8" required></label>
+      <button class="botao">Salvar nova senha</button>
+    </form>
+  </section>
+</div>
+<%- include('partials/footer') %>

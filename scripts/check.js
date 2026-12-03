@@ -1,0 +1,90 @@
+// Verificação rápida sem banco: carrega todos os módulos e renderiza todas as telas com dados de exemplo.
+// Uso: npm run check
+const path = require('path');
+const ejs = require('ejs');
+const helpers = require('../src/helpers');
+
+require('../src/app'); // garante que todas as rotas e serviços carregam sem erro
+
+const VIEWS = path.join(__dirname, '..', 'views');
+const usuario = { id: 1, nome: 'Admin', email: 'a@x.com', cpf: '52998224725', perfil: 'admin', setor_nome: 'Sistemas', equipe_id: 1, equipe_nome: 'Sistemas (T.I)' };
+const demanda = {
+  equipe_id: 1, equipe_nome: 'Sistemas (T.I)', solicitante_cpf: '52998224725', responsavel_cpf: null,
+  id: 7, titulo: 'Ajuste no relatório', descricao: 'Texto\ncom quebra', solicitante_id: 2, solicitante_nome: 'Bruna',
+  solicitante_setor: 'Comercial', responsavel_id: null, responsavel_nome: null, status_id: 1, status_nome: 'Recebida',
+  categoria_id: 1, categoria_nome: 'Voalle', subcategoria_id: 2, subcategoria_nome: 'Problemas na Voalle', item_id: 3, item_nome: 'Sistema indisponível', peso: 3, prazo: '2020-01-01',
+  encerrada: false, criada_em: new Date(), concluida_em: null, precisa_voalle: true,
+  voalle_protocolo: '12345', voalle_enviado_em: new Date(), voalle_status_integracao: 'enviado',
+};
+const tipos = [{ id: 1, nome: 'Recebida', ordem: 1, encerra: false, ativo: true }, { id: 6, nome: 'Concluída', ordem: 6, encerra: true, ativo: true }];
+const categorias = [{ id: 1, nome: 'Voalle', ativo: true, subcategorias: [{ id: 2, nome: 'Problemas na Voalle', categoria_pai_id: 1, ativo: true, itens: [{ id: 3, nome: 'Sistema indisponível', categoria_pai_id: 2, ativo: true, voalle_matriz_codigo: 'M1' }] }] }];
+const equipe = [{ id: 1, nome: 'Jeff' }, { id: 3, nome: 'Vann' }];
+const eventos = [
+  { tipo: 'abertura', texto: 'Demanda aberta.', autor_nome: 'Bruna', criado_em: new Date(), interno: false, anexos: [{ id: 3, nome_original: 'c.png', legenda: 'Tela inicial' }] },
+  { tipo: 'apontamento', texto: 'Interno', autor_nome: 'Jeff', criado_em: new Date(), interno: true, anexos: [{ id: 1, nome_original: 'a.png', legenda: 'Print do erro' }, { id: 2, nome_original: 'b.png', legenda: null }] },
+];
+
+const notifs = [{ id: 1, demanda_id: 7, tipo: 'comentario', titulo: 'Novo comentário de Jeff em #7', texto: 'Olá', lida: false, criada_em: new Date() }, { id: 2, demanda_id: 7, tipo: 'abertura', titulo: 'Nova demanda #7', texto: null, lida: true, criada_em: new Date() }];
+const base = { ...helpers, notifQtd: 1, notifRecentes: [notifs[0]], usuario, flash: { tipo: 'ok', msg: 'Teste' }, csrfToken: 'x', caminho: '/', voalleAtiva: true };
+const casos = {
+  login: { usuario: null, flash: null, titulo: 'Entrar', erro: 'Erro', email: '', voltar: '/' },
+  erro: { titulo: 'Erro', mensagem: 'Msg' },
+  conta: { titulo: 'Conta' },
+  'demanda-nova': { titulo: 'Nova', erro: null, valores: { modo: 'atendimento', solicitante_id: 'externo', solicitante_nome: 'Fulano', setor_id: 1, enviar_voalle: false }, equipes: [{ id: 1, nome: 'Sistemas (T.I)' }, { id: 2, nome: 'Marketing' }], pessoas: [{ id: 2, nome: 'Bruna', setor_id: 1 }], setores: [{ id: 1, nome: 'Comercial' }, { id: 3, nome: 'Financeiro', voalle_abertura_automatica: false }] },
+  minhas: { titulo: 'Minhas', demandas: [demanda], filtros: { status: 'todas', q: '' } },
+  painel: { titulo: 'Painel', qtdLixeira: 2, aba: 'demandas', demandas: [demanda, { ...demanda, id: 8, encerrada: true, voalle_protocolo: null }], equipe, tipos, filtros: { responsavel: 'todos', status: 'abertas', q: '' } },
+  demanda: { titulo: 'Demanda', faltaEnvio: null, demanda, eventos, equipe, tipos, categorias, atende: true, pessoas: [{ id: 2, nome: 'Bruna', setor_id: 1 }], setores: [{ id: 1, nome: 'Comercial' }] },
+  'demanda-so-sistema': { view: 'demanda', faltaEnvio: null, titulo: 'Demanda', demanda: { ...demanda, voalle_protocolo: null, sem_voalle: true, solicitante_externo: 'Fulano', aberta_por: 1, aberta_por_nome: 'Admin' }, eventos, equipe, tipos, categorias, atende: true, pessoas: [{ id: 2, nome: 'Bruna', setor_id: 1 }], setores: [{ id: 1, nome: 'Comercial' }] },
+  'demanda-sem-solicitante': { view: 'demanda', faltaEnvio: 'Defina o solicitante antes de enviar.', titulo: 'Demanda', demanda: { ...demanda, voalle_protocolo: null, sem_voalle: true, sem_solicitante: true, solicitante_nome: 'Sem solicitante', solicitante_setor: null, aberta_por: 1, aberta_por_nome: 'Admin' }, eventos, equipe, tipos, categorias, atende: true, pessoas: [{ id: 2, nome: 'Bruna', setor_id: 1 }], setores: [{ id: 1, nome: 'Comercial' }] },
+  'demanda-nova-sem': { view: 'demanda-nova', titulo: 'Nova', erro: null, valores: { modo: 'atendimento', solicitante_id: 'nenhum', enviar_voalle: true }, equipes: [{ id: 1, nome: 'Sistemas (T.I)' }], pessoas: [{ id: 2, nome: 'Bruna', setor_id: 1 }], setores: [{ id: 1, nome: 'Comercial' }] },
+  'admin/usuarios': { titulo: 'U', usuarios: [{ ...usuario, ativo: true, setor_id: 1, voalle_pessoa_id: 123 }, { ...usuario, id: 2, cpf: null, perfil: 'solicitante', equipe_id: null, ativo: true }], setores: [{ id: 1, nome: 'Sistemas', ativo: true }], equipes: [{ id: 1, nome: 'Sistemas (T.I)', ativo: true }], perfis: helpers.PERFIS, semCpf: [{ nome: 'Fulano' }], lixeiraUsuarios: [{ id: 7, nome: 'Na Lixeira', email_original: 'x@y.com', perfil: 'atendente', equipe_nome: 'Marketing', excluido_por_nome: 'Admin', excluido_em: new Date() }], excluidos: [{ id: 1, nome: 'Ciclano (excluído)', perfil: 'atendente', equipe_nome: 'Marketing', modo: 'historico_preservado', excluido_por_nome: 'Admin', excluido_em: new Date() }] },
+  'admin/equipes': { titulo: 'E', voalleErro: null, voalleListas: { tiposPorEquipe: { 'SIS – Sistemas': [{ id: 1071, codigo: 'SIS99', nome: 'Demandas Gerais' }] }, slas: [{ id: 108, nome: '2 dias (8x5)' }], locais: [{ id: 1, nome: 'MI – MAIS INTERNET' }] }, equipes: [{ id: 1, nome: 'Sistemas (T.I)', ativo: true, qtd_atendentes: 2, qtd_abertas: 3, voalle_tipo_id: 1071, voalle_sla_id: 108, voalle_local_id: 1 }] },
+  notificacoes: { titulo: 'N', notificacoes: notifs, filtro: 'todas' },
+  'admin/setores': { titulo: 'S', setores: [{ id: 1, nome: 'Sistemas', ativo: true, qtd_usuarios: 2, voalle_abertura_automatica: true }, { id: 2, nome: 'Financeiro', ativo: true, qtd_usuarios: 1, voalle_abertura_automatica: false }] },
+  'admin/categorias': { titulo: 'C', categorias: categorias.map((x) => ({ ...x, equipe_id: 1, equipe_nome: 'Sistemas (T.I)' })), equipes: [{ id: 1, nome: 'Sistemas (T.I)' }] },
+  'admin/andamentos': { titulo: 'A', tipos },
+  'painel-kanban': { titulo: 'Meu Kanban', qtdLixeira: 0, aba: 'kanban', diasFinalizadas: 30, colunas: {
+    nao_iniciada: [{ ...demanda, prazo: null, peso: null }],
+    andamento: [{ ...demanda, id: 9, peso: 5, prazo: helpers.hoje(), responsavel_nome: 'Jeff', descricao: '</script><b>x</b>' }],
+    finalizada: [{ ...demanda, id: 10, encerrada: true, concluida_em: new Date(), prazo: '2099-01-01' }, { ...demanda, id: 11, encerrada: true, concluida_em: new Date(), prazo: null }],
+  } },
+  'painel-dashboards': (() => {
+    const serie = [{ ini: '2026-11-01', rotulo: 'nov/26', abertas: 5, no_prazo: 3, atrasadas: 1, sem_prazo: 1, entregues: 5 }, { ini: '2026-12-01', rotulo: 'dez/26', abertas: 2, no_prazo: 0, atrasadas: 0, sem_prazo: 0, entregues: 0 }];
+    const graficos = require('../src/services/graficos');
+    const { AGRUPAMENTOS, ENTREGAS, lerFiltros } = require('../src/services/dashboards');
+    const linhas = [{ nome: 'Comercial', no_prazo: 2, atrasadas: 1, sem_prazo: 0, total: 3 }];
+    return {
+      titulo: 'Dashboards', qtdLixeira: 0, aba: 'dashboards', filtros: { ...lerFiltros({ de: '2026-01-01', ate: '2026-12-31', entrega: 'atrasada', responsavel: '3' }, [1], [3]), avisos: ['Aviso'] }, agrupamentos: AGRUPAMENTOS, entregas: ENTREGAS, tipos, atendentes: equipe, serie,
+      demandas: [{ id: 7, titulo: 'T', peso: 4, prazo: '2026-11-01', encerrada: true, status_nome: 'Concluída', responsavel_nome: 'Jeff', solicitante_nome: 'Bruna', solicitante_setor: 'Comercial', situacao: 'atrasada' }, { id: 8, titulo: 'U', peso: null, prazo: null, encerrada: false, status_nome: 'Recebida', responsavel_nome: null, solicitante_nome: 'Bruna', situacao: 'sem_prazo' }],
+      indicadores: { abertas: 7, entregues: 5, no_prazo: 3, atrasadas: 1, pct_no_prazo: 75, tempo_medio: 2.4, em_aberto: 4, vencidas: 1, vencem_logo: 2 },
+      quebras: { setor: { titulo: 'Por setor', linhas }, pessoa: { titulo: 'Por pessoa', linhas: [] } },
+      svgTendencia: graficos.linhas(serie, [{ chave: 'abertas', nome: 'Abertas', classe: 's1' }, { chave: 'entregues', nome: 'Entregues', classe: 's2' }], 'T'),
+      svgPrazo: graficos.colunas(serie, [{ chave: 'no_prazo', nome: 'No prazo', classe: 'ok' }, { chave: 'atrasadas', nome: 'Atrasadas', classe: 'atraso' }, { chave: 'sem_prazo', nome: 'Sem prazo', classe: 'neutro' }], 'P'),
+    };
+  })(),
+  organizacao: { titulo: 'Organização pessoal', pessoas: [{ id: 1, nome: 'Admin' }], limites: require('../src/services/organizacao').LIMITES, estado: {
+    arquivados: 2, etiquetas: [{ id: 1, nome: 'Urgente', cor: '#c62828' }],
+    listas: [{ id: 1, titulo: 'A fazer', cor: null, cartoes: [{ id: 1, lista_id: 1, titulo: '</script><b>x</b>', descricao: 'd', cor: '#1976d2', concluido: true, inicio: null, prazo: '2026-12-10', etiquetas: [1], membros: [1], comentarios: 2, checklist: [{ id: 1, texto: 'a', feito: true }] }] }],
+  } },
+  'painel-excluidas': { titulo: 'X', qtdLixeira: 1, aba: 'excluidas', lixeira: [{ id: 5, titulo: 'Na lixeira', voalle_protocolo: 'P1', excluida_em: new Date(), motivo_exclusao: 'Teste', solicitante_nome: 'Bruna', excluida_por_nome: 'Admin', qtd_eventos: 3, qtd_imagens: 1 }], excluidas: [{ id: 1, demanda_id: 9, titulo: 'Teste', solicitante_nome: 'Bruna', voalle_protocolo: null, motivo: 'Duplicada', excluida_por_nome: 'Admin', excluida_em: new Date(), resumo: { status: 'Recebida', eventos: 3, imagens: 1 } }] },
+};
+
+(async () => {
+  let falhas = 0;
+  for (const [view, dados] of Object.entries(casos)) {
+    try {
+      await ejs.renderFile(path.join(VIEWS, `${dados.view || view}.ejs`), { ...base, ...dados });
+      // solicitante também precisa renderizar as telas comuns
+      if (['demanda', 'minhas', 'conta', 'demanda-nova'].includes(view)) {
+        await ejs.renderFile(path.join(VIEWS, `${view}.ejs`), { ...base, ...dados, atende: false, usuario: { ...usuario, perfil: 'solicitante', equipe_id: null, equipe_nome: null } });
+      }
+      console.log(`ok   ${view}`);
+    } catch (err) {
+      falhas += 1;
+      console.error(`FALHA ${view}: ${err.message}`);
+    }
+  }
+  if (falhas) process.exit(1);
+  console.log('Tudo certo.');
+  process.exit(0);
+})();

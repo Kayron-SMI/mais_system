@@ -1,0 +1,185 @@
+// Kanban individual (só as demandas do responsável logado): arrastar e soltar SÓ dentro da mesma coluna (a coluna depende do status),
+// ordenação por coluna no menu de 3 pontinhos (guardada no navegador), busca rápida e resumo ao clicar.
+(function () {
+  var quadro = document.getElementById('kanban');
+  if (!quadro) return;
+  var csrf = quadro.dataset.csrf;
+  var dados = {};
+  try { dados = JSON.parse(document.getElementById('kanban-dados').textContent); } catch (e) { /* sem dados */ }
+
+  var NOMES_ORDEM = {
+    prioridade: 'Ordenado por prioridade.',
+    prazo: 'Ordenado por prazo.',
+    recentes: 'Ordenado pelas mais recentes.',
+  };
+
+  function chaveOrdem(coluna) { return 'kanban-ordem-' + coluna; }
+  function lerOrdem(coluna) { try { return localStorage.getItem(chaveOrdem(coluna)) || 'manual'; } catch (e) { return 'manual'; } }
+  function gravarOrdem(coluna, modo) { try { localStorage.setItem(chaveOrdem(coluna), modo); } catch (e) { /* sem armazenamento */ } }
+
+  // ---------- Ordenação ----------
+  function comparador(modo) {
+    if (modo === 'prioridade') return function (a, b) { return (b.dataset.peso - a.dataset.peso) || a.dataset.prazo.localeCompare(b.dataset.prazo); };
+    if (modo === 'prazo') return function (a, b) { return a.dataset.prazo.localeCompare(b.dataset.prazo) || (b.dataset.peso - a.dataset.peso); };
+    if (modo === 'recentes') return function (a, b) { return b.dataset.criada.localeCompare(a.dataset.criada); };
+    return function (a, b) { return a.dataset.posOriginal - b.dataset.posOriginal; };
+  }
+
+  function aplicarOrdem(secao, modo) {
+    var lista = secao.querySelector('.kanban-lista');
+    var cards = Array.prototype.slice.call(lista.children);
+    cards.sort(comparador(modo)).forEach(function (c) { lista.appendChild(c); });
+    var manual = modo === 'manual';
+    cards.forEach(function (c) { c.draggable = manual; });
+    secao.classList.toggle('ordem-automatica', !manual);
+    var aviso = secao.querySelector('.kanban-modo');
+    aviso.hidden = manual;
+    aviso.textContent = manual ? '' : NOMES_ORDEM[modo] + ' Para arrastar, volte para "Minha ordem".';
+    secao.querySelectorAll('[data-ordem]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.ordem === modo)); });
+  }
+
+  var secoes = quadro.querySelectorAll('.kanban-coluna');
+  secoes.forEach(function (secao) {
+    secao.querySelectorAll('.kcard').forEach(function (c, i) { c.dataset.posOriginal = i; });
+    aplicarOrdem(secao, lerOrdem(secao.dataset.coluna));
+    secao.querySelectorAll('[data-ordem]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        gravarOrdem(secao.dataset.coluna, b.dataset.ordem);
+        aplicarOrdem(secao, b.dataset.ordem);
+        var menu = b.closest('details'); if (menu) menu.open = false;
+      });
+    });
+  });
+
+  // Fecha os menus de 3 pontinhos ao clicar fora
+  document.addEventListener('click', function (e) {
+    quadro.querySelectorAll('details.menu-pontos[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; });
+  });
+
+  // ---------- Salvar a ordem da coluna ----------
+  function salvar(lista) {
+    var ids = Array.prototype.map.call(lista.children, function (c) { return c.dataset.id; });
+    ids.forEach(function (id, i) { lista.children[i].dataset.posOriginal = i; });
+    var corpo = new URLSearchParams({ _csrf: csrf, ids: ids.join(',') });
+    lista.classList.add('salvando');
+    fetch('/painel/kanban/ordem', { method: 'POST', credentials: 'same-origin', headers: { 'x-csrf-token': csrf }, body: corpo })
+      .then(function (r) { if (!r.ok) throw new Error(); })
+      .catch(function () { window.alert('Não foi possível salvar a nova ordem. Recarregue a página e tente de novo.'); })
+      .finally(function () { lista.classList.remove('salvando'); });
+  }
+
+  // ---------- Arrastar e soltar (só na mesma lista) ----------
+  var arrastando = null;
+  var listaOrigem = null;
+
+  quadro.addEventListener('dragstart', function (e) {
+    var card = e.target.closest && e.target.closest('.kcard');
+    if (!card || !card.draggable) return;
+    arrastando = card;
+    listaOrigem = card.parentElement;
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', card.dataset.id); } catch (err) { /* IE */ }
+    setTimeout(function () { card.classList.add('arrastando'); }, 0);
+    quadro.querySelectorAll('.kanban-lista').forEach(function (l) { if (l !== listaOrigem) l.classList.add('bloqueada'); });
+  });
+
+  quadro.addEventListener('dragover', function (e) {
+    if (!arrastando) return;
+    var lista = e.target.closest && e.target.closest('.kanban-lista');
+    if (lista !== listaOrigem) { e.dataTransfer.dropEffect = 'none'; return; } // outra coluna: não deixa soltar
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    var depois = null;
+    var cards = lista.querySelectorAll('.kcard:not(.arrastando)');
+    for (var i = 0; i < cards.length; i++) {
+      var r = cards[i].getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2) { depois = cards[i]; break; }
+    }
+    if (depois) lista.insertBefore(arrastando, depois); else lista.appendChild(arrastando);
+  });
+
+  quadro.addEventListener('drop', function (e) {
+    if (arrastando && e.target.closest && e.target.closest('.kanban-lista') === listaOrigem) e.preventDefault();
+  });
+
+  quadro.addEventListener('dragend', function () {
+    if (!arrastando) return;
+    var mudou = Array.prototype.some.call(listaOrigem.children, function (c, i) { return Number(c.dataset.posOriginal) !== i; });
+    arrastando.classList.remove('arrastando');
+    quadro.querySelectorAll('.kanban-lista.bloqueada').forEach(function (l) { l.classList.remove('bloqueada'); });
+    if (mudou) salvar(listaOrigem);
+    arrastando = null;
+    listaOrigem = null;
+  });
+
+  // ---------- Teclado: Alt + ↑/↓ move o card; Enter abre o resumo ----------
+  quadro.addEventListener('keydown', function (e) {
+    var card = e.target.closest && e.target.closest('.kcard');
+    if (!card) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(card.dataset.id); return; }
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !card.draggable) return;
+    e.preventDefault();
+    var lista = card.parentElement;
+    if (e.key === 'ArrowUp' && card.previousElementSibling) lista.insertBefore(card, card.previousElementSibling);
+    else if (e.key === 'ArrowDown' && card.nextElementSibling) lista.insertBefore(card.nextElementSibling, card);
+    else return;
+    card.focus();
+    salvar(lista);
+  });
+
+  // ---------- Busca rápida ----------
+  var busca = document.getElementById('kanban-busca');
+  if (busca) {
+    busca.addEventListener('input', function () {
+      var termo = busca.value.trim().toLowerCase();
+      secoes.forEach(function (secao) {
+        var visiveis = 0;
+        secao.querySelectorAll('.kcard').forEach(function (c) {
+          var ok = !termo || c.dataset.busca.indexOf(termo) !== -1;
+          c.hidden = !ok;
+          if (ok) visiveis++;
+        });
+        secao.querySelector('[data-contador]').textContent = visiveis;
+        secao.querySelector('.kanban-vazio').hidden = visiveis > 0;
+      });
+    });
+  }
+
+  // ---------- Resumo (gaveta lateral) ----------
+  var gaveta = document.getElementById('gaveta');
+  function poe(id, valor) { document.getElementById(id).textContent = valor || ''; }
+  function abrir(id) {
+    var d = dados[id];
+    if (!d || !gaveta) return;
+    poe('gaveta-num', '#' + d.id);
+    poe('gaveta-status', d.status);
+    poe('gaveta-titulo', d.titulo);
+    var prio = document.getElementById('gaveta-prio');
+    prio.className = 'prio ' + d.prioridadeClasse;
+    prio.textContent = d.prioridade;
+    poe('gaveta-prazo', d.prazo);
+    var sit = document.getElementById('gaveta-prazo-sit');
+    sit.className = 'prazo-tag ' + d.prazoClasse;
+    sit.textContent = d.prazoSituacao;
+    poe('gaveta-resp', d.responsavel);
+    poe('gaveta-solic', d.solicitante);
+    poe('gaveta-cat', d.categoria);
+    poe('gaveta-criada', d.criada);
+    poe('gaveta-concluida', d.concluida);
+    document.getElementById('gaveta-concluida').hidden = document.getElementById('gaveta-concluida-rot').hidden = !d.concluida;
+    poe('gaveta-protocolo', d.protocolo ? 'Protocolo ' + d.protocolo : '');
+    document.getElementById('gaveta-protocolo').hidden = document.getElementById('gaveta-protocolo-rot').hidden = !d.protocolo;
+    poe('gaveta-desc', d.descricao);
+    document.getElementById('gaveta-link').href = '/demandas/' + d.id;
+    if (typeof gaveta.showModal === 'function') gaveta.showModal(); else gaveta.setAttribute('open', '');
+  }
+  quadro.addEventListener('click', function (e) {
+    var card = e.target.closest && e.target.closest('.kcard');
+    if (card) abrir(card.dataset.id);
+  });
+  if (gaveta) {
+    document.getElementById('gaveta-fechar').addEventListener('click', function () { gaveta.close(); });
+    // Clique fora do painel (no fundo escurecido) fecha
+    gaveta.addEventListener('click', function (e) { if (e.target === gaveta) gaveta.close(); });
+  }
+})();

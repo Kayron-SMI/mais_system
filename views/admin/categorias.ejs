@@ -1,0 +1,55 @@
+<%- include('../partials/header') %>
+<h1><span class="material-symbols-outlined">category</span> Categorias</h1>
+
+<section class="cartao">
+  <h2>Nova categoria, subcategoria ou item</h2>
+  <form method="post" action="/admin/categorias" class="form-linha">
+    <%- include('../partials/csrf') %>
+    <input name="nome" placeholder="Nome" required>
+    <select name="equipe_id" title="Equipe (subcategorias e itens herdam da principal)">
+      <option value="">Todas as equipes</option>
+      <% equipes.forEach(function (e) { %><option value="<%= e.id %>"><%= e.nome %></option><% }) %>
+    </select>
+    <select name="categoria_pai_id">
+      <option value="">É uma categoria principal</option>
+      <% categorias.forEach(function (c) { %>
+        <optgroup label="<%= c.nome %> (<%= c.equipe_nome || 'todas' %>)">
+          <option value="<%= c.id %>">Subcategoria de: <%= c.nome %></option>
+          <% c.subcategorias.forEach(function (s) { %><option value="<%= s.id %>">Item de: <%= c.nome %> › <%= s.nome %></option><% }) %>
+        </optgroup>
+      <% }) %>
+    </select>
+    <button class="botao">Criar</button>
+  </form>
+</section>
+
+<section class="cartao">
+  <h2>Categorias</h2>
+  <p class="dica"><strong>Matriz Voalle</strong>: código da matriz de categorização do ERP (a API não lista as matrizes; pegue o código na Voalle). Na triagem, vale a matriz do nível mais específico que tiver código (item, depois subcategoria, depois categoria). Ela é aplicada na solicitação, e a Voalle recalcula tipo, SLA e prazo. <strong>Tipo</strong> (opcional): código do tipo de solicitação dentro da matriz; vazio = o primeiro tipo compatível. Sem matriz, a triagem vai só como relato.</p>
+  <% if (!categorias.length) { %><p class="vazio">Nenhuma categoria cadastrada.</p><% } %>
+  <div class="tabela-rolagem">
+  <table class="tabela tabela-edicao">
+    <thead><tr><th>Nome</th><th>Equipe</th><th>Matriz Voalle</th><th>Tipo Voalle</th><th>Ativo</th><th></th></tr></thead>
+    <tbody>
+    <% categorias.forEach(function (c) { const linhas = [{ c: c, nivel: 1 }]; c.subcategorias.forEach(function (s) { linhas.push({ c: s, nivel: 2 }); (s.itens || []).forEach(function (i) { linhas.push({ c: i, nivel: 3 }); }); }); linhas.forEach(function (l) { const item = l.c; const f = 'c' + item.id; const sub = l.nivel > 1; %>
+      <tr class="<%= item.ativo ? '' : 'inativo' %> <%= sub ? 'sub' : 'pai' %> <%= l.nivel === 3 ? 'nivel3' : '' %>">
+        <td><% if (l.nivel === 2) { %><span class="recuo">↳</span><% } else if (l.nivel === 3) { %><span class="recuo">↳↳</span><% } %><input form="<%= f %>" name="nome" value="<%= item.nome %>" required></td>
+        <td>
+          <% if (!sub) { %>
+            <select form="<%= f %>" name="equipe_id">
+              <option value="">Todas as equipes</option>
+              <% equipes.forEach(function (e) { %><option value="<%= e.id %>" <%= item.equipe_id === e.id ? 'selected' : '' %>><%= e.nome %></option><% }) %>
+            </select>
+          <% } else { %><small>herda</small><% } %>
+        </td>
+        <td><input form="<%= f %>" name="voalle_matriz_codigo" value="<%= item.voalle_matriz_codigo || '' %>" placeholder="ex.: 001" maxlength="60" style="width:7rem"></td>
+        <td><input form="<%= f %>" name="voalle_tipo_codigo" value="<%= item.voalle_tipo_codigo || '' %>" placeholder="opcional" maxlength="60" style="width:7rem"></td>
+        <td><input form="<%= f %>" name="ativo" type="checkbox" <%= item.ativo ? 'checked' : '' %>></td>
+        <td><form id="<%= f %>" method="post" action="/admin/categorias/<%= item.id %>"><%- include('../partials/csrf') %><button class="botao secundario">Salvar</button></form></td>
+      </tr>
+    <% }) }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+<%- include('../partials/footer') %>

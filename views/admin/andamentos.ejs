@@ -1,0 +1,48 @@
+<%- include('../partials/header') %>
+<h1><span class="material-symbols-outlined">timeline</span> Tipos de andamento</h1>
+
+<section class="cartao">
+  <h2>Novo tipo de andamento</h2>
+  <form method="post" action="/admin/andamentos" class="form-linha">
+    <%- include('../partials/csrf') %>
+    <input name="nome" placeholder="Nome" required>
+    <input name="ordem" type="number" placeholder="Ordem" style="width:6rem">
+    <select name="etapa" aria-label="Etapa no Kanban" style="max-width:14rem">
+      <option value="andamento">Kanban: Em andamento</option>
+      <option value="nao_iniciada">Kanban: Não iniciadas</option>
+    </select>
+    <label class="check"><input type="checkbox" name="encerra"> Encerra a demanda</label>
+    <button class="botao">Criar</button>
+  </form>
+  <p class="dica">A <strong>etapa</strong> define a coluna do Kanban das demandas com esse andamento. Tipos que encerram a demanda vão sempre para <strong>Finalizadas</strong>.</p>
+</section>
+
+<section class="cartao">
+  <h2>Tipos de andamento</h2>
+  <div class="tabela-rolagem">
+  <table class="tabela tabela-edicao">
+    <thead><tr><th>Ordem</th><th>Nome</th><th>Etapa no Kanban</th><th>Encerra</th><th>Ativo</th><th></th></tr></thead>
+    <tbody>
+    <% tipos.forEach(function (t) { const f = 't' + t.id; %>
+      <tr class="<%= t.ativo ? '' : 'inativo' %>">
+        <td><input form="<%= f %>" name="ordem" type="number" value="<%= t.ordem %>" style="width:5rem"></td>
+        <td><input form="<%= f %>" name="nome" value="<%= t.nome %>" required></td>
+        <td>
+          <% if (t.encerra) { %><span class="selo selo-ok">Finalizadas</span>
+          <% } else { %>
+          <select form="<%= f %>" name="etapa" aria-label="Etapa no Kanban de <%= t.nome %>">
+            <option value="nao_iniciada" <%= t.etapa === 'nao_iniciada' ? 'selected' : '' %>>Não iniciadas</option>
+            <option value="andamento" <%= t.etapa !== 'nao_iniciada' ? 'selected' : '' %>>Em andamento</option>
+          </select>
+          <% } %>
+        </td>
+        <td><input form="<%= f %>" name="encerra" type="checkbox" <%= t.encerra ? 'checked' : '' %>></td>
+        <td><input form="<%= f %>" name="ativo" type="checkbox" <%= t.ativo ? 'checked' : '' %>></td>
+        <td><form id="<%= f %>" method="post" action="/admin/andamentos/<%= t.id %>"><%- include('../partials/csrf') %><button class="botao secundario">Salvar</button></form></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+<%- include('../partials/footer') %>

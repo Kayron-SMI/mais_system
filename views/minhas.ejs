@@ -1,0 +1,16 @@
+<%- include('partials/header') %>
+<div class="titulo-acao">
+  <h1>Meus chamados</h1>
+  <a class="botao" href="/demandas/nova"><span class="material-symbols-outlined">add</span>Abrir chamado</a>
+</div>
+<form class="filtros" method="get">
+  <select name="status" onchange="this.form.submit()">
+    <option value="todas" <%= filtros.status === 'todas' ? 'selected' : '' %>>Todas</option>
+    <option value="abertas" <%= filtros.status === 'abertas' ? 'selected' : '' %>>Em aberto</option>
+    <option value="encerradas" <%= filtros.status === 'encerradas' ? 'selected' : '' %>>Encerradas</option>
+  </select>
+  <input type="search" name="q" value="<%= filtros.q %>" placeholder="Buscar por título, nº ou protocolo">
+  <button class="botao secundario">Filtrar</button>
+</form>
+<%- include('partials/tabela-demandas', { demandas, mostrarSolicitante: false }) %>
+<%- include('partials/footer') %>

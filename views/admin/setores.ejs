@@ -1,0 +1,32 @@
+<%- include('../partials/header') %>
+<h1><span class="material-symbols-outlined">apartment</span> Setores</h1>
+
+<section class="cartao">
+  <h2>Novo setor</h2>
+  <form method="post" action="/admin/setores" class="form-linha">
+    <%- include('../partials/csrf') %>
+    <input name="nome" placeholder="Nome do setor" required>
+    <label class="check"><input name="voalle_abertura_automatica" type="checkbox" checked> Abertura automática na Voalle</label>
+    <button class="botao">Criar</button>
+  </form>
+</section>
+
+<section class="cartao">
+  <h2>Setores</h2>
+  <p class="dica"><strong>Abertura automática na Voalle:</strong> marcada, as demandas de quem é do setor abrem a solicitação na Voalle na hora. Desmarcada, as demandas desse setor ficam <strong>só no sistema</strong>: a equipe envia para a Voalle quando quiser, pelo botão <em>Enviar para a Voalle</em> da demanda (ou por <em>Integrar e concluir</em> ao concluir). Vale o setor de quem pede (no atendimento registrado pelo atendente, o setor informado). A mudança vale para as demandas abertas a partir de agora.</p>
+  <table class="tabela tabela-edicao">
+    <thead><tr><th>Nome</th><th>Usuários</th><th>Ativo</th><th>Abertura automática na Voalle</th><th></th></tr></thead>
+    <tbody>
+    <% setores.forEach(function (s) { const f = 's' + s.id; %>
+      <tr class="<%= s.ativo ? '' : 'inativo' %>">
+        <td><input form="<%= f %>" name="nome" value="<%= s.nome %>" required></td>
+        <td><%= s.qtd_usuarios %></td>
+        <td><input form="<%= f %>" name="ativo" type="checkbox" <%= s.ativo ? 'checked' : '' %> aria-label="Setor <%= s.nome %> ativo"></td>
+        <td><label class="check"><input form="<%= f %>" name="voalle_abertura_automatica" type="checkbox" <%= s.voalle_abertura_automatica ? 'checked' : '' %>><%= s.voalle_abertura_automatica ? 'Sim' : 'Não (só no sistema)' %></label></td>
+        <td><form id="<%= f %>" method="post" action="/admin/setores/<%= s.id %>"><%- include('../partials/csrf') %><button class="botao secundario">Salvar</button></form></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+</section>
+<%- include('../partials/footer') %>

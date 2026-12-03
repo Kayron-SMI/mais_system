@@ -1,0 +1,33 @@
+<%- include('partials/header') %>
+<h1><span class="material-symbols-outlined">view_list</span> <%= titulo %></h1>
+<form class="filtros" method="get">
+  <label>Responsável
+    <select name="responsavel">
+      <option value="todos" <%= filtros.responsavel === 'todos' ? 'selected' : '' %>>Todos</option>
+      <option value="sem" <%= filtros.responsavel === 'sem' ? 'selected' : '' %>>Sem atendente</option>
+      <% equipe.forEach(function (u) { %>
+        <option value="<%= u.id %>" <%= filtros.responsavel === String(u.id) ? 'selected' : '' %>><%= u.nome %></option>
+      <% }) %>
+    </select>
+  </label>
+  <label>Status
+    <select name="status">
+      <option value="abertas" <%= filtros.status === 'abertas' ? 'selected' : '' %>>Em aberto</option>
+      <option value="vencidas" <%= filtros.status === 'vencidas' ? 'selected' : '' %>>Prazo vencido</option>
+      <option value="encerradas" <%= filtros.status === 'encerradas' ? 'selected' : '' %>>Encerradas</option>
+      <option value="todas" <%= filtros.status === 'todas' ? 'selected' : '' %>>Todas</option>
+      <optgroup label="Por andamento">
+      <% tipos.forEach(function (t) { %>
+        <option value="<%= t.id %>" <%= filtros.status === String(t.id) ? 'selected' : '' %>><%= t.nome %></option>
+      <% }) %>
+      </optgroup>
+    </select>
+  </label>
+  <label>Busca
+    <input type="search" name="q" value="<%= filtros.q %>" placeholder="Título, solicitante, nº, protocolo">
+  </label>
+  <button class="botao secundario">Filtrar</button>
+</form>
+<p class="contagem"><%= demandas.length %> demanda(s)</p>
+<%- include('partials/tabela-demandas', { demandas, mostrarSolicitante: true }) %>
+<%- include('partials/footer') %>

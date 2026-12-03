@@ -1,0 +1,15 @@
+<%- include('partials/header') %>
+<section class="cartao login">
+  <img src="/img/icone.png" alt="Mais Internet" class="logo-login">
+  <h1>Mais <span>System</span></h1>
+  <p class="sub">Mais Internet · Pedidos às equipes de Sistemas e Marketing</p>
+  <% if (erro) { %><div class="aviso erro"><%= erro %></div><% } %>
+  <form method="post" action="/login">
+    <%- include('partials/csrf') %>
+    <input type="hidden" name="voltar" value="<%= voltar %>">
+    <label>E-mail <input type="email" name="email" value="<%= email %>" required autofocus></label>
+    <label>Senha <input type="password" name="senha" required></label>
+    <button class="botao">Entrar</button>
+  </form>
+</section>
+<%- include('partials/footer') %>

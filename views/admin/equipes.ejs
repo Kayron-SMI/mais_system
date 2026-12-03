@@ -1,0 +1,83 @@
+<%- include('../partials/header') %>
+<h1><span class="material-symbols-outlined">groups</span> Equipes</h1>
+
+<section class="cartao">
+  <h2>Nova equipe</h2>
+  <p class="dica">Cada equipe tem a própria fila de demandas e painel. Só os membros da equipe veem as demandas dela, inclusive em relação aos administradores de outras equipes. Os solicitantes escolhem a equipe ao abrir a demanda.</p>
+  <form method="post" action="/admin/equipes" class="form-linha">
+    <%- include('../partials/csrf') %>
+    <input name="nome" placeholder="Nome da equipe" required>
+    <button class="botao">Criar</button>
+  </form>
+</section>
+
+<section class="cartao">
+  <h2>Equipes</h2>
+  <table class="tabela tabela-edicao">
+    <thead><tr><th>Nome</th><th>Atendentes ativos</th><th>Demandas abertas</th><th>Ativa</th><th></th></tr></thead>
+    <tbody>
+    <% equipes.forEach(function (e) { const f = 'e' + e.id; %>
+      <tr class="<%= e.ativo ? '' : 'inativo' %>">
+        <td><input form="<%= f %>" name="nome" value="<%= e.nome %>" required></td>
+        <td><%= e.qtd_atendentes %></td>
+        <td><%= e.qtd_abertas %></td>
+        <td><input form="<%= f %>" name="ativo" type="checkbox" <%= e.ativo ? 'checked' : '' %>></td>
+        <td><form id="<%= f %>" method="post" action="/admin/equipes/<%= e.id %>"><%- include('../partials/csrf') %><button class="botao secundario">Salvar</button></form></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+</section>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">cloud_sync</span> Voalle – tipo e SLA da equipe</h2>
+  <p class="dica">
+    <strong>Toda demanda nova abre automaticamente um protocolo na Voalle.</strong>
+    <strong>Sem tipo/SLA aqui</strong>: abertura simplificada, só com descrição e solicitante. O tipo e o local vêm do ERP (<em>Parâmetros &gt; Service Desk &gt; "Abre Solicitação - Via API"</em>), e no cabeçalho do protocolo aparece o <strong>nome do tipo</strong> no lugar do título, porque a abertura simplificada não tem campo de título.
+    <strong>Com tipo e SLA aqui</strong>: abertura detalhada, com o <strong>título da demanda</strong> no cabeçalho do protocolo. O SLA não pode ser Manual, porque na abertura ainda não há prazo; a matriz da categoria ajusta SLA e prazo na triagem.
+  </p>
+  <% if (voalleErro) { %>
+    <div class="aviso erro"><span class="material-symbols-outlined">error</span><span>Não foi possível carregar as listas da Voalle: <%= voalleErro %></span></div>
+  <% } else if (!voalleListas) { %>
+    <p class="vazio">A integração com a Voalle não está configurada no servidor (.env).</p>
+  <% } else { %>
+    <div class="grade-voalle-equipes">
+    <% equipes.filter(function (e) { return e.ativo; }).forEach(function (e) { %>
+      <form method="post" action="/admin/equipes/<%= e.id %>/voalle" class="cartao-interno">
+        <%- include('../partials/csrf') %>
+        <h3><%= e.nome %> <% if (e.voalle_tipo_id && e.voalle_sla_id) { %><span class="selo selo-ok">Abre com título</span><% } else { %><span class="selo">Abertura simplificada</span><% } %></h3>
+        <label>Tipo de solicitação
+          <select name="voalle_tipo_id">
+            <option value="">– (nenhum)</option>
+            <% Object.keys(voalleListas.tiposPorEquipe).forEach(function (grupo) { %>
+              <optgroup label="<%= grupo %>">
+              <% voalleListas.tiposPorEquipe[grupo].forEach(function (tp) { %>
+                <option value="<%= tp.id %>" <%= e.voalle_tipo_id === tp.id ? 'selected' : '' %>><%= tp.nome %> (<%= tp.codigo %>)</option>
+              <% }) %>
+              </optgroup>
+            <% }) %>
+          </select>
+        </label>
+        <label>SLA
+          <select name="voalle_sla_id">
+            <option value="">– (nenhum)</option>
+            <% voalleListas.slas.forEach(function (s) { %>
+              <option value="<%= s.id %>" <%= e.voalle_sla_id === s.id ? 'selected' : '' %>><%= s.nome %></option>
+            <% }) %>
+          </select>
+        </label>
+        <label>Local de atendimento
+          <select name="voalle_local_id">
+            <option value="">Padrão do tipo de solicitação</option>
+            <% voalleListas.locais.forEach(function (l) { %>
+              <option value="<%= l.id %>" <%= e.voalle_local_id === l.id ? 'selected' : '' %>><%= l.nome %></option>
+            <% }) %>
+          </select>
+        </label>
+        <button class="botao"><span class="material-symbols-outlined">save</span>Salvar</button>
+      </form>
+    <% }) %>
+    </div>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>
