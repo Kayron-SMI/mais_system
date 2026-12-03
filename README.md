@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **03/12/2026** · Versão **1.35.1**
+> Última atualização: **03/12/2026** · Versão **1.35.2**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -135,8 +135,8 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 | **Demandas** | Atendente/Admin | Lista da equipe, **Kanban**, Excluídas |
 | **Organização pessoal** | Todos | – (fica logo abaixo de *Demandas*; quem não tem *Demandas* vê logo abaixo de *Meus chamados*) |
 | **Dashboards** | Atendente/Admin | – (agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
-| **Cadastros** | Admin | Usuários, Equipes, Setores, Categorias, Tipos de andamento |
 | **Servidor** | Admin | – (saúde do servidor e alertas; seção 3.7) |
+| **Cadastros** | Admin | Usuários, Equipes, Setores, Categorias, Tipos de andamento |
 | Notificações (com o nº de não lidas) | Todos | – |
 | Minha conta | Todos | – |
 
@@ -1319,6 +1319,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 03/12/2026 | 1.35.2 | **Menu lateral:** *Servidor* passou para cima de *Cadastros*. |
 | 03/12/2026 | 1.35.1 | **Menu lateral:** *Organização pessoal* passou para logo abaixo de *Demandas* (para quem não tem *Demandas*, logo abaixo de *Meus chamados*). |
 | 03/12/2026 | 1.35.0 | **Kanban com filtros persistentes:** ordenação de cada coluna, busca rápida e filtro de período ficam guardados no servidor para cada pessoa (`usuarios.preferencias`) e só mudam quando ela altera ou limpa, em qualquer navegador. Rota `POST /painel/kanban/preferencias`. Antes, a ordenação ficava só no navegador e a busca e o período se perdiam ao sair da tela. |
 | 03/12/2026 | 1.34.0 | **Saúde do servidor e alertas:** tela *Servidor* (admin) com disco, memória, banco, anexos, crescimento por mês e previsão de quando o disco chega ao limite. Verificação a cada hora; alerta aos administradores (sino + e-mail) com disco ≥ 80% (atenção) e ≥ 90% (crítico), previsão de chegar a 90% em até 60 dias e memória ≥ 90% em duas medições seguidas, uma vez a cada 24 h por tipo e nível. Tabelas `saude_medicoes` e `alertas_servidor`; `notificacoes.demanda_id` pode ficar vazio. Variáveis `ALERTA_DISCO_PCT`, `ALERTA_DISCO_CRITICO_PCT`, `ALERTA_MEMORIA_PCT`, `ALERTA_PREVISAO_DIAS`. |
