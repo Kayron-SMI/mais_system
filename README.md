@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **03/12/2026** · Versão **1.32.0**
+> Última atualização: **03/12/2026** · Versão **1.33.1**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -738,7 +738,8 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 ```
 .
 ├── Dockerfile                 # Imagem do sistema
-├── docker-compose.yml         # Banco + sistema (docker compose up -d --build)
+├── docker-compose.yml         # Banco + sistema (docker compose up -d --build) + atualizador opcional
+├── atualizador/               # Atualização automática pelo GitHub (Dockerfile + atualizar.sh; seção 11)
 ├── .mcp.json                  # MCP do Material UI para o Claude Code
 ├── db/schema.sql              # Tabelas (idempotente)
 ├── docs/ROTEIRO.md            # Roteiro original do projeto
@@ -847,6 +848,108 @@ Também dá para ligar, desligar e ver os logs pela tela do **Docker Desktop** (
 - Dentro do Docker, `DATABASE_URL`, `HOST` e `PORT` são definidos pelo compose. Os demais valores vêm do `.env`.
 - Mudou o `.env`? Rode `docker compose up -d` para recriar o contêiner com os novos valores.
 
+### Atualização automática pelo GitHub (servidor)
+O serviço opcional **`atualizador`** ([atualizador/](atualizador/)) deixa o servidor sempre na última versão do GitHub: a cada 2 minutos (`ATUALIZAR_INTERVALO`) ele consulta o repositório e, quando há commit novo no ramo `main` (`ATUALIZAR_RAMO`), **baixa** a versão e **reconstrói** o banco e o sistema (`docker compose up -d --build db app`). O esquema do banco é aplicado sozinho quando o sistema reinicia, e os dados ficam nos volumes. O sistema fica fora do ar só por alguns segundos, enquanto o contêiner novo sobe. Não é preciso abrir porta nem configurar nada no GitHub: o servidor é que pergunta.
+
+**Ligar (uma vez, no servidor):**
+1. A pasta do projeto no servidor precisa ser um **clone do Git** (`git clone https://github.com/Kayron-SMI/mais_system.git`), no ramo `main`, com o `.env` dentro dela.
+2. No `.env` do servidor, acrescente `COMPOSE_PROFILES=atualizacao`.
+3. Rode `docker compose up -d --build`. Pronto: aparece o contêiner `atualizador` junto com `db` e `app`.
+
+**No dia a dia:** quem desenvolve faz commit e `git push` para o `main`; em até 2 minutos o servidor está na versão nova. Para acompanhar: `docker compose logs -f atualizador` (mostra cada versão aplicada, com número e commit, e os avisos).
+
+**Proteções** (a atualização é pulada, com um aviso no log, uma vez por versão):
+- **alteração local** em arquivo do projeto na pasta do servidor (o atualizador nunca sobrescreve): desfaça com `git checkout -- .` ou faça commit;
+- **commit local** que não está no GitHub, ou a pasta em **outro ramo**: resolva com `git pull` manual;
+- **erro ao reconstruir** (ex.: falha no build): o sistema continua na versão anterior, e o atualizador tenta de novo a cada verificação;
+- sem acesso ao GitHub: tenta de novo na próxima verificação.
+
+**Detalhes:**
+- Quando a versão nova muda o próprio atualizador (`atualizador/` ou `docker-compose.yml`), ele se recria sozinho por um contêiner temporário, logo depois de atualizar o sistema.
+- Pasta clonada no Windows (fim de linha CRLF): o atualizador usa a mesma conversão do Git for Windows (`core.autocrlf`), para não enxergar os arquivos como alterados.
+- Repositório **privado**: crie um token do GitHub só de leitura (*Contents: Read-only*) e coloque em `ATUALIZAR_GIT_TOKEN` no `.env` do servidor.
+- O atualizador usa o Docker da máquina (`/var/run/docker.sock`), o que equivale a acesso de administrador ao Docker: ligue-o só no servidor, nunca exponha esse contêiner.
+- **Na máquina de desenvolvimento, não ligue** (`COMPOSE_PROFILES` vazio): sem o perfil, `docker compose up -d --build` sobe só `db` e `app`, como antes.
+- Desligar: tire `COMPOSE_PROFILES=atualizacao` do `.env` e rode `docker compose --profile atualizacao stop atualizador`.
+
+#### Passo a passo no PC servidor (outro PC)
+
+**Resumido**
+1. Instale o **Git for Windows** e deixe o **Docker Desktop** aberto.
+2. Se o sistema já roda lá: faça backup, guarde o `.env` e rode `docker compose down` na pasta antiga (**sem** `-v`).
+3. `git clone https://github.com/Kayron-SMI/mais_system.git C:\MaisSystem`
+4. Coloque o `.env` em `C:\MaisSystem` e acrescente `COMPOSE_PROFILES=atualizacao`.
+5. Em `C:\MaisSystem`: `docker compose up -d --build`. Confira com `docker compose ps` (3 contêineres) e `docker compose logs atualizador`.
+
+**Completo**
+
+*1. Pré-requisitos (uma vez)*
+- **Git for Windows** (https://git-scm.com/download/win), com as opções padrão. Confira no PowerShell: `git --version`.
+- **Docker Desktop** aberto, com *Settings > General > Start Docker Desktop when you sign in* ligado (o sistema e o atualizador sobem junto com o Windows).
+- Acesso do PC ao `github.com` (o atualizador consulta o GitHub; o repositório é público, sem senha).
+
+*2. Se o sistema já roda nesse PC (migração; pule se for instalação nova)*
+
+Na pasta atual do sistema, num PowerShell:
+```powershell
+docker compose exec -T db pg_dump -U pedidos mi_pedidos > C:\backup-mais-system.sql   # backup do banco
+docker compose cp app:/app/uploads C:\backup-mais-system-uploads                      # backup das imagens
+copy .env C:\backup-mais-system.env                                                    # guarda a configuração
+docker compose down                                                                     # para (NUNCA use -v: apagaria o banco)
+```
+O banco e as imagens ficam nos volumes `pedidos-sistemas_dados_banco` e `pedidos-sistemas_anexos`. Como o nome do projeto é fixo (`name: pedidos-sistemas` no compose), a pasta nova usa **os mesmos volumes**: os dados continuam lá.
+
+*3. Baixar o projeto com o Git*
+```powershell
+git clone https://github.com/Kayron-SMI/mais_system.git C:\MaisSystem
+cd C:\MaisSystem
+```
+Use uma pasta fora do OneDrive (sincronização atrapalha o Git). A pasta precisa ficar no ramo `main` (o padrão do clone).
+
+*4. Configurar o `.env`*
+- Migração: `copy C:\backup-mais-system.env C:\MaisSystem\.env`. Instalação nova: `copy .env.example .env` e preencha (seção 12), principalmente `POSTGRES_PASSWORD` (antes da primeira subida), `SESSION_SECRET`, `ADMIN_*`, SMTP e Voalle.
+- Acrescente: `COMPOSE_PROFILES=atualizacao`.
+- Compare com o [.env.example](.env.example) e acrescente as variáveis novas que faltarem (ex.: `VOALLE_STATUS_CANCELAMENTO=8`).
+- `APP_URL` com o IP **desse** PC (ex.: `http://172.20.101.50:4000`), para os links dos e-mails.
+
+*5. Subir*
+```powershell
+docker compose up -d --build
+```
+A primeira vez demora alguns minutos (baixa as imagens e monta o sistema).
+
+*6. Conferir*
+- `docker compose ps`: `db` (healthy), `app` e `atualizador`, todos *Up*.
+- `docker compose logs atualizador`: `Atualizador iniciado: ramo 'main' ... Versão atual: X, commit Y.` Sem mensagens depois disso = está em dia.
+- Abra `http://localhost:4000` e entre. Na migração, confira se as demandas antigas estão lá.
+- Acesso pela rede: libere a porta 4000 no Firewall, se ainda não liberou (seção *Acessar pela rede*).
+
+*7. Testar a atualização*
+
+Na máquina de desenvolvimento, faça um commit e `git push` para o `main`. No servidor, `docker compose logs -f atualizador` mostra, em até 2 minutos: `Versão nova no GitHub: ...` → build → `Atualizado: versão X, commit Y.`
+
+*8. Depois de tudo conferido*: a pasta antiga pode ser apagada (os dados estão nos volumes, não na pasta). Guarde os backups.
+
+**Cuidados no servidor**
+- Não edite arquivos na pasta `C:\MaisSystem`: o atualizador para de atualizar até a alteração ser desfeita (`git checkout -- .`). A configuração fica só no `.env`, que o Git ignora.
+- Mudou o `.env`? Rode `docker compose up -d` (o atualizador não aplica mudanças do `.env`, só do código).
+- Atualizar na hora, sem esperar: `git pull` e `docker compose up -d --build` na pasta (o atualizador percebe que já está em dia).
+- Voltar a uma versão anterior: faça o *revert* no GitHub (novo commit desfazendo a mudança); o servidor recebe como uma versão nova. Não use `git reset` na pasta do servidor.
+
+#### Como funciona por dentro (referência técnica)
+- **Arquivos:** [atualizador/Dockerfile](atualizador/Dockerfile) (imagem `docker:27-cli` + `git` + `tzdata`) e [atualizador/atualizar.sh](atualizador/atualizar.sh) (o laço). Serviço `atualizador` no [docker-compose.yml](docker-compose.yml), no perfil `atualizacao`, com `restart: unless-stopped`.
+- **Montagens:** a pasta do projeto em `/projeto` e o socket do Docker (`/var/run/docker.sock`). Pelo socket, o `docker compose` de dentro do contêiner comanda o Docker da máquina, como se fosse rodado na pasta do projeto.
+- **Laço** (a cada `ATUALIZAR_INTERVALO`): `git fetch origin main` → compara `HEAD` com `origin/main` → se diferente e seguro: `git merge --ff-only` → `docker compose up -d --build db app` → `docker image prune -f` (apaga imagens antigas sem uso).
+- **Checagens antes de baixar:** ramo atual = `ATUALIZAR_RAMO`; local não está à frente (commit não enviado); `git status` sem alterações em arquivos do Git (arquivos fora do Git, como `.env`, não contam); histórico sem divergência (só avanço rápido). Cada aviso aparece uma vez por versão (`/tmp/ultimo-aviso`).
+- **Falha no build:** grava `/tmp/reconstrucao-pendente` e repete o `up --build` a cada verificação, até dar certo. O `app` antigo segue no ar enquanto isso (o compose só troca o contêiner quando a imagem nova fica pronta).
+- **Por que `db` e `app` só usam volumes nomeados:** o `docker compose` roda dentro do contêiner, onde a pasta se chama `/projeto`. Um caminho de pasta da máquina (`./x:/y`) seria entendido como `/projeto/x`, que não existe na máquina. Volumes nomeados não têm esse problema.
+- **Autoatualização:** se a versão nova muda `atualizador/` ou o `docker-compose.yml`, ele roda `docker compose run -d --rm --no-deps atualizador ...`: um contêiner temporário que espera 5 s e recria o atualizador (`up -d --build atualizador`). Para montar a pasta certa, o atualizador descobre o caminho real da pasta na máquina (`docker inspect` do próprio contêiner) e repassa em `PASTA_PROJETO` (o compose monta `${PASTA_PROJETO:-.}:/projeto`).
+- **Fim de linha (Windows):** se o `package.json` da pasta tem CRLF (clone feito pelo Git for Windows), grava `core.autocrlf=true` na configuração do repositório, igual ao Git for Windows. O `.gitattributes` força LF nos `.sh`, e o Dockerfile ainda remove `\r` do script por garantia.
+- **Projeto do compose:** `COMPOSE_PROJECT_NAME` (padrão `pedidos-sistemas`, o mesmo `name:` do compose) garante que ele reconstrói os contêineres certos. O `.env` da pasta é lido pelo próprio `docker compose` de dentro (senha do banco, porta etc.).
+- **Repositório privado:** com `ATUALIZAR_GIT_TOKEN`, o git envia o cabeçalho `Authorization: Basic` (usuário `x-access-token`) via `GIT_CONFIG_*`; o token não é gravado em arquivo.
+- **Logs:** `docker compose logs -f atualizador`, com data e hora de Brasília (`TZ=America/Sao_Paulo`). A saída do build também aparece ali.
+- **Segurança:** quem controla o contêiner com o socket do Docker controla o Docker da máquina. O atualizador não abre porta nem recebe conexões; só faz consultas de saída ao GitHub. Quem pode fazer push no `main` passa, na prática, a publicar no servidor.
+
 ### Alternativa sem Docker: rodar local sem instalar PostgreSQL
 Para desenvolvimento e testes nesta máquina, com Node.js 20+:
 
@@ -941,6 +1044,10 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | `VOALLE_STATUS_ENCAMINHAMENTO` | Status aplicado ao definir o responsável (padrão `2` = Andamento) |
 | `VOALLE_STATUS_CONCLUSAO` | Status aplicado na Voalle quando a demanda é concluída: `4` = Encerramento (padrão), `3` = Fechamento, `0` = só registra o relato da solução |
 | `VOALLE_STATUS_CANCELAMENTO` | Status aplicado na Voalle quando uma demanda com solicitação **aberta** é excluída (lixeira): `8` = Cancelamento (padrão); `0` = só registra o relato da exclusão, sem mudar o status |
+| `COMPOSE_PROFILES` | `atualizacao` liga o **atualizador automático** pelo GitHub (só no servidor; seção 11). Vazio = desligado |
+| `ATUALIZAR_INTERVALO` | Segundos entre as consultas ao GitHub (padrão 120) |
+| `ATUALIZAR_RAMO` | Ramo acompanhado (padrão `main`) |
+| `ATUALIZAR_GIT_TOKEN` | Só para repositório privado: token do GitHub com leitura do conteúdo (vazio = repositório público) |
 | `VOALLE_ABERTURA_AUTOMATICA` | `true` (padrão): toda demanda nova abre protocolo na Voalle. `false`: só pelo botão *Enviar para a Voalle* |
 
 ---
@@ -1016,6 +1123,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 ## 15. Testes e verificação
 
 - `npm run check`: carrega todos os módulos e renderiza **todas as telas** com dados de exemplo (perfil de equipe e de solicitante), incluindo Kanban e Dashboards. Não precisa de banco. Rode antes de cada entrega.
+- Versão 1.33.0 validada com um servidor de teste em Docker (projeto separado, pasta clonada no Windows com CRLF): commit novo na origem é aplicado sozinho em cerca de 30 segundos (sistema reconstruído e no ar na versão nova); alteração local na pasta do servidor bloqueia a atualização com um aviso único; mudança no próprio atualizador faz ele se recriar com a pasta certa e continuar atualizando; pasta sem alterações não gera falso "arquivo alterado" por causa do CRLF.
 - Versão 1.32.0 validada de ponta a ponta (PostgreSQL + navegador, 15 verificações): botão *Período* e modal na lista e no Kanban; filtros por abertura, conclusão e prazo, combinados e só "a partir de"; fuso de São Paulo (23h30 conta no mesmo dia); datas invertidas corrigidas e inválidas ignoradas; conclusão troca *Em aberto* por *Todas*; Kanban com período mostra finalizadas antigas do período; contador, resumo e *Limpar período* mantendo os outros filtros; no navegador, modal centralizado, atalhos, X descartando e Kanban sem rolagem na página.
 - Versão 1.31.0 validada de ponta a ponta (PostgreSQL + Voalle simulada e navegador): o modal abre no meio da tela com a pergunta *"Deseja encerrar mesmo assim?"*, *Sim, encerrar* conclui só no sistema, *Vincular à Voalle* abre e encerra o protocolo, e o X fecha sem concluir.
 - Versão 1.30.0 validada de ponta a ponta (PostgreSQL + Voalle simulada, 15 verificações): botão de excluir com o aviso do que vai junto; categoria com subcategoria e item excluída de uma vez (marcada, não apagada); categoria usada em demanda some do cadastro e da triagem e o nome continua na demanda; o mesmo nome pode ser cadastrado de novo; a carga inicial não recria uma categoria padrão excluída; excluir uma subcategoria mantém a principal; atendente não consegue excluir.
@@ -1141,6 +1249,8 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 03/12/2026 | 1.33.1 | README: passo a passo (resumido e completo) para instalar ou migrar o PC servidor com a atualização automática, e a referência técnica de como o atualizador funciona por dentro. |
+| 03/12/2026 | 1.33.0 | **Atualização automática pelo GitHub:** serviço opcional `atualizador` no `docker-compose.yml` (perfil `atualizacao`, ligado com `COMPOSE_PROFILES=atualizacao` no `.env` do servidor). A cada 2 minutos consulta o `main`; com commit novo, baixa e reconstrói `db` e `app`. Pula (com aviso) se houver alteração ou commit local; tenta de novo se o build falhar; recria a si mesmo quando muda. Variáveis novas: `ATUALIZAR_INTERVALO`, `ATUALIZAR_RAMO`, `ATUALIZAR_GIT_TOKEN`. `.gitattributes` força LF nos scripts `.sh`. |
 | 03/12/2026 | 1.32.0 | **Filtro por período** na lista da equipe e no Kanban: botão *Período* abre um modal com **abertura**, **conclusão** e **prazo** (De/Até e atalhos). Contador no botão, resumo com *Limpar período*. Na lista, conclusão troca *Em aberto* por *Todas*; no Kanban, com período, as finalizadas seguem o período (e não os últimos 30 dias). |
 | 03/12/2026 | 1.31.0 | **Concluir demanda fora da Voalle:** o modal agora pergunta *"Essa demanda não está vinculada à Voalle. Deseja encerrar mesmo assim?"*, com **Sim, encerrar** (só no sistema), **Vincular à Voalle** (antigo *Integrar e concluir*) e um **X** para fechar sem concluir (o botão *Cancelar* saiu). |
 | 03/12/2026 | 1.30.0 | **Excluir categoria** em *Cadastros > Categorias* (botão de lixeira em cada linha, com confirmação). Leva junto as subcategorias e itens. A categoria fica marcada como excluída (`categorias.excluida_em`): some do cadastro e da triagem, o nome continua no histórico das demandas e a carga inicial não a recria. O índice de nome único passou a valer só para as não excluídas, então o nome fica livre. |

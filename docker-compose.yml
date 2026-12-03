@@ -37,6 +37,25 @@ services:
       db:
         condition: service_healthy
 
+  # Atualizador automático (opcional): acompanha o GitHub e reconstrói db/app quando chega versão nova.
+  # Ligar no servidor: COMPOSE_PROFILES=atualizacao no .env (aí "docker compose up -d --build" já o inclui).
+  # Ver o que ele fez: docker compose logs -f atualizador
+  atualizador:
+    build: ./atualizador
+    profiles: ["atualizacao"]
+    restart: unless-stopped
+    environment:
+      ATUALIZAR_INTERVALO: ${ATUALIZAR_INTERVALO:-120}
+      ATUALIZAR_RAMO: ${ATUALIZAR_RAMO:-main}
+      ATUALIZAR_GIT_TOKEN: ${ATUALIZAR_GIT_TOKEN:-}
+      # Mesmo projeto do compose que está rodando (para reconstruir os containers certos)
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-pedidos-sistemas}
+      PASTA_PROJETO: ${PASTA_PROJETO:-}
+    volumes:
+      # PASTA_PROJETO: caminho real da pasta na máquina; o próprio atualizador preenche ao se recriar (vazio = esta pasta)
+      - ${PASTA_PROJETO:-.}:/projeto
+      - /var/run/docker.sock:/var/run/docker.sock
+
 volumes:
   dados_banco:
   anexos:

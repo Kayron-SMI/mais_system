@@ -14,6 +14,7 @@ Não considere uma tarefa concluída enquanto o README não estiver atualizado.
 - Roteiro original: [docs/ROTEIRO.md](docs/ROTEIRO.md).
 - Stack: Node.js 20+, Express 5, PostgreSQL (`pg`), EJS, express-session + connect-pg-simple, nodemailer, bcryptjs.
 - Execução: Docker (`docker compose up -d --build`) é a forma recomendada; `npm run local` é a alternativa sem Docker. Mudanças em dependências, variáveis de ambiente ou arquivos de inicialização devem manter o Dockerfile/docker-compose.yml funcionando.
+- **Atualização automática:** no servidor, o serviço `atualizador` ([atualizador/](atualizador/), perfil `atualizacao`) baixa cada commit novo do `main` e roda `docker compose up -d --build db app` de dentro de um contêiner. Por isso `db` e `app` só usam **volumes nomeados** (nunca pasta da máquina, como `./x:/y`), e tudo que vai para o `main` entra em produção em até 2 minutos: só faça push do que passou no `npm run check`.
 - Código, telas, mensagens e documentação em **português do Brasil**.
 
 ## Convenções
