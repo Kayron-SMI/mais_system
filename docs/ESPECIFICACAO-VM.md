@@ -1,6 +1,6 @@
 # Mais System – Especificação da máquina virtual (VM)
 
-> Documento para a equipe de infraestrutura. Descreve a VM recomendada para rodar o Mais System em produção, o que ela precisa acessar na rede, como instalar do zero e como manter (backup, atualização, monitoramento).
+> Documento para a equipe de infraestrutura. A operação do dia a dia (subir, atualizar, backup, voltar versão, problemas) está em [OPERACAO-VM.md](OPERACAO-VM.md). Descreve a VM recomendada para rodar o Mais System em produção, o que ela precisa acessar na rede, como instalar do zero e como manter (backup, atualização, monitoramento).
 > Funcionamento do sistema: [README.md](../README.md). Versão do sistema na data deste documento: 1.34.0 (03/12/2026).
 
 ## 1. Resumo
@@ -26,7 +26,6 @@ Tudo em contêineres Docker, definidos no [docker-compose.yml](../docker-compose
 |---|---|---|
 | `db` | PostgreSQL 17 (Alpine) | ~50 MB de RAM, CPU < 1% |
 | `app` | O sistema (Node.js 22, Express) na porta 4000 | ~30 MB de RAM, CPU < 1% |
-| `atualizador` | Consulta o GitHub a cada 2 min e aplica versões novas (README, seção 11) | ~10 MB de RAM, ocioso quase sempre |
 
 O sistema é leve: o consumo em operação fica abaixo de 150 MB de RAM. A folga da especificação recomendada é para:
 - o **sistema operacional** e o Docker (~500 MB);
@@ -41,7 +40,7 @@ Com 1 vCPU e 2 GB o sistema funciona, mas cada atualização fica mais lenta e s
 | O quê | Tamanho hoje | Crescimento |
 |---|---|---|
 | Ubuntu Server | ~5 GB | – |
-| Imagens Docker (PostgreSQL, sistema, atualizador) + cache de build | ~1,5 GB | Estável (imagens antigas são apagadas a cada atualização) |
+| Imagens Docker (PostgreSQL, sistema) + cache de build | ~1,5 GB | Estável (imagens antigas são apagadas a cada atualização) |
 | Banco de dados (volume `pedidos-sistemas_dados_banco`) | ~70 MB | Pequeno: alguns MB por mês (texto e histórico) |
 | **Imagens anexadas** (volume `pedidos-sistemas_anexos`) | ~0 | **É o que mais cresce.** Até 8 MB por imagem (`UPLOAD_MAX_MB`), até 10 por envio |
 | Logs do Docker | – | Limitar (seção 7.4) |
@@ -66,10 +65,10 @@ O banco **não** fica exposto: só os contêineres falam com ele.
 ### 4.2 Saída (a VM precisa alcançar)
 | Destino | Porta | Para quê |
 |---|---|---|
-| `github.com` | 443 | Atualizador: baixa as versões novas |
+| `github.com` | 443 | `git pull` para baixar as versões novas |
 | `registry-1.docker.io`, `auth.docker.io`, `production.cloudflare.docker.com` | 443 | Imagens base do Docker (PostgreSQL, Node, docker-cli) |
 | `registry.npmjs.org` | 443 | Dependências do sistema durante o build |
-| `dl-cdn.alpinelinux.org` | 443 | Pacotes do atualizador (git) no build |
+| `dl-cdn.alpinelinux.org` | 443 | Pacotes do sistema operacional das imagens, no build |
 | Servidor da **Voalle** (ERP) | As portas de `VOALLE_AUTH_URL` e `VOALLE_BASE_URL` no `.env` (ex.: 45700 e 45715) | Integração: abrir solicitações, relatos, encerramento |
 | Servidor de **e-mail** (SMTP) | `SMTP_PORT` (ex.: 587) | E-mails automáticos |
 | Servidores de hora (NTP) e DNS | 123/UDP, 53 | Relógio certo (prazos, tokens da Voalle) e nomes |
@@ -88,7 +87,7 @@ Se a rede usar proxy para a internet, configure o proxy no Docker (daemon e buil
 |---|---|---|
 | Ubuntu Server | 24.04 LTS | Instalação mínima, com OpenSSH |
 | Docker Engine + plugin Compose | Atual (instalado pelo script oficial) | **Não** use Docker Desktop na VM: é desnecessário e, em empresas maiores, exige licença paga |
-| Git | O do Ubuntu | Para clonar e para o atualizador acompanhar o repositório |
+| Git | O do Ubuntu | Para clonar o projeto e atualizar com `git pull` |
 | Fuso horário | `America/Sao_Paulo` | Os contêineres já usam esse fuso; deixe a VM igual para os logs baterem |
 
 Nada mais precisa ser instalado: Node.js e PostgreSQL rodam dentro dos contêineres.
@@ -125,7 +124,7 @@ docker compose ps
 ```
 
 No `.env`, além das senhas e credenciais (README, seção 12):
-- `COMPOSE_PROFILES=atualizacao` (liga a atualização automática pelo GitHub);
+- `COMPOSE_PROFILES` **vazio**: a atualização é manual (`git pull` + `docker compose up -d --build`, veja [OPERACAO-VM.md](OPERACAO-VM.md) seção 2);
 - `APP_URL=http://IP-OU-NOME-DA-VM:4000`;
 - `POSTGRES_PASSWORD` preenchida **antes** da primeira subida;
 - `SESSION_SECRET` longo e aleatório (ex.: `openssl rand -hex 32`).
@@ -152,7 +151,7 @@ Depois de conferir, apague as cópias (têm dados pessoais) e desligue o servido
 ## 7. Operação
 
 ### 7.1 Atualizações do sistema
-Automáticas: o contêiner `atualizador` aplica cada versão nova do GitHub em até 2 minutos (README, seção 11). Acompanhar: `docker compose logs -f atualizador`. Não edite arquivos em `/opt/mais-system` (exceto o `.env`): com alteração local, o atualizador pula as versões e avisa no log.
+Manuais, de propósito: a VM não atualiza sozinha. Quando sair versão nova, rode `git pull` e `docker compose up -d --build` em `/opt/mais-system`, depois de um backup. O passo a passo, com as conferências e o caminho de volta, está em [OPERACAO-VM.md](OPERACAO-VM.md) (seções 2 e 5). Não edite arquivos em `/opt/mais-system` (exceto o `.env`): a alteração local impede o `git pull`.
 
 ### 7.2 Backup diário
 Crie `/usr/local/bin/backup-mais-system.sh`:
@@ -185,7 +184,6 @@ Esse alerta depende do próprio sistema estar no ar. Para saber se ele **caiu**,
 |---|---|---|
 | Contêineres no ar | `docker compose ps` | Algum diferente de *Up* (o `db` deve estar *healthy*) |
 | Erros do sistema | `docker compose logs --tail 100 app` | Erros repetidos |
-| Atualizador | `docker compose logs --tail 50 atualizador` | "ERRO ao reconstruir", "atualização pulada" |
 | Disco | `df -h /` e `docker system df` | Acima de 70% |
 | Memória | `free -h` e `docker stats --no-stream` | Swap em uso constante |
 | Sistema respondendo | `curl -s -o /dev/null -w '%{http_code}' http://localhost:4000/login` | Diferente de 200 |
@@ -205,7 +203,7 @@ e rode `sudo systemctl restart docker` (vale para contêineres criados depois; r
 - Quem está no grupo `docker` tem, na prática, acesso de administrador à VM: só a equipe de TI.
 - O `.env` tem as senhas (banco, sessão, SMTP, Voalle): permissão `600`, nunca no Git nem em e-mail.
 - A VM não deve ficar exposta à internet. Acesso de fora, só por VPN.
-- Quem pode fazer push no `main` do GitHub publica na VM (atualizador): mantenha o acesso ao repositório restrito.
+- Quem pode fazer push no `main` do GitHub não publica sozinho na VM (a atualização é manual), mas é de lá que sai o código que você baixa: mantenha o acesso ao repositório restrito.
 
 ## 8. Checklist de entrega da VM
 - [ ] Ubuntu Server 24.04 LTS, 2 vCPU, 4 GB RAM, 40 GB SSD, fuso `America/Sao_Paulo`, NTP ativo
@@ -213,8 +211,8 @@ e rode `sudo systemctl restart docker` (vale para contêineres criados depois; r
 - [ ] Porta 4000 liberada para a rede interna; SSH só para a TI
 - [ ] Saída liberada para GitHub, Docker Hub, npm, Alpine, Voalle e SMTP (seção 4.2)
 - [ ] Docker Engine + Compose instalados; `docker compose version` funcionando
-- [ ] Projeto em `/opt/mais-system`, `.env` preenchido (com `COMPOSE_PROFILES=atualizacao`) e `chmod 600`
-- [ ] `docker compose ps` com `db`, `app` e `atualizador` no ar; `http://IP:4000` abrindo de outro PC
+- [ ] Projeto em `/opt/mais-system`, `.env` preenchido (com `COMPOSE_PROFILES` vazio) e `chmod 600`
+- [ ] `docker compose ps` com `db` e `app` no ar; `http://IP:4000` abrindo de outro PC
 - [ ] Backup diário agendado e um teste de restauração feito
 - [ ] Limite de logs do Docker configurado
 - [ ] Servidor antigo desligado (se houver)

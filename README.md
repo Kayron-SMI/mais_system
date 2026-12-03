@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **03/12/2026** · Versão **1.35.3**
+> Última atualização: **03/12/2026** · Versão **1.35.4**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -773,6 +773,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 ├── db/schema.sql              # Tabelas (idempotente)
 ├── docs/ROTEIRO.md            # Roteiro original do projeto
 ├── docs/ESPECIFICACAO-VM.md   # Especificação da VM de produção (recursos, rede, instalação, backup)
+├── docs/OPERACAO-VM.md        # Operação da VM passo a passo (atualizar, backup, restaurar, problemas)
 ├── docs/categorias-voalle.csv # Planilha das categorias × matrizes da Voalle
 ├── docs/voalle-categorias-a-criar.txt # O que criar na Voalle: categorias e matrizes, com códigos sugeridos
 ├── scripts/
@@ -855,7 +856,7 @@ Tipos de evento aceitos: `abertura`, `triagem`, `assumir`, `andamento`, `comenta
 ## 11. Instalação e execução
 
 ### ⭐ Forma recomendada: Docker
-> **VM de produção:** especificação (CPU, memória, disco, rede, portas, instalação no Ubuntu, backup e monitoramento) em [docs/ESPECIFICACAO-VM.md](docs/ESPECIFICACAO-VM.md).
+> **VM de produção:** especificação (CPU, memória, disco, rede, portas, instalação no Ubuntu, backup e monitoramento) em [docs/ESPECIFICACAO-VM.md](docs/ESPECIFICACAO-VM.md). Operação passo a passo (subir, atualizar com `git pull`, configurar, backup e restauração, voltar versão, problemas) em [docs/OPERACAO-VM.md](docs/OPERACAO-VM.md). Nessa VM a atualização é manual (`COMPOSE_PROFILES` vazio).
 
 Tudo roda em dois contêineres ([docker-compose.yml](docker-compose.yml)):
 - **`db`**: PostgreSQL 17, com os dados no volume `pedidos-sistemas_dados_banco`;
@@ -1318,6 +1319,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 03/12/2026 | 1.35.4 | **Documentação de operação da VM:** novo [docs/OPERACAO-VM.md](docs/OPERACAO-VM.md) (subir, atualizar com `git pull` e `docker compose up -d --build`, mudar o `.env`, senha do banco, parar e reiniciar, voltar versão, backup e restauração, rotina de manutenção, problemas comuns, regras de ouro). Especificação da VM ajustada para atualização manual (`COMPOSE_PROFILES` vazio, sem o serviço `atualizador`). |
 | 03/12/2026 | 1.35.3 | **Dashboards:** saiu a tabela *Demandas do filtro* do fim da tela (a lista de demandas já existe em *Demandas*); a tela fica só com indicadores, gráficos e quebras. |
 | 03/12/2026 | 1.35.2 | **Menu lateral:** *Servidor* passou para cima de *Cadastros*. |
 | 03/12/2026 | 1.35.1 | **Menu lateral:** *Organização pessoal* passou para logo abaixo de *Demandas* (para quem não tem *Demandas*, logo abaixo de *Meus chamados*). |
