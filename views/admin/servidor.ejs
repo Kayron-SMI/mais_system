@@ -1,0 +1,98 @@
+<%- include('../partials/header') %>
+<%
+  // Situação por limite: ok | atencao | critico (sempre com ícone e texto, nunca só a cor)
+  const SIT = {
+    ok: { classe: 'selo selo-ok', icone: 'check_circle', texto: 'Normal' },
+    atencao: { classe: 'selo selo-atencao', icone: 'warning', texto: 'Atenção' },
+    critico: { classe: 'selo selo-alerta', icone: 'error', texto: 'Crítico' },
+  };
+  const sitDisco = m.discoPct >= lim.discoCritico ? 'critico' : m.discoPct >= lim.discoAtencao ? 'atencao' : 'ok';
+  const sitMem = m.memPct >= lim.memoria ? 'atencao' : 'ok';
+  const sitPrev = cresc.suficiente && cresc.diasAteCritico !== null && cresc.diasAteCritico <= lim.previsaoDias ? 'atencao' : 'ok';
+  const pct = function (v) { return v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%'; };
+  const mb = function (b) { return b >= 1024 ** 3 ? fmtGB(b) : (b / 1024 ** 2).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB'; };
+  const porMes = function (b) { return (b >= 0 ? '+' : '−') + mb(Math.abs(b)) + ' por mês'; };
+  const geral = [sitDisco, sitMem, sitPrev].includes('critico') ? 'critico' : [sitDisco, sitMem, sitPrev].includes('atencao') ? 'atencao' : 'ok';
+%>
+<div class="titulo-acao">
+  <h1><span class="material-symbols-outlined">dns</span> Servidor</h1>
+  <form method="post" action="/admin/servidor/verificar"><%- include('../partials/csrf') %><button class="botao secundario"><span class="material-symbols-outlined">refresh</span>Verificar agora</button></form>
+</div>
+
+<div class="aviso <%= geral === 'ok' ? 'ok' : 'alerta' %>" role="status">
+  <span class="material-symbols-outlined"><%= SIT[geral].icone %></span>
+  <span><% if (geral === 'ok') { %><strong>Tudo dentro dos limites.</strong> O sistema verifica sozinho a cada hora e avisa os administradores (sino e e-mail) antes de faltar espaço ou memória.<% } else { %><strong>Há pontos de atenção</strong> (abaixo). Os administradores recebem o alerta no sino e por e-mail, uma vez a cada 24 h enquanto durar.<% } %></span>
+</div>
+
+<div class="indicadores">
+  <div class="indicador">
+    <span class="indicador-rotulo">Disco usado</span>
+    <span class="indicador-valor"><%= pct(m.discoPct) %></span>
+    <div class="medidor" role="img" aria-label="Disco: <%= pct(m.discoPct) %> usado; atenção em <%= lim.discoAtencao %>%, crítico em <%= lim.discoCritico %>%">
+      <span class="medidor-uso <%= sitDisco %>" style="--uso: <%= Math.min(100, m.discoPct) %>%"></span>
+      <span class="medidor-marca" style="--pos: <%= lim.discoAtencao %>%" title="Atenção: <%= lim.discoAtencao %>%"></span>
+      <span class="medidor-marca" style="--pos: <%= lim.discoCritico %>%" title="Crítico: <%= lim.discoCritico %>%"></span>
+    </div>
+    <small><%= fmtGB(m.discoLivre) %> livres de <%= fmtGB(m.discoTotal) %></small>
+    <span class="<%= SIT[sitDisco].classe %>"><span class="material-symbols-outlined"><%= SIT[sitDisco].icone %></span><%= SIT[sitDisco].texto %></span>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Memória em uso</span>
+    <span class="indicador-valor"><%= pct(m.memPct) %></span>
+    <div class="medidor" role="img" aria-label="Memória: <%= pct(m.memPct) %> em uso; alerta em <%= lim.memoria %>%">
+      <span class="medidor-uso <%= sitMem %>" style="--uso: <%= Math.min(100, m.memPct) %>%"></span>
+      <span class="medidor-marca" style="--pos: <%= lim.memoria %>%" title="Alerta: <%= lim.memoria %>%"></span>
+    </div>
+    <small><%= fmtGB(m.memLivre) %> livres de <%= fmtGB(m.memTotal) %> · <%= m.cpus %> CPU(s)</small>
+    <span class="<%= SIT[sitMem].classe %>"><span class="material-symbols-outlined"><%= SIT[sitMem].icone %></span><%= SIT[sitMem].texto %></span>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Banco de dados</span>
+    <span class="indicador-valor"><%= mb(m.bancoBytes) %></span>
+    <small><%= cresc.suficiente ? porMes(cresc.bancoMes) : 'crescimento: coletando dados' %></small>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Imagens anexadas</span>
+    <span class="indicador-valor"><%= mb(m.anexosBytes) %></span>
+    <small><%= m.anexosQtd.toLocaleString('pt-BR') %> imagem(ns) · <%= cresc.suficiente ? porMes(cresc.anexosMes) : 'crescimento: coletando dados' %></small>
+  </div>
+</div>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">trending_up</span> Margem para crescer</h2>
+  <% if (!cresc.suficiente) { %>
+    <p class="dica">A previsão precisa de pelo menos 7 dias de medições (uma por dia, guardada sozinha). Medições até agora: <%= cresc.dias %> dia(s).</p>
+  <% } else { %>
+    <dl class="dados">
+      <dt>Disco</dt><dd><%= porMes(cresc.discoMes) %> (últimos <%= cresc.dias %> dias)</dd>
+      <dt>Até <%= lim.discoCritico %>% do disco</dt>
+      <dd>
+        <% if (cresc.diasAteCritico === null) { %>sem crescimento no período
+        <% } else { %><span class="<%= SIT[sitPrev].classe %>"><span class="material-symbols-outlined"><%= SIT[sitPrev].icone %></span>cerca de <%= cresc.diasAteCritico.toLocaleString('pt-BR') %> dia(s)</span><% } %>
+      </dd>
+    </dl>
+  <% } %>
+  <p class="dica">Alertas aos administradores (sino + e-mail): disco a partir de <strong><%= lim.discoAtencao %>%</strong> (atenção) e <strong><%= lim.discoCritico %>%</strong> (crítico); previsão de chegar a <%= lim.discoCritico %>% em até <strong><%= lim.previsaoDias %> dias</strong>; memória acima de <strong><%= lim.memoria %>%</strong> em duas medições seguidas. Os limites ficam no <code>.env</code> (<code>ALERTA_*</code>). O disco medido é o que guarda os dados do sistema (no Docker, o disco da VM).</p>
+  <p class="dica">Medido em <%= fmtDataHora(m.medidoEm) %>.</p>
+</section>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">notifications_active</span> Últimos alertas</h2>
+  <% if (!alertas.length) { %><p class="vazio">Nenhum alerta enviado.</p><% } else { %>
+  <div class="tabela-rolagem">
+  <table class="tabela">
+    <thead><tr><th>Quando</th><th>Situação</th><th>Alerta</th></tr></thead>
+    <tbody>
+    <% alertas.forEach(function (a) { const s = SIT[a.nivel] || SIT.atencao; %>
+      <tr>
+        <td><%= fmtDataHora(a.criado_em) %></td>
+        <td><span class="<%= s.classe %>"><span class="material-symbols-outlined"><%= s.icone %></span><%= s.texto %></span></td>
+        <td><strong><%= a.titulo %></strong><% if (a.texto) { %><br><small><%= a.texto %></small><% } %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>

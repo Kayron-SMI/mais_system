@@ -8,6 +8,7 @@ const { exigirAdmin } = require('../middleware/auth');
 const { registrarEvento } = require('../services/eventos');
 const voalle = require('../services/voalle');
 const voalleFluxo = require('../services/voalle-fluxo');
+const saude = require('../services/saude');
 const { PERFIS, inteiro, texto, cpfValido } = require('../helpers');
 
 const router = express.Router();
@@ -411,6 +412,24 @@ router.post('/categorias/:id/excluir', async (req, res) => {
     [ids.map((x) => x.id)]
   );
   voltar(req, res, '/admin/categorias', 'ok', `Categoria "${alvo[0].nome}" excluída${extra}.` + (usada ? ' As demandas que já a usaram continuam mostrando o nome no histórico.' : ''));
+});
+
+// ---------- Servidor (saúde: disco, memória, banco, anexos, crescimento e alertas) ----------
+
+router.get('/servidor', async (req, res) => {
+  const lim = saude.limites();
+  const m = await saude.medir();
+  const [cresc, alertas] = await Promise.all([saude.crescimento(m, lim), saude.ultimosAlertas()]);
+  res.render('admin/servidor', { titulo: 'Servidor', m, cresc, alertas, lim, fmtGB: saude.fmtGB });
+});
+
+// Mede agora, guarda e envia os alertas que couberem (mesma rotina que roda a cada hora)
+router.post('/servidor/verificar', async (req, res) => {
+  const r = await saude.verificar();
+  voltar(req, res, '/admin/servidor', r.alertas.length ? 'erro' : 'ok',
+    r.alertas.length
+      ? `Verificado: ${r.alertas.length} situação(ões) de alerta${r.enviados ? ` (${r.enviados} alerta(s) enviado(s) aos administradores)` : ' (já avisadas nas últimas 24 h)'}.`
+      : 'Verificado: tudo dentro dos limites.');
 });
 
 // A lixeira de demandas fica no Painel da equipe (/painel/excluidas); mantém o endereço antigo funcionando

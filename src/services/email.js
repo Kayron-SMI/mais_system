@@ -183,4 +183,14 @@ async function avisoPrazo(d, titulo, para) {
   });
 }
 
-module.exports = { avisoPrazo, novaDemanda, triagem, andamento, comentario, voalleCriada, demandaExcluida, demandaRestaurada, linkDemanda };
+// Alerta de saúde do servidor (disco, memória, previsão) para os administradores
+async function alertaServidor(a, para) {
+  const base = (process.env.APP_URL || 'http://localhost:4000').replace(/\/$/, '');
+  await enviar({
+    para,
+    assunto: `[Mais System] ${a.nivel === 'critico' ? 'CRÍTICO: ' : 'Atenção: '}${a.titulo}`,
+    html: montarHtml(a.titulo, [['Situação', a.nivel === 'critico' ? 'Crítica' : 'Atenção'], ['Detalhe', a.texto]], base + '/admin/servidor', 'Ver a saúde do servidor'),
+  });
+}
+
+module.exports = { alertaServidor, avisoPrazo, novaDemanda, triagem, andamento, comentario, voalleCriada, demandaExcluida, demandaRestaurada, linkDemanda };

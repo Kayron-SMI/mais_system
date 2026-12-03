@@ -2,6 +2,7 @@ require('dotenv').config();
 const os = require('os');
 const app = require('./app');
 const { iniciarAvisosPrazo } = require('./services/prazos');
+const { iniciarMonitorServidor } = require('./services/saude');
 
 const porta = Number(process.env.PORT) || 4000;
 // HOST vazio = escuta em todas as interfaces (acessível pela rede).
@@ -10,6 +11,7 @@ const host = process.env.HOST || undefined;
 
 app.listen(porta, host, () => {
   iniciarAvisosPrazo(); // notifica prazos próximos/vencidos a cada 30 min
+  iniciarMonitorServidor(); // mede disco/memória a cada hora e alerta os administradores antes do limite
   console.log(`Mais System rodando em http://localhost:${porta}`);
   if (process.env.RODANDO_NO_DOCKER) {
     // Dentro do contêiner os IPs são internos; o endereço real é o APP_URL

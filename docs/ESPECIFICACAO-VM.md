@@ -1,7 +1,7 @@
 # Mais System – Especificação da máquina virtual (VM)
 
 > Documento para a equipe de infraestrutura. Descreve a VM recomendada para rodar o Mais System em produção, o que ela precisa acessar na rede, como instalar do zero e como manter (backup, atualização, monitoramento).
-> Funcionamento do sistema: [README.md](../README.md). Versão do sistema na data deste documento: 1.33.3 (03/12/2026).
+> Funcionamento do sistema: [README.md](../README.md). Versão do sistema na data deste documento: 1.34.0 (03/12/2026).
 
 ## 1. Resumo
 
@@ -177,6 +177,10 @@ echo '0 2 * * * root /usr/local/bin/backup-mais-system.sh >> /var/log/backup-mai
 Restaurar: mesmos comandos de *Levar os dados* (seção 6), com `--clean --if-exists` no `pg_restore` se o banco já tiver dados. **Teste a restauração** de vez em quando numa VM de teste. Complemente com **snapshot semanal da VM** no hipervisor.
 
 ### 7.3 Monitoramento
+**O próprio sistema vigia a VM:** a cada hora mede disco e memória e avisa os **administradores do sistema** (sino + e-mail) quando o disco passa de **80%** (atenção) ou **90%** (crítico), quando o ritmo de crescimento indica que o disco chega a 90% em até **60 dias**, e quando a memória passa de **90%** em duas medições seguidas. A tela *Servidor* (menu do admin) mostra os números, o crescimento por mês e quantos dias faltam até o limite. Limites ajustáveis no `.env` (`ALERTA_*`); detalhes no README, seção 3.7. Para os e-mails chegarem, o SMTP precisa estar configurado.
+
+Esse alerta depende do próprio sistema estar no ar. Para saber se ele **caiu**, use uma checagem de fora (abaixo).
+
 | O que olhar | Comando | Alerta quando |
 |---|---|---|
 | Contêineres no ar | `docker compose ps` | Algum diferente de *Up* (o `db` deve estar *healthy*) |

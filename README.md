@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **03/12/2026** · Versão **1.33.3**
+> Última atualização: **03/12/2026** · Versão **1.34.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -135,6 +135,7 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 | **Demandas** | Atendente/Admin | Lista da equipe, **Kanban**, Excluídas |
 | **Dashboards** | Atendente/Admin | – (agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
 | **Cadastros** | Admin | Usuários, Equipes, Setores, Categorias, Tipos de andamento |
+| **Servidor** | Admin | – (saúde do servidor e alertas; seção 3.7) |
 | **Organização pessoal** | Todos | – |
 | Notificações (com o nº de não lidas) | Todos | – |
 | Minha conta | Todos | – |
@@ -260,6 +261,33 @@ No celular (ou em janelas pequenas), a página volta a rolar normalmente, com as
 | **Consultar status na Voalle** | Com protocolo: busca na Voalle o status, o progresso, a equipe e o responsável atuais, mostra na tela e registra no histórico (evento interno). Não muda nada na Voalle |
 
 Os modais abrem no meio da tela, fecham com *Cancelar*, Esc ou clique fora, e mantêm o que foi digitado enquanto a página não recarrega.
+
+### 3.7 Servidor: saúde e alertas (só administrador)
+Endereço: `/admin/servidor` (menu *Servidor*). Código: [src/services/saude.js](src/services/saude.js).
+
+O sistema vigia o próprio servidor e **avisa os administradores antes** de faltar espaço ou memória, para dar tempo de aumentar a VM.
+
+**A tela mostra:**
+- **Disco usado** (% com barra e as marcas dos limites, GB livres de GB totais) e a situação (*Normal*, *Atenção* ou *Crítico*, sempre com ícone e texto). O disco medido é o que guarda os dados: no Docker, o disco da VM onde ficam os volumes;
+- **Memória em uso** (% e GB livres; no Linux conta a memória realmente disponível, sem o cache que o sistema libera) e o número de CPUs;
+- **Banco de dados** e **imagens anexadas**: tamanho e crescimento por mês;
+- **Margem para crescer:** quanto o disco cresce por mês e **em quantos dias chega ao limite crítico** no ritmo atual (precisa de 7 dias de medições; até lá mostra "coletando dados");
+- **Últimos alertas** enviados e o botão **Verificar agora**.
+
+**Verificação automática:** a cada hora (e 30 s depois que o sistema sobe), mede tudo, guarda uma medição por dia (`saude_medicoes`) e confere os limites:
+
+| Alerta | Quando | Nível |
+|---|---|---|
+| Disco | Uso a partir de `ALERTA_DISCO_PCT` (padrão **80%**) | Atenção |
+| Disco | Uso a partir de `ALERTA_DISCO_CRITICO_PCT` (padrão **90%**) | Crítico |
+| Previsão | No ritmo dos últimos 30 dias, o disco chega ao limite crítico em até `ALERTA_PREVISAO_DIAS` (padrão **60 dias**) | Atenção |
+| Memória | Uso a partir de `ALERTA_MEMORIA_PCT` (padrão **90%**) em **duas medições seguidas** (um pico de build sozinho não conta) | Atenção |
+
+**O alerta** vai para **todos os administradores ativos**: notificação no **sino** (abre a tela *Servidor*) e **e-mail** (*"[Mais System] Atenção: ..."* ou *"CRÍTICO: ..."*, com o botão *Ver a saúde do servidor*). Cada tipo e nível sai **uma vez a cada 24 h** enquanto a situação durar (`alertas_servidor`); se piorar (atenção → crítico), o novo alerta sai na hora. Atendentes e solicitantes não recebem.
+
+**Margem recomendada:** com a VM recomendada (40 GB, [docs/ESPECIFICACAO-VM.md](docs/ESPECIFICACAO-VM.md)), o primeiro aviso chega com ~8 GB livres e a previsão avisa com 2 meses de antecedência. Ao receber: aumente o disco da VM (ou libere espaço, ex.: `docker system prune` e backups antigos) e use **Verificar agora** para confirmar.
+
+---
 
 ## 4. Ciclo de vida de uma demanda
 
@@ -448,6 +476,7 @@ Quem recebe (o **autor da ação nunca é notificado**, e eventos internos só c
 | Reabertura | "Demanda #N reaberta" | Solicitante e responsável |
 | Envio à Voalle | "Demanda #N registrada na Voalle (protocolo X)" | Solicitante e responsável |
 | Falha na Voalle | "Falha na integração com a Voalle em #N" | Responsável (ou a equipe) |
+| Alerta do servidor (disco, previsão, memória) | "Disco do servidor em 82%", "... CRÍTICO ...", "... chega a 90% em cerca de N dias", "Memória do servidor em 93%" (seção 3.7); o botão **Abrir** leva à tela *Servidor* | Administradores ativos (sino + e-mail) |
 | Prazo perto do vencimento, hoje ou vencido | "Prazo de #N vence amanhã / vence hoje / venceu em..." (seção 4.7) | Responsável (ou a equipe) |
 
 O texto da notificação traz o início da mensagem e quantas imagens foram anexadas. As notificações são geradas automaticamente por `registrarEvento()`, na mesma transação do evento; os avisos de prazo são gerados pela verificação periódica (seção 4.7).
@@ -777,6 +806,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │       ├── anexos.js          # Upload e validação das imagens
 │       ├── email.js           # E-mails automáticos
 │       ├── prazos.js          # Avisos de prazo (verificação a cada 30 min)
+│       ├── saude.js           # Saúde do servidor: medições, previsão e alertas aos admins (a cada hora)
 │       ├── dashboards.js      # Métricas dos dashboards
 │       ├── graficos.js        # Gráficos em SVG (linhas e colunas)
 │       ├── organizacao.js     # Listas, cartões, etiquetas, checklist e comentários (sempre do próprio usuário)
@@ -804,7 +834,9 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 | `anexos` | Imagens de comentários, apontamentos e andamentos | `evento_id`, `demanda_id`, `arquivo` (nome aleatório no disco), `nome_original`, `mime`, `tamanho`, `legenda` (descrição da imagem), `ordem` |
 | `demandas_excluidas` | Registro das exclusões | `demanda_id`, `titulo`, `equipe_id`, `equipe_nome`, `solicitante_id`, `solicitante_nome`, `voalle_protocolo`, `motivo`, `resumo` (JSON), `excluida_por`, `excluida_em` |
 | `usuarios_excluidos` | Registro das exclusões de usuários | `usuario_id` (nulo se apagado por completo), `nome`, `perfil`, `equipe_nome`, `modo` (`apagado`/`historico_preservado`), `detalhes` (contagens), `excluido_por`, `excluido_em` |
-| `notificacoes` | Central de notificações | `usuario_id`, `demanda_id`, `evento_id` (vazio nos avisos de prazo), `tipo` (tipo do evento ou `prazo_proximo`/`prazo_hoje`/`prazo_vencido`), `titulo`, `texto`, `lida`, `criada_em` |
+| `notificacoes` | Central de notificações | `usuario_id`, `demanda_id` (vazio nos alertas do servidor), `evento_id` (vazio nos avisos de prazo), `tipo` (tipo do evento ou `prazo_proximo`/`prazo_hoje`/`prazo_vencido`), `titulo`, `texto`, `lida`, `criada_em` |
+| `saude_medicoes` | Uma medição do servidor por dia (tela *Servidor*, previsão) | `dia`, `disco_total`, `disco_livre`, `banco_bytes`, `anexos_bytes`, `mem_total`, `mem_livre`, `medido_em` |
+| `alertas_servidor` | Alertas do servidor enviados aos administradores (controle das 24 h) | `tipo` (`servidor_disco`/`servidor_previsao`/`servidor_memoria`), `nivel` (`atencao`/`critico`), `titulo`, `texto`, `criado_em` |
 | `avisos_prazo` | Avisos de prazo já enviados (um por demanda, tipo e prazo) | `demanda_id`, `tipo` (`prazo_proximo`/`prazo_hoje`/`prazo_vencido`), `prazo`, `avisado_em` |
 | `org_listas` | Listas da Organização pessoal (privadas) | `usuario_id`, `titulo`, `cor`, `posicao`, `arquivada_em` |
 | `org_cartoes` | Cartões da Organização pessoal | `usuario_id`, `lista_id`, `titulo`, `descricao`, `cor`, `posicao`, `concluido`, `inicio`, `prazo`, `arquivado_em` |
@@ -1075,6 +1107,9 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | `VOALLE_STATUS_ENCAMINHAMENTO` | Status aplicado ao definir o responsável (padrão `2` = Andamento) |
 | `VOALLE_STATUS_CONCLUSAO` | Status aplicado na Voalle quando a demanda é concluída: `4` = Encerramento (padrão), `3` = Fechamento, `0` = só registra o relato da solução |
 | `VOALLE_STATUS_CANCELAMENTO` | Status aplicado na Voalle quando uma demanda com solicitação **aberta** é excluída (lixeira): `8` = Cancelamento (padrão); `0` = só registra o relato da exclusão, sem mudar o status |
+| `ALERTA_DISCO_PCT` / `ALERTA_DISCO_CRITICO_PCT` | % de disco usado que gera alerta de atenção / crítico aos administradores (padrão 80 / 90; seção 3.7) |
+| `ALERTA_MEMORIA_PCT` | % de memória em uso, em duas medições seguidas, que gera alerta (padrão 90) |
+| `ALERTA_PREVISAO_DIAS` | Avisa se, no ritmo atual, o disco chega ao limite crítico em até N dias (padrão 60) |
 | `COMPOSE_PROFILES` | `atualizacao` liga o **atualizador automático** pelo GitHub (só no servidor; seção 11). Vazio = desligado |
 | `ATUALIZAR_INTERVALO` | Segundos entre as consultas ao GitHub (padrão 120) |
 | `ATUALIZAR_RAMO` | Ramo acompanhado (padrão `main`) |
@@ -1154,6 +1189,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 ## 15. Testes e verificação
 
 - `npm run check`: carrega todos os módulos e renderiza **todas as telas** com dados de exemplo (perfil de equipe e de solicitante), incluindo Kanban e Dashboards. Não precisa de banco. Rode antes de cada entrega.
+- Versão 1.34.0 validada de ponta a ponta (PostgreSQL + navegador, 17 verificações): tela *Servidor* só para admin e no menu; disco em atenção notifica os admins no sino e por e-mail (atendente não recebe); o mesmo alerta não repete em 24 h; ao piorar para crítico, avisa na hora; notificação abre a tela *Servidor*; memória alta só alerta na segunda medição seguida; com 30 dias de histórico, a previsão calcula os dias até 90% e avisa dentro de 60 dias; uma medição por dia. No navegador: tela sem erros e sem rolagem lateral no celular.
 - Versão 1.33.0 validada com um servidor de teste em Docker (projeto separado, pasta clonada no Windows com CRLF): commit novo na origem é aplicado sozinho em cerca de 30 segundos (sistema reconstruído e no ar na versão nova); alteração local na pasta do servidor bloqueia a atualização com um aviso único; mudança no próprio atualizador faz ele se recriar com a pasta certa e continuar atualizando; pasta sem alterações não gera falso "arquivo alterado" por causa do CRLF.
 - Versão 1.32.0 validada de ponta a ponta (PostgreSQL + navegador, 15 verificações): botão *Período* e modal na lista e no Kanban; filtros por abertura, conclusão e prazo, combinados e só "a partir de"; fuso de São Paulo (23h30 conta no mesmo dia); datas invertidas corrigidas e inválidas ignoradas; conclusão troca *Em aberto* por *Todas*; Kanban com período mostra finalizadas antigas do período; contador, resumo e *Limpar período* mantendo os outros filtros; no navegador, modal centralizado, atalhos, X descartando e Kanban sem rolagem na página.
 - Versão 1.31.0 validada de ponta a ponta (PostgreSQL + Voalle simulada e navegador): o modal abre no meio da tela com a pergunta *"Deseja encerrar mesmo assim?"*, *Sim, encerrar* conclui só no sistema, *Vincular à Voalle* abre e encerra o protocolo, e o X fecha sem concluir.
@@ -1280,6 +1316,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 03/12/2026 | 1.34.0 | **Saúde do servidor e alertas:** tela *Servidor* (admin) com disco, memória, banco, anexos, crescimento por mês e previsão de quando o disco chega ao limite. Verificação a cada hora; alerta aos administradores (sino + e-mail) com disco ≥ 80% (atenção) e ≥ 90% (crítico), previsão de chegar a 90% em até 60 dias e memória ≥ 90% em duas medições seguidas, uma vez a cada 24 h por tipo e nível. Tabelas `saude_medicoes` e `alertas_servidor`; `notificacoes.demanda_id` pode ficar vazio. Variáveis `ALERTA_DISCO_PCT`, `ALERTA_DISCO_CRITICO_PCT`, `ALERTA_MEMORIA_PCT`, `ALERTA_PREVISAO_DIAS`. |
 | 03/12/2026 | 1.33.3 | Documentação nova [docs/ESPECIFICACAO-VM.md](docs/ESPECIFICACAO-VM.md): especificação da VM de produção (mínimo 1 vCPU/2 GB/20 GB; recomendado Ubuntu Server 24.04, 2 vCPU, 4 GB, 40 GB SSD), consumo medido, crescimento do disco, portas de entrada e saída, instalação do zero no Ubuntu com Docker Engine, migração de dados, backup diário, monitoramento, limite de logs, segurança e checklist de entrega. |
 | 03/12/2026 | 1.33.2 | README: passo a passo de **instalação do zero** no PC servidor (Git, clone, `.env`, começar vazio ou levar os dados deste PC, firewall, conferência, teste da atualização e desligar o PC antigo). Backup e restauração do banco passam a usar `pg_dump -Fc` + `docker compose cp` + `pg_restore` (o `>` do PowerShell gravava em UTF-16). |
 | 03/12/2026 | 1.33.1 | README: passo a passo (resumido e completo) para instalar ou migrar o PC servidor com a atualização automática, e a referência técnica de como o atualizador funciona por dentro. |

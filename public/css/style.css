@@ -321,6 +321,15 @@ legend { font-weight: 500; font-size: .85rem; padding: 0 .4rem; color: var(--sua
 .selo, .chip { display: inline-flex; align-items: center; min-height: 24px; padding: 0 .6rem; border-radius: 12px; background: var(--primaria-clara); color: var(--primaria); font-size: .76rem; font-weight: 500; white-space: nowrap; }
 .selo-ok { background: var(--ok-fundo); color: var(--ok); }
 .selo-alerta { background: var(--erro-fundo); color: var(--erro); white-space: normal; }
+.selo-atencao { background: var(--alerta-fundo); color: var(--alerta-texto); }
+.selo-atencao .material-symbols-outlined { color: var(--alerta); }
+/* Medidor (tela Servidor): barra fina de uso com marcas dos limites; a situação vem também em texto + ícone */
+.medidor { position: relative; height: 8px; margin: var(--s-2) 0 var(--s-1); border-radius: 4px; background: var(--divisor); overflow: hidden; }
+.medidor-uso { position: absolute; inset: 0 auto 0 0; width: var(--uso); border-radius: 4px; background: var(--sit-ok); }
+.medidor-uso.atencao { background: var(--alerta); }
+.medidor-uso.critico { background: var(--erro); }
+.medidor-marca { position: absolute; top: 0; bottom: 0; left: var(--pos); width: 2px; background: var(--texto); opacity: .45; }
+.indicador .selo, .indicador .selo-ok, .indicador .selo-alerta, .indicador .selo-atencao { align-self: flex-start; margin-top: var(--s-1); }
 .selo-interno { background: var(--interno-fundo); color: var(--interno); }
 .selo-vazio { display: inline-flex; align-items: center; gap: 2px; color: var(--suave); font-size: .76rem; }
 .selo-vazio .material-symbols-outlined { font-size: 1rem; }

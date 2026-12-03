@@ -346,3 +346,26 @@ ALTER TABLE categorias ADD COLUMN IF NOT EXISTS excluida_em TIMESTAMPTZ;
 DROP INDEX IF EXISTS categorias_nome_pai_uk;
 CREATE UNIQUE INDEX IF NOT EXISTS categorias_nome_pai_ativa_uk
   ON categorias (COALESCE(categoria_pai_id, 0), lower(nome)) WHERE excluida_em IS NULL;
+
+-- v1.34.0 – Saúde do servidor (Servidor, só admin): uma medição por dia e os alertas enviados aos administradores.
+-- Notificações de sistema (alertas do servidor) não são de uma demanda: demanda_id pode ficar vazio.
+ALTER TABLE notificacoes ALTER COLUMN demanda_id DROP NOT NULL;
+CREATE TABLE IF NOT EXISTS saude_medicoes (
+  dia          DATE PRIMARY KEY,
+  disco_total  BIGINT NOT NULL,
+  disco_livre  BIGINT NOT NULL,
+  banco_bytes  BIGINT NOT NULL,
+  anexos_bytes BIGINT NOT NULL,
+  mem_total    BIGINT NOT NULL,
+  mem_livre    BIGINT NOT NULL,
+  medido_em    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS alertas_servidor (
+  id        SERIAL PRIMARY KEY,
+  tipo      TEXT NOT NULL,          -- servidor_disco | servidor_previsao | servidor_memoria
+  nivel     TEXT NOT NULL,          -- atencao | critico
+  titulo    TEXT NOT NULL,
+  texto     TEXT,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS alertas_servidor_tipo_idx ON alertas_servidor (tipo, nivel, criado_em DESC);
