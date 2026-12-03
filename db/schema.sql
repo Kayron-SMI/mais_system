@@ -369,3 +369,7 @@ CREATE TABLE IF NOT EXISTS alertas_servidor (
   criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS alertas_servidor_tipo_idx ON alertas_servidor (tipo, nivel, criado_em DESC);
+
+-- v1.35.0 – Preferências de tela por usuário, guardadas no servidor (valem em qualquer navegador até a pessoa mudar):
+-- Kanban: ordenação de cada coluna, busca rápida e filtro de período.
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS preferencias JSONB NOT NULL DEFAULT '{}'::jsonb;

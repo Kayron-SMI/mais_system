@@ -29,9 +29,10 @@
 
 <div class="filtros" role="search">
   <label>Busca rápida
-    <input type="search" id="kanban-busca" placeholder="Título, nº, solicitante, protocolo" autocomplete="off">
+    <input type="search" id="kanban-busca" placeholder="Título, nº, solicitante, protocolo" autocomplete="off" value="<%= prefKanban.busca %>">
   </label>
   <form method="get" class="form-periodo">
+    <input type="hidden" name="periodo_aplicado" value="1">
     <%- include('partials/filtro-periodo', { dicaPeriodo: 'Com período, Finalizadas segue o período escolhido (e não os últimos ' + diasFinalizadas + ' dias).' }) %>
   </form>
 </div>
@@ -44,7 +45,7 @@
 
 <div class="kanban tela-corpo" id="kanban" data-csrf="<%= csrfToken %>">
 <% COLUNAS.forEach(function (col) { const lista = colunas[col.chave]; %>
-  <section class="kanban-coluna" data-coluna="<%= col.chave %>" aria-labelledby="col-<%= col.chave %>">
+  <section class="kanban-coluna" data-coluna="<%= col.chave %>" data-ordem-salva="<%= prefKanban.ordem[col.chave] || '' %>" aria-labelledby="col-<%= col.chave %>">
     <header class="kanban-topo">
       <span class="material-symbols-outlined kanban-icone"><%= col.icone %></span>
       <h2 id="col-<%= col.chave %>"><%= col.nome %></h2>

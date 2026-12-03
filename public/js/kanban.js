@@ -1,5 +1,7 @@
 // Kanban individual (só as demandas do responsável logado): arrastar e soltar SÓ dentro da mesma coluna (a coluna depende do status),
-// ordenação por coluna no menu de 3 pontinhos (guardada no navegador), busca rápida e resumo ao clicar.
+// ordenação por coluna no menu de 3 pontinhos, busca rápida e resumo ao clicar.
+// A ordenação de cada coluna e a busca ficam guardadas no servidor (preferência do usuário): continuam valendo
+// em qualquer navegador até a pessoa mudar.
 (function () {
   var quadro = document.getElementById('kanban');
   if (!quadro) return;
@@ -13,9 +15,29 @@
     recentes: 'Ordenado pelas mais recentes.',
   };
 
-  function chaveOrdem(coluna) { return 'kanban-ordem-' + coluna; }
-  function lerOrdem(coluna) { try { return localStorage.getItem(chaveOrdem(coluna)) || 'manual'; } catch (e) { return 'manual'; } }
-  function gravarOrdem(coluna, modo) { try { localStorage.setItem(chaveOrdem(coluna), modo); } catch (e) { /* sem armazenamento */ } }
+  // Guarda uma preferência no servidor (falha silenciosa: a tela continua funcionando)
+  function guardarPreferencia(campos) {
+    var corpo = new URLSearchParams(campos);
+    corpo.set('_csrf', csrf);
+    return fetch('/painel/kanban/preferencias', { method: 'POST', credentials: 'same-origin', headers: { 'x-csrf-token': csrf }, body: corpo })
+      .catch(function () { /* sem conexão: vale nesta tela até recarregar */ });
+  }
+  var ordens = {};
+  quadro.querySelectorAll('.kanban-coluna').forEach(function (s) {
+    var salva = s.dataset.ordemSalva;
+    // Migração: quem já tinha escolhido no navegador (versões antigas) leva a escolha para o servidor
+    if (!salva) {
+      try { salva = localStorage.getItem('kanban-ordem-' + s.dataset.coluna) || ''; } catch (e) { salva = ''; }
+      if (salva && salva !== 'manual') guardarPreferencia({ coluna: s.dataset.coluna, ordem: salva });
+    }
+    try { localStorage.removeItem('kanban-ordem-' + s.dataset.coluna); } catch (e) { /* */ }
+    ordens[s.dataset.coluna] = salva || 'manual';
+  });
+  function lerOrdem(coluna) { return ordens[coluna] || 'manual'; }
+  function gravarOrdem(coluna, modo) {
+    ordens[coluna] = modo;
+    guardarPreferencia({ coluna: coluna, ordem: modo });
+  }
 
   // ---------- Ordenação ----------
   function comparador(modo) {
@@ -160,7 +182,8 @@
   // ---------- Busca rápida ----------
   var busca = document.getElementById('kanban-busca');
   if (busca) {
-    busca.addEventListener('input', function () {
+    var esperaBusca = null;
+    var filtrar = function () {
       var termo = busca.value.trim().toLowerCase();
       secoes.forEach(function (secao) {
         var visiveis = 0;
@@ -172,7 +195,14 @@
         secao.querySelector('[data-contador]').textContent = visiveis;
         secao.querySelector('.kanban-vazio').hidden = visiveis > 0;
       });
+    };
+    busca.addEventListener('input', function () {
+      filtrar();
+      // Guarda a busca (preferência) um instante depois de parar de digitar
+      clearTimeout(esperaBusca);
+      esperaBusca = setTimeout(function () { guardarPreferencia({ busca: busca.value.trim() }); }, 600);
     });
+    if (busca.value) filtrar(); // busca guardada: já abre filtrado
   }
 
   // ---------- Resumo (gaveta lateral) ----------

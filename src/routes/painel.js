@@ -7,6 +7,7 @@ const { metricas } = require('../services/dashboards');
 const graficos = require('../services/graficos');
 const { listarLixeira, contarLixeira, restaurar, apagarDefinitivamente } = require('../services/lixeira');
 const { inteiro, texto } = require('../helpers');
+const preferencias = require('../services/preferencias');
 
 const router = express.Router();
 router.use(exigirEquipe);
@@ -48,13 +49,40 @@ router.get('/', async (req, res) => {
 // Não iniciadas | Em andamento | Finalizadas (a coluna depende do status; arrastar só reordena)
 router.get('/kanban', async (req, res) => {
   const equipeId = req.usuario.equipe_id;
-  const periodo = lerPeriodo(req.query);
+  // Período persistente: aplicado pelo modal (periodo_aplicado=1, mesmo vazio = limpar) ou vindo no endereço fica guardado;
+  // sem nada no endereço, vale o último guardado.
+  let pref = await preferencias.kanban(req.usuario.id);
+  const veioNoEndereco = req.query.periodo_aplicado || Object.keys(req.query).some((k) => /^(abertura|conclusao|prazo)_(de|ate)$/.test(k));
+  let periodo;
+  if (veioNoEndereco) {
+    periodo = lerPeriodo(req.query);
+    const guardar = {};
+    for (const [k, v] of Object.entries(periodo)) if (k !== 'ativos' && v) guardar[k] = v;
+    pref = await preferencias.gravarKanban(req.usuario.id, { periodo: guardar });
+  } else {
+    periodo = lerPeriodo(pref.periodo);
+  }
   const [colunas, qtdLixeira] = await Promise.all([listarKanban(equipeId, req.usuario.id, periodo), contarLixeira(equipeId)]);
   res.render('painel-kanban', {
     telaCheia: true,
     titulo: `Meu Kanban – ${req.usuario.equipe_nome}`, colunas, qtdLixeira, aba: 'kanban', diasFinalizadas: DIAS_FINALIZADAS,
-    periodo, rotulosPeriodo: ROTULOS_PERIODO, limparPeriodo: semPeriodo(req),
+    periodo, rotulosPeriodo: ROTULOS_PERIODO, limparPeriodo: '/painel/kanban?periodo_aplicado=1', prefKanban: pref,
   });
+});
+
+// Guarda a ordenação de uma coluna e/ou a busca rápida do Kanban (preferência do usuário, no servidor)
+router.post('/kanban/preferencias', async (req, res) => {
+  const parte = {};
+  const coluna = texto(req.body.coluna);
+  const ordem = texto(req.body.ordem);
+  if (coluna || ordem) {
+    if (!preferencias.COLUNAS.includes(coluna) || !preferencias.ORDENS.includes(ordem)) return res.status(400).json({ ok: false, erro: 'Ordenação inválida.' });
+    parte.ordem = { [coluna]: ordem };
+  }
+  if (req.body.busca !== undefined) parte.busca = texto(req.body.busca).slice(0, 100);
+  if (!Object.keys(parte).length) return res.status(400).json({ ok: false, erro: 'Nada para guardar.' });
+  await preferencias.gravarKanban(req.usuario.id, parte);
+  res.json({ ok: true });
 });
 
 // Nova ordem de uma coluna (arrastar e soltar). Só reordena as demandas do próprio usuário: não muda status, nem gera evento
