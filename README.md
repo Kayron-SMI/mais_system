@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **04/12/2026** · Versão **1.39.0**
+> Última atualização: **04/12/2026** · Versão **1.39.1**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -1372,6 +1372,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 04/12/2026 | 1.39.1 | Documentação: o log do backup diário (`/var/log/backup-mais-system.log`) só existe depois da primeira execução automática às 2h; como conferir se o agendador está ligado (`systemctl is-active cron`). [docs/INSTALACAO.md](docs/INSTALACAO.md) parte I.5 e [docs/OPERACAO-VM.md](docs/OPERACAO-VM.md) seção 6.2. |
 | 04/12/2026 | 1.39.0 | **Área Administração e backup em .zip:** o menu *Administração* reúne os cadastros, *Servidor* e a nova tela **Backup** (seção 3.8). *Baixar backup agora* gera um único **.zip** (manifesto + banco + imagens); *Restaurar de um arquivo* lê esse .zip, confere, guarda uma cópia do estado atual, restaura o banco numa transação só, troca as imagens e encerra as sessões. Novos `scripts/backup.js` e `scripts/restaurar.js`; o backup diário (`scripts/backup-vm.sh`) passa a gravar `backup-AAAA-MM-DD.zip` + `env-AAAA-MM-DD`. Imagem Docker com `postgresql17-client`, `zip` e `unzip`; novo volume `backups`. Página de erro não falha mais quando o erro acontece antes de carregar o usuário. |
 | 04/12/2026 | 1.38.2 | **Backup manual:** `scripts/baixar-backups.ps1` sempre baixa de novo os arquivos do dia, para trazer um backup gerado à mão no servidor (que substitui o do dia com o mesmo nome). Passo a passo de backup na hora em [docs/INSTALACAO.md](docs/INSTALACAO.md), parte I.6. |
 | 04/12/2026 | 1.38.1 | **Correção do download dos backups:** pelo Agendador de Tarefas, o `ssh` do Windows ficava esperando entrada e a tarefa não terminava. `scripts/baixar-backups.ps1` passa a usar sempre o OpenSSH do Windows, com `-n`, e o log aponta só os backups diários (ignora arquivos renomeados). |

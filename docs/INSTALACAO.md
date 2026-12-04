@@ -638,6 +638,7 @@ Get-ScheduledTaskInfo 'Mais System - baixar backups'
 
 | Problema | Causa | Solução |
 |---|---|---|
+| `tail: cannot open '/var/log/backup-mais-system.log'` | Normal antes da primeira execução automática (às 2h): os backups rodados à mão mostram o resultado na tela, não no log | Confira no dia seguinte. Veja se o agendador está ligado: `systemctl is-active cron` deve mostrar `active` |
 | Log da VM vazio ou sem `ok:` | Cron não configurado ou o sistema estava fora do ar | `cat /etc/cron.d/backup-mais-system` e rode à mão (I.2) para ver o erro |
 | Log do PC: `nao foi possivel listar os backups` | VM desligada, IP mudou ou a chave não está na VM | Rode o teste de I.3. Se pedir senha, refaça a parte da VM de I.3 |
 | Log do PC não muda | Tarefa não está rodando | `Get-ScheduledTaskInfo 'Mais System - baixar backups'` |

@@ -253,6 +253,8 @@ sudo ls -lt PASTA-DOS-BACKUPS | head -5                 # arquivos de hoje
 
 Se o arquivo de hoje não existir, rode o backup à mão (6.1) e veja a causa no log.
 
+O log só é criado na primeira execução automática (às 2h): antes disso, `tail` responde *No such file or directory*, o que é normal. O backup rodado à mão mostra o resultado na tela, não no log. Para conferir se o agendador está ligado: `systemctl is-active cron` (deve mostrar `active`).
+
 ### 6.3 Restaurar um backup (banco + prints)
 
 Use quando o banco ficou com dado errado e você precisa voltar a um ponto.
