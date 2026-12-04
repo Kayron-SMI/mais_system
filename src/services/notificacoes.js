@@ -59,6 +59,9 @@ function montar(e, d, autor, membros) {
       itens.push({ ids: [d.solicitante_id], titulo: `Você foi definido como solicitante da demanda ${n}` });
       itens.push({ ids: [d.responsavel_id], titulo: `Solicitante ${dados.deNome ? 'alterado' : 'definido'} em ${n}` });
       break;
+    case 'edicao':
+      itens.push({ ids: solicitanteEResp, titulo: `Título e descrição alterados em ${n}` });
+      break;
     case 'voalle_falha':
       itens.push({ ids: d.responsavel_id ? [d.responsavel_id] : membros, titulo: `Falha na integração com a Voalle em ${n}` });
       break;

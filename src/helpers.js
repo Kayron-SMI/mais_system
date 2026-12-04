@@ -17,6 +17,7 @@ const ROTULOS_EVENTO = {
   apontamento: 'Apontamento interno',
   reabertura: 'Reabertura',
   solicitante: 'Solicitante alterado',
+  edicao: 'Título/descrição editados',
   voalle_envio: 'Enviada para a Voalle',
   voalle_falha: 'Falha no envio à Voalle',
   voalle_status: 'Consulta de status na Voalle',

@@ -376,3 +376,9 @@ ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS preferencias JSONB NOT NULL DEFAUL
 
 -- v1.36.0 – Erro da triagem na Voalle: se o relato/envio da triagem falhar, guarda o motivo (ao concluir, a tela avisa e pede confirmação)
 ALTER TABLE demandas ADD COLUMN IF NOT EXISTS triagem_voalle_erro TEXT;
+
+-- v1.37.0 – Evento "edicao": admin edita título/descrição antes de a demanda ir para a Voalle
+ALTER TABLE eventos DROP CONSTRAINT IF EXISTS eventos_tipo_check;
+ALTER TABLE eventos ADD CONSTRAINT eventos_tipo_check CHECK (tipo IN (
+  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao',
+  'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));

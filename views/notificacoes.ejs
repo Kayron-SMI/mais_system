@@ -22,7 +22,7 @@
 <section class="cartao lista-notif">
   <% notificacoes.forEach(function (n) { %>
     <div class="notif-linha <%= n.lida ? 'lida' : 'nao-lida' %>">
-      <span class="material-symbols-outlined notif-icone"><%= ({ abertura: 'add_task', triagem: 'rule', assumir: 'person_check', andamento: 'sync', comentario: 'chat', apontamento: 'sticky_note_2', reabertura: 'replay', solicitante: 'person_edit', voalle_envio: 'cloud_upload', voalle_falha: 'cloud_off', prazo_proximo: 'schedule', prazo_hoje: 'alarm', prazo_vencido: 'event_busy', servidor_disco: 'hard_drive', servidor_previsao: 'trending_up', servidor_memoria: 'memory' })[n.tipo] || 'notifications' %></span>
+      <span class="material-symbols-outlined notif-icone"><%= ({ abertura: 'add_task', triagem: 'rule', assumir: 'person_check', andamento: 'sync', comentario: 'chat', apontamento: 'sticky_note_2', reabertura: 'replay', solicitante: 'person_edit', edicao: 'edit_note', voalle_envio: 'cloud_upload', voalle_falha: 'cloud_off', prazo_proximo: 'schedule', prazo_hoje: 'alarm', prazo_vencido: 'event_busy', servidor_disco: 'hard_drive', servidor_previsao: 'trending_up', servidor_memoria: 'memory' })[n.tipo] || 'notifications' %></span>
       <div class="notif-texto">
         <strong><%= n.titulo %></strong>
         <% if (n.texto) { %><span><%= n.texto %></span><% } %>

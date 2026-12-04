@@ -306,6 +306,12 @@ async function abrirAutomatico(demandaId, autorId, { introducao = '', forcar = f
   }
 }
 
+// Edição de título/descrição: só é permitida antes da Voalle (sem protocolo), então não há o que enviar.
+// Quando a demanda for enviada depois, a descrição sai com o texto atual (montarDescricao).
+function aposEdicao() {
+  return null;
+}
+
 // ---------- Envio pela triagem ----------
 // O envio manual à Voalle não tem formulário: tipo, prioridade e prazo vêm da triagem.
 // Por isso só dá para enviar depois da triagem (e com solicitante). Devolve o motivo do bloqueio ou null.
@@ -510,5 +516,5 @@ module.exports = {
   pessoaIdDoUsuario, solicitanteDe, responsavelDe, montarDescricao,
   sincronizarResponsavel, aposMudarResponsavel, aposTriagem, aposAndamento, aposComentario, aposApontamento,
   aposReabertura, aposMudarSolicitante, abrirAutomatico,
-  faltaParaEnviar, prioridadeDoPeso, enviarPelaTriagem, aposExclusao,
+  faltaParaEnviar, prioridadeDoPeso, enviarPelaTriagem, aposExclusao, aposEdicao,
 };

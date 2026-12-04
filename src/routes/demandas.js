@@ -315,6 +315,33 @@ router.post('/:id/triagem', async (req, res) => {
   voltarComMensagem(req, res, demanda.id, falha ? 'erro' : 'ok', comVoalle(msg, falha || (confirmacoes ? { ok: true, msg: confirmacoes } : null)));
 });
 
+// Editar título e descrição: só o administrador da equipe, e só enquanto a demanda não foi para a Voalle
+router.post('/:id/editar', async (req, res) => {
+  const demanda = await carregar(req, res, { atender: true });
+  if (!demanda) return;
+  const erro = (msg) => voltarComMensagem(req, res, demanda.id, 'erro', msg);
+  if (req.usuario.perfil !== 'admin') return erro('Só o administrador pode editar o título e a descrição.');
+  if (demanda.voalle_protocolo) {
+    return erro(`A demanda já foi enviada à Voalle (protocolo ${demanda.voalle_protocolo}): o título e a descrição não podem mais ser editados.`);
+  }
+  const titulo = texto(req.body.titulo);
+  const descricao = texto(req.body.descricao);
+  if (!titulo || !descricao || titulo.length > 200) return erro('Informe o título (até 200 caracteres) e a descrição.');
+  if (titulo === demanda.titulo && descricao === demanda.descricao) return erro('Nada foi alterado.');
+  const partes = [];
+  if (titulo !== demanda.titulo) partes.push(`Título anterior: ${demanda.titulo}`);
+  if (descricao !== demanda.descricao) partes.push('Descrição alterada.');
+  await db.transacao(async (client) => {
+    await client.query('UPDATE demandas SET titulo = $1, descricao = $2 WHERE id = $3', [titulo, descricao, demanda.id]);
+    await registrarEvento(client, {
+      demandaId: demanda.id, autorId: req.usuario.id, tipo: 'edicao', texto: partes.join('\n'),
+      dados: { tituloAnterior: demanda.titulo, descricaoAnterior: demanda.descricao },
+    });
+  });
+  voalleFluxo.aposEdicao(await buscarDemanda(demanda.id), req.usuario.id);
+  voltarComMensagem(req, res, demanda.id, 'ok', 'Título e descrição atualizados.');
+});
+
 // Definir/alterar o solicitante (equipe da demanda). Fica no histórico (com o motivo, opcional) e vira relato na Voalle.
 router.post('/:id/solicitante', async (req, res) => {
   const demanda = await carregar(req, res, { atender: true });

@@ -5,6 +5,8 @@
    // Menu "⋯" dos dados: alterar solicitante (quem já tem) e excluir (admin)
    const podeAlterarSol = equipeVe && !demanda.sem_solicitante;
    const podeExcluir = equipeVe && usuario.perfil === 'admin';
+   // Editar título e descrição: admin da equipe, enquanto a demanda não foi para a Voalle
+   const podeEditar = equipeVe && usuario.perfil === 'admin' && !demanda.voalle_protocolo;
    const podeReenviar = equipeVe && voalleAtiva && !!demanda.voalle_protocolo;
    // Triagem salva no sistema, mas não concluída na Voalle (erro guardado): ao concluir, a tela avisa
    const triagemErro = equipeVe && !!demanda.triagem_voalle_erro; %>
@@ -60,10 +62,13 @@
     <section class="cartao">
       <div class="cartao-cabecalho">
         <h2>Dados</h2>
-        <% if (podeAlterarSol || podeExcluir || podeReenviar) { %>
+        <% if (podeEditar || podeAlterarSol || podeExcluir || podeReenviar) { %>
         <details class="menu-pontos">
           <summary class="icone-botao" aria-label="Mais ações da demanda" title="Mais ações"><span class="material-symbols-outlined">more_horiz</span></summary>
           <div class="menu-pontos-lista" role="menu">
+            <% if (podeEditar) { %>
+              <button type="button" role="menuitem" data-abrir-dialogo="dlg-editar"><span class="material-symbols-outlined">edit_note</span>Editar título e descrição</button>
+            <% } %>
             <% if (podeAlterarSol) { %>
               <button type="button" role="menuitem" data-abrir-dialogo="dlg-solicitante"><span class="material-symbols-outlined">person_edit</span>Alterar solicitante</button>
             <% } %>
@@ -285,6 +290,21 @@
 <% } %>
 <% } %>
 
+<% if (podeEditar) { %>
+<dialog class="dialogo" id="dlg-editar" aria-labelledby="dlg-editar-titulo">
+  <form method="post" action="/demandas/<%= demanda.id %>/editar" class="dialogo-corpo">
+    <%- include('partials/csrf') %>
+    <h2 id="dlg-editar-titulo"><span class="material-symbols-outlined">edit_note</span>Editar título e descrição</h2>
+    <label>Título <input name="titulo" value="<%= demanda.titulo %>" maxlength="200" required></label>
+    <label>Descrição <textarea name="descricao" rows="8" required><%= demanda.descricao %></textarea></label>
+    <p class="dica">Só é possível enquanto a demanda não foi enviada à Voalle. A alteração fica no histórico, e o solicitante e o responsável são avisados.</p>
+    <div class="dialogo-acoes">
+      <button class="botao"><span class="material-symbols-outlined">save</span>Salvar</button>
+      <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+    </div>
+  </form>
+</dialog>
+<% } %>
 <% if (triagemErro && !demanda.encerrada) { %>
 <dialog class="dialogo dialogo-pergunta" id="dlg-triagem-voalle" aria-labelledby="dlg-triagem-voalle-titulo" aria-describedby="dlg-triagem-voalle-texto">
   <button type="button" class="icone-botao escuro dialogo-fechar" data-triagem-voalle="" title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>

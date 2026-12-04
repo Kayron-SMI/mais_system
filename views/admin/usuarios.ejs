@@ -16,7 +16,7 @@
     <strong>Administrador</strong>: atende a fila da equipe dele e gerencia os cadastros de todos.
     O <strong>CPF</strong> é obrigatório: identifica a pessoa na Voalle (solicitante e responsável).
   </p>
-  <form method="post" action="/admin/usuarios" class="grade-form">
+  <form method="post" action="/admin/usuarios" class="grade-form" data-envio-fetch>
     <%- include('../partials/csrf') %>
     <label>Nome <span class="obrigatorio">*</span>
       <input name="nome" required>

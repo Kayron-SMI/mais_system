@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **03/12/2026** · Versão **1.36.0**
+> Última atualização: **03/12/2026** · Versão **1.37.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -93,6 +93,7 @@ Comentários podem ser trocados a qualquer momento pelos dois lados, e cada come
 | Enviar para a Voalle e consultar status | | ✔ (equipe) | ✔ (equipe) |
 | Ver o número do protocolo Voalle | ✔ | ✔ | ✔ |
 | Cadastros: criar usuários de **todas** as equipes, redefinir senhas, definir quem atende cada equipe, equipes, setores, categorias, andamentos | | | ✔ |
+| **Editar título e descrição** (só da própria equipe, antes de ir para a Voalle) | | | ✔ |
 | **Excluir demanda** (só da própria equipe, com motivo e confirmação) | | | ✔ |
 | **Excluir usuário** (vai para a lixeira de usuários; restaurar ou excluir do histórico) | | | ✔ |
 | Ver as **demandas excluídas** da própria equipe (Demandas > Excluídas) | | ✔ | ✔ |
@@ -245,6 +246,7 @@ No celular (ou em janelas pequenas), a página volta a rolar normalmente, com as
 **Menu ⋯ do cartão Dados** (só aparece se houver alguma opção):
 | Opção | Quem vê | O que faz |
 |---|---|---|
+| **Editar título e descrição** | Admin da equipe, enquanto a demanda **não foi para a Voalle** (sem protocolo) | Modal com título (até 200 caracteres) e descrição. Fica no histórico (*Título/descrição editados*, com o título anterior) e avisa o solicitante e o responsável. Se a demanda for enviada à Voalle depois, vai com o texto novo. Com protocolo, a opção some e o servidor recusa |
 | **Alterar solicitante** | Equipe, quando a demanda já tem solicitante | Modal com solicitante, setor e motivo opcional (seção 4.1) |
 | **Reenviar para a Voalle (novo protocolo)** | Equipe, quando a demanda já tem protocolo | Pede confirmação (avisando que cria um protocolo **novo** e que o antigo continua na Voalle) e cria **outra** solicitação com os dados da triagem (seção 7.3) |
 | **Excluir demanda** | Admin da equipe | Modal com motivo e confirmação pelo número; move para a lixeira e **cancela a solicitação aberta na Voalle** (seção 4.6) |
@@ -414,6 +416,7 @@ Toda ação vira um **evento** com autor, data e hora (tabela `eventos`). Evento
 | Andamento | Novo andamento (pode ter imagens) | ✔ |
 | Comentário | Qualquer lado comenta (pode ter imagens) | ✔ |
 | Reabertura | Demanda reaberta | ✔ |
+| Título/descrição editados | Admin edita o título ou a descrição (só antes da Voalle); o texto guarda o título anterior | ✔ |
 | Enviada para a Voalle | Solicitação criada (com protocolo, tipo e prazo) | ✔ |
 | **Apontamento interno** | Nota da equipe (pode ter imagens). Fica **só no Mais System**: não vai para a Voalle nem gera e-mail | ✘ |
 | **Atualização na Voalle** | Responsável definido ou trocado, relato de suporte ou de solução registrado | ✘ |
@@ -476,6 +479,7 @@ Quem recebe (o **autor da ação nunca é notificado**, e eventos internos só c
 | Comentário do solicitante | "Novo comentário de Fulano em #N" | Responsável (ou a equipe, se não houver) |
 | Apontamento interno | "Apontamento interno de Fulano em #N" | Membros da equipe |
 | Reabertura | "Demanda #N reaberta" | Solicitante e responsável |
+| Título/descrição editados | "Título e descrição alterados em #N" | Solicitante e responsável |
 | Envio à Voalle | "Demanda #N registrada na Voalle (protocolo X)" | Solicitante e responsável |
 | Falha na Voalle | "Falha na integração com a Voalle em #N" | Responsável (ou a equipe) |
 | Alerta do servidor (disco, previsão, memória) | "Disco do servidor em 82%", "... CRÍTICO ...", "... chega a 90% em cerca de N dias", "Memória do servidor em 93%" (seção 3.7); o botão **Abrir** leva à tela *Servidor* | Administradores ativos (sino + e-mail) |
@@ -684,7 +688,7 @@ Tela **Cadastros** (só admin), em `/admin`. O admin gerencia os cadastros de **
   - setor;
   - senha (redefinir, ou deixar vazio para manter).
 
-  O formulário de novo usuário tem rótulo em cada campo, com os obrigatórios marcados com `*` (Nome, **CPF**, E-mail, Senha inicial e Perfil). O CPF é formatado enquanto se digita (000.000.000-00). Se houver usuários ativos **sem CPF**, um aviso no topo da tela lista quem são.
+  O formulário de novo usuário tem rótulo em cada campo, com os obrigatórios marcados com `*` (Nome, **CPF**, E-mail, Senha inicial e Perfil). O CPF é formatado enquanto se digita (000.000.000-00). Se houver usuários ativos **sem CPF**, um aviso no topo da tela lista quem são. Se algum dado não passar na validação (CPF inválido, e-mail ou CPF já cadastrados, equipe faltando para atendente/admin, senha curta), a criação é **barrada** e a mensagem aparece logo acima do formulário, **sem apagar o que foi digitado** (nem a senha): basta corrigir e salvar de novo. Recarregar a página limpa o formulário. O envio é feito por `fetch` (`data-envio-fetch` em [public/js/app.js](public/js/app.js); o servidor responde JSON quando recebe o cabeçalho `x-resposta: json`).
 
   **Excluir usuário** (ícone de pessoa riscada em cada linha, menos na própria conta, com confirmação): o usuário vai para a **Lixeira de usuários**, no fim da tela.
   - perde o acesso na hora (a sessão aberta cai na próxima ação) e some de todas as listas;
@@ -1149,6 +1153,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | POST | `/conta/tema` | logado | Tema da interface (`tema` = `auto`/`claro`/`escuro`); com `Accept: application/json` responde JSON, senão volta à página |
 | GET | `/` | logado | Redireciona para Demandas da equipe (`/painel`) ou Meus chamados |
 | GET | `/demandas/nova` · POST `/demandas` | logado | Abrir chamado. Atendente/admin com `modo=atendimento`: `solicitante_id` (id, `externo` + `solicitante_nome` ou `nenhum`), `setor_id`, `enviar_voalle=on` |
+| POST | `/demandas/:id/editar` | admin da equipe destino | Edita `titulo` (até 200) e `descricao`, só sem protocolo na Voalle. Evento `edicao` |
 | POST | `/demandas/:id/solicitante` | equipe destino | Definir/alterar o solicitante: `solicitante_id` (id ou `externo` + `solicitante_nome`), `setor_id`, `motivo` (opcional). Evento `solicitante` + relato na Voalle |
 | GET | `/demandas/minhas` | logado | Meus chamados (`?status=&q=`) |
 | GET | `/demandas/:id` | dono/equipe destino | Detalhe |
@@ -1193,6 +1198,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 ## 15. Testes e verificação
 
 - `npm run check`: carrega todos os módulos e renderiza **todas as telas** com dados de exemplo (perfil de equipe e de solicitante), incluindo Kanban e Dashboards. Não precisa de banco. Rode antes de cada entrega.
+- Versão 1.37.0 validada de ponta a ponta (PostgreSQL + Voalle simulada, 28 verificações): cadastro de usuário por fetch (CPF inválido, e-mail repetido e atendente sem equipe respondem 422 com a mensagem e não criam nada; dados válidos criam e mostram *Usuário criado.*; sem JavaScript continua redirecionando); edição de título e descrição (só admin, recusada para atendente e solicitante, limite de 200 caracteres, *Nada foi alterado*, evento visível com o título anterior, aviso ao solicitante, bloqueada com protocolo); e o fluxo da 1.36.0 com a Voalle falhando no relato (erro guardado, modal com o motivo, conclusão recusada sem confirmar e aceita confirmando, erro apagado quando a triagem é refeita com sucesso). No navegador (Edge): com CPF inválido a página não recarrega, o aviso aparece acima do formulário e todos os campos (inclusive a senha) continuam preenchidos; corrigindo, o usuário é criado. Edição pelo menu ⋯ com o modal preenchido. Sem erros de JavaScript. As suítes da 1.15, 1.32 e 1.35 passaram de novo.
 - Versão 1.35.0 validada de ponta a ponta (PostgreSQL + navegador, 13 verificações): ordenação de cada coluna, busca e período voltam ao abrir o Kanban de novo; trocar substitui; limpar o período não mexe na ordenação; preferências são de cada usuário; ordenação inválida e pedido sem CSRF recusados. No navegador: escolhas feitas num navegador aparecem em **outro perfil de navegador** entrando pelo menu, e limpar vale nos dois.
 - Versão 1.34.0 validada de ponta a ponta (PostgreSQL + navegador, 17 verificações): tela *Servidor* só para admin e no menu; disco em atenção notifica os admins no sino e por e-mail (atendente não recebe); o mesmo alerta não repete em 24 h; ao piorar para crítico, avisa na hora; notificação abre a tela *Servidor*; memória alta só alerta na segunda medição seguida; com 30 dias de histórico, a previsão calcula os dias até 90% e avisa dentro de 60 dias; uma medição por dia. No navegador: tela sem erros e sem rolagem lateral no celular.
 - Versão 1.33.0 validada com um servidor de teste em Docker (projeto separado, pasta clonada no Windows com CRLF): commit novo na origem é aplicado sozinho em cerca de 30 segundos (sistema reconstruído e no ar na versão nova); alteração local na pasta do servidor bloqueia a atualização com um aviso único; mudança no próprio atualizador faz ele se recriar com a pasta certa e continuar atualizando; pasta sem alterações não gera falso "arquivo alterado" por causa do CRLF.
@@ -1321,6 +1327,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 04/12/2026 | 1.37.0 | **Cadastro de usuário sem perder dados:** com erro de validação (CPF inválido, e-mail/CPF repetido, equipe faltando), a criação é barrada e a mensagem aparece acima do formulário, mantendo tudo o que foi digitado (envio por `fetch`, `data-envio-fetch`). **Editar título e descrição:** nova opção no menu ⋯ dos *Dados*, só para o admin da equipe e só enquanto a demanda não foi para a Voalle. Rota `POST /demandas/:id/editar`, evento `edicao` (com aviso ao solicitante e ao responsável). |
 | 03/12/2026 | 1.36.0 | **Triagem com erro na Voalle:** se o relato ou o envio da triagem falhar, o motivo fica guardado na demanda (`triagem_voalle_erro`, limpo quando uma triagem seguinte der certo). Ao concluir, o modal *Triagem não concluída na Voalle* mostra o erro e pede confirmação para encerrar mesmo assim; o servidor também exige a confirmação. |
 | 03/12/2026 | 1.35.4 | **Documentação de operação da VM:** novo [docs/OPERACAO-VM.md](docs/OPERACAO-VM.md) (subir, atualizar com `git pull` e `docker compose up -d --build`, mudar o `.env`, senha do banco, parar e reiniciar, voltar versão, backup e restauração, rotina de manutenção, problemas comuns, regras de ouro). Especificação da VM ajustada para atualização manual (`COMPOSE_PROFILES` vazio, sem o serviço `atualizador`). |
 | 03/12/2026 | 1.35.3 | **Dashboards:** saiu a tabela *Demandas do filtro* do fim da tela (a lista de demandas já existe em *Demandas*); a tela fica só com indicadores, gráficos e quebras. |

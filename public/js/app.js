@@ -197,6 +197,41 @@
     document.querySelectorAll('.carregando-botao').forEach(function (b) { b.classList.remove('carregando-botao'); b.removeAttribute('aria-busy'); });
   }
 
+  // Envio por fetch (form[data-envio-fetch]): em erro, mostra a mensagem acima do formulário e mantém o que foi
+  // digitado; em sucesso, vai para o destino (a mensagem de sucesso vem do servidor).
+  function avisoDoForm(form, msg) {
+    var ant = form.previousElementSibling;
+    var aviso = ant && ant.hasAttribute('data-aviso-form') ? ant : null;
+    if (!msg) { if (aviso) aviso.remove(); return; }
+    if (!aviso) {
+      aviso = document.createElement('div');
+      aviso.className = 'aviso erro';
+      aviso.setAttribute('data-aviso-form', '');
+      aviso.setAttribute('role', 'alert');
+      var icone = document.createElement('span');
+      icone.className = 'material-symbols-outlined';
+      icone.setAttribute('aria-hidden', 'true');
+      icone.textContent = 'error';
+      aviso.appendChild(icone);
+      aviso.appendChild(document.createElement('span'));
+      form.parentNode.insertBefore(aviso, form);
+    }
+    aviso.lastChild.textContent = msg;
+    aviso.scrollIntoView({ block: 'nearest' });
+  }
+  function enviarPorFetch(form) {
+    avisoDoForm(form, null);
+    var corpo = new URLSearchParams(new FormData(form));
+    var falhou = function (msg) { limparCarregando(); avisoDoForm(form, msg); };
+    fetch(form.action, { method: 'POST', credentials: 'same-origin', headers: { 'x-resposta': 'json' }, body: corpo })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, erro: 'Não foi possível salvar. Recarregue a página e tente de novo.' }; }); })
+      .then(function (j) {
+        if (j && j.ok) { location.href = j.destino || location.href; return; }
+        falhou((j && j.erro) || 'Não foi possível salvar.');
+      })
+      .catch(function () { falhou('Sem conexão com o servidor. Tente de novo.'); });
+  }
+
   // Envio de formulário: barra no topo + botão com indicador; impede o clique duplo
   document.addEventListener('submit', function (e) {
     var form = e.target;
@@ -207,6 +242,7 @@
     var botao = e.submitter || form.querySelector('button:not([type=button]), input[type=submit]');
     if (botao) { botao.classList.add('carregando-botao'); botao.setAttribute('aria-busy', 'true'); }
     mostrarCarregando(0);
+    if (form.hasAttribute('data-envio-fetch')) { e.preventDefault(); enviarPorFetch(form); }
   });
 
   // Navegação por link interno: barra no topo se demorar mais de 150 ms

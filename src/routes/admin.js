@@ -22,16 +22,24 @@ function voltar(req, res, destino, tipo, msg) {
 }
 
 // Executa a gravação e traduz erros comuns do banco
+// Formulário enviado por fetch (data-envio-fetch, cabeçalho x-resposta: json): responde JSON, e em erro a tela
+// mostra a mensagem sem recarregar, mantendo o que foi digitado.
 async function salvar(req, res, destino, msgOk, fn) {
+  const json = req.get('x-resposta') === 'json';
+  const falhar = (msg) => (json ? res.status(422).json({ ok: false, erro: msg }) : voltar(req, res, destino, 'erro', msg));
   try {
     await fn();
+    if (json) {
+      req.session.flash = { tipo: 'ok', msg: msgOk };
+      return res.json({ ok: true, destino });
+    }
     voltar(req, res, destino, 'ok', msgOk);
   } catch (err) {
     if (err.code === '23505') {
       const campo = /cpf/.test(err.constraint || '') ? 'CPF' : /email/.test(err.constraint || '') ? 'e-mail' : 'nome';
-      return voltar(req, res, destino, 'erro', `Já existe um cadastro com esse ${campo}.`);
+      return falhar(`Já existe um cadastro com esse ${campo}.`);
     }
-    if (err.erroValidacao) return voltar(req, res, destino, 'erro', err.message);
+    if (err.erroValidacao) return falhar(err.message);
     throw err;
   }
 }
