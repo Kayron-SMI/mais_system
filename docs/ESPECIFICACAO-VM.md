@@ -156,26 +156,11 @@ Depois de conferir, apague as cópias (têm dados pessoais) e desligue o servido
 Manuais, de propósito: a VM não atualiza sozinha. Quando sair versão nova, rode `git pull` e `docker compose up -d --build` em `/opt/mais-system`, depois de um backup. O passo a passo, com as conferências e o caminho de volta, está em [OPERACAO-VM.md](OPERACAO-VM.md) (seções 2 e 5). Não edite arquivos em `/opt/mais-system` (exceto o `.env`): a alteração local impede o `git pull`.
 
 ### 7.2 Backup diário
-Crie `/usr/local/bin/backup-mais-system.sh`:
+O script já vem no projeto: [scripts/backup-vm.sh](../scripts/backup-vm.sh). Ele grava o banco (`banco-AAAA-MM-DD.dump`), as imagens (`anexos-AAAA-MM-DD.tgz`) e uma cópia do `.env` (`env-AAAA-MM-DD`) na pasta `BACKUP_DESTINO`, e guarda `BACKUP_DIAS` dias. Agende às 2h:
 ```bash
-#!/bin/sh
-# Backup diário do Mais System: banco (pg_dump) e imagens anexadas. Guarda 30 dias.
-set -e
-DESTINO=/var/backups/mais-system      # de preferência, uma pasta de rede montada
-DIA=$(date +%F)
-mkdir -p "$DESTINO"
-cd /opt/mais-system
-docker compose exec -T db pg_dump -U pedidos -Fc mi_pedidos > "$DESTINO/banco-$DIA.dump"
-docker run --rm -v pedidos-sistemas_anexos:/dados:ro -v "$DESTINO":/b alpine tar czf "/b/anexos-$DIA.tgz" -C /dados .
-find "$DESTINO" -name 'banco-*.dump' -mtime +30 -delete
-find "$DESTINO" -name 'anexos-*.tgz' -mtime +30 -delete
+echo '0 2 * * * root sh /opt/mais-system/scripts/backup-vm.sh >> /var/log/backup-mais-system.log 2>&1' | sudo tee /etc/cron.d/backup-mais-system
 ```
-E agende às 2h:
-```bash
-sudo chmod +x /usr/local/bin/backup-mais-system.sh
-echo '0 2 * * * root /usr/local/bin/backup-mais-system.sh >> /var/log/backup-mais-system.log 2>&1' | sudo tee /etc/cron.d/backup-mais-system
-```
-Restaurar: mesmos comandos de *Levar os dados* (seção 6), com `--clean --if-exists` no `pg_restore` se o banco já tiver dados. **Teste a restauração** de vez em quando numa VM de teste. Complemente com **snapshot semanal da VM** no hipervisor.
+O passo a passo completo, com a cópia automática para um PC, está em [INSTALACAO.md](INSTALACAO.md), parte I. Restaurar: parte E.6 do mesmo guia. **Teste a restauração** de vez em quando numa VM de teste. Complemente com **snapshot semanal da VM** no hipervisor.
 
 ### 7.3 Monitoramento
 **O próprio sistema vigia a VM:** a cada hora mede disco e memória e avisa os **administradores do sistema** (sino + e-mail) quando o disco passa de **80%** (atenção) ou **90%** (crítico), quando o ritmo de crescimento indica que o disco chega a 90% em até **60 dias**, e quando a memória passa de **90%** em duas medições seguidas. A tela *Servidor* (menu do admin) mostra os números, o crescimento por mês e quantos dias faltam até o limite. Limites ajustáveis no `.env` (`ALERTA_*`); detalhes no README, seção 3.7. Para os e-mails chegarem, o SMTP precisa estar configurado.

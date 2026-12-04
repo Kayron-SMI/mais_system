@@ -18,6 +18,7 @@
 - [Parte F – Erros que já aconteceram e a solução](#parte-f--erros-que-já-aconteceram-e-a-solução)
 - [Parte G – Fluxo de trabalho: testar no PC e subir para a VM](#parte-g--fluxo-de-trabalho-testar-no-pc-e-subir-para-a-vm)
 - [Parte H – Checklist da mudança de máquina](#parte-h--checklist-da-mudança-de-máquina)
+- [Parte I – Backup diário com cópia no PC](#parte-i--backup-diário-com-cópia-no-pc)
 
 ---
 
@@ -272,7 +273,8 @@ O Docker abre a porta por conta própria na maioria dos casos. Se outro PC não 
 
 ### D.7 Backup diário e limite de logs
 
-Configure o backup automático e o limite de logs do Docker, como está na [ESPECIFICACAO-VM.md, seções 7.2 e 7.4](ESPECIFICACAO-VM.md#72-backup-diário). Se a pasta não for `/opt/mais-system`, ajuste a linha `cd` do script.
+- **Backup diário:** siga a [parte I](#parte-i--backup-diário-com-cópia-no-pc). São dez minutos, e é o que protege os dados.
+- **Limite de logs do Docker:** siga a [ESPECIFICACAO-VM.md, seção 7.4](ESPECIFICACAO-VM.md#74-limite-dos-logs-do-docker).
 
 ---
 
@@ -467,9 +469,167 @@ Para testar sem risco nenhum, deixe `SMTP_HOST=` e `VOALLE_BASE_URL=` vazios no 
 - [ ] Anexos copiados, com `chown` (E.4)
 - [ ] Login com usuário de sempre; demanda antiga com imagem abre (E.5)
 - [ ] Outro PC da rede abre o sistema (D.6)
-- [ ] Backup diário e limite de logs configurados (D.7)
+- [ ] Backup diário configurado e testado, com cópia chegando no PC (parte I)
+- [ ] Limite de logs do Docker configurado (D.7)
 
 **Depois**
 - [ ] Máquina antiga desligada (`docker compose down`, **sem** `-v`)
 - [ ] Cópias de `.dump`, anexos e `.env` apagadas dos lugares temporários (pendrive, Downloads, pasta pessoal)
 - [ ] Equipe avisada do endereço novo
+- [ ] Tarefa de download dos backups no PC apontando para a máquina nova (parte I.4)
+
+---
+
+## Parte I – Backup diário com cópia no PC
+
+### I.1 Como funciona
+
+| Quando | Onde | O que acontece |
+|---|---|---|
+| Todo dia às **2h** | VM | O `cron` roda [scripts/backup-vm.sh](../scripts/backup-vm.sh). Ele grava 3 arquivos na pasta `BACKUP_DESTINO` (na VM atual, `/home/sistema/backups`) e apaga os com mais de `BACKUP_DIAS` dias (padrão 30) |
+| Todo dia às **9h**, ou assim que o PC ligar, se ele estava desligado nesse horário | PC | O Agendador de Tarefas roda [scripts/baixar-backups.ps1](../scripts/baixar-backups.ps1). Ele baixa os arquivos novos para `Documentos\GitHub\Backups\Mais System` e apaga os com mais de 90 dias |
+
+Os três arquivos de cada dia:
+
+| Arquivo | Conteúdo | Usado em |
+|---|---|---|
+| `banco-AAAA-MM-DD.dump` | Banco inteiro | Parte E.3 ou E.6 |
+| `anexos-AAAA-MM-DD.tgz` | Imagens anexadas | Parte I.6 |
+| `env-AAAA-MM-DD` | Cópia do `.env`, **com as senhas** | Renomeie para `.env` (parte D.3) |
+
+Com isso, se a VM se perder, o PC tem tudo para remontar o sistema: o código vem do GitHub e o resto vem desses arquivos.
+
+**Segurança:** esses arquivos têm CPFs e as senhas da Voalle e do e-mail.
+- Na VM, a pasta só pode ser lida pelo `root` e pelo `BACKUP_DONO`.
+- No PC, **não compartilhe** a pasta `Backups` e não a coloque em nuvem pessoal (OneDrive, Google Drive).
+
+### I.2 Na VM: ligar o backup diário (uma vez)
+
+Como `root` (ou com `sudo`), na pasta do projeto. Na VM atual a pasta é `/home/sistema/mais_system`:
+
+```bash
+cd /opt/mais-system
+git pull
+```
+
+Acrescente as configurações no `.env`:
+
+```bash
+grep -q '^BACKUP_DESTINO=' .env || printf '\nBACKUP_DESTINO=\nBACKUP_DONO=\nBACKUP_DIAS=30\n' >> .env
+sed -i 's|^BACKUP_DESTINO=.*|BACKUP_DESTINO=/home/sistema/backups|; s|^BACKUP_DONO=.*|BACKUP_DONO=sistema|' .env
+grep '^BACKUP_' .env
+```
+
+- `BACKUP_DONO` é o usuário do Linux que o PC usa para baixar os arquivos (o mesmo do MobaXterm).
+- Troque `sistema` se o usuário for outro.
+
+Rode uma vez à mão, para testar:
+
+```bash
+sudo sh scripts/backup-vm.sh
+sudo ls -l /home/sistema/backups
+```
+
+**Conferir:** a última linha diz `ok:` com os tamanhos, e a pasta tem os 3 arquivos de hoje.
+
+Agende para todo dia às 2h. Troque o caminho do projeto, se for outro:
+
+```bash
+echo '0 2 * * * root sh /opt/mais-system/scripts/backup-vm.sh >> /var/log/backup-mais-system.log 2>&1' | sudo tee /etc/cron.d/backup-mais-system
+cat /etc/cron.d/backup-mais-system
+```
+
+O script vem do Git, por isso não tem o problema de fim de linha do Windows (parte B, regra 2). Ele se atualiza sozinho a cada `git pull`.
+
+### I.3 Liberar o PC para baixar os backups (uma vez)
+
+O PC entra na VM com uma **chave SSH**, sem senha. Assim a tarefa automática não precisa de ninguém digitando.
+
+**No PC**, no **Git Bash**, crie a chave (se ainda não existir) e mostre a parte pública:
+
+```bash
+[ -f ~/.ssh/mais_backup ] || ssh-keygen -q -t ed25519 -N "" -C backup-mais-system -f ~/.ssh/mais_backup
+cat ~/.ssh/mais_backup.pub
+```
+
+- Aparece uma linha começando com `ssh-ed25519`. Essa é a parte **pública** da chave e pode ser copiada sem problema.
+- O arquivo `~/.ssh/mais_backup`, **sem** `.pub`, é a parte privada. Ele nunca sai do PC e não deve ser enviado a ninguém.
+
+**Na VM**, como `root`, cole o bloco abaixo trocando `COLE-A-CHAVE-AQUI` pela linha inteira que apareceu no PC:
+
+```bash
+mkdir -p /home/sistema/.ssh
+echo 'restrict COLE-A-CHAVE-AQUI' >> /home/sistema/.ssh/authorized_keys
+chown -R sistema: /home/sistema/.ssh
+chmod 700 /home/sistema/.ssh
+chmod 600 /home/sistema/.ssh/authorized_keys
+```
+
+O `restrict` no começo limita o que essa chave faz: ela serve para copiar arquivos, mas não abre terminal nem cria túneis.
+
+**Conferir, no PC (Git Bash):**
+
+```bash
+ssh -i ~/.ssh/mais_backup -o BatchMode=yes sistema@10.167.59.110 ls /home/sistema/backups
+```
+
+O comando deve listar os arquivos **sem pedir senha**.
+
+### I.4 No PC: agendar o download diário (uma vez)
+
+Teste o download no **PowerShell**:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\Documents\GitHub\MI Systems\scripts\baixar-backups.ps1"
+```
+
+**Conferir:** aparece `ok: N arquivo(s) novo(s)` e os arquivos chegam em `Documentos\GitHub\Backups\Mais System`.
+
+Agende para todo dia às 9h, no mesmo PowerShell:
+
+```powershell
+$script = "$HOME\Documents\GitHub\MI Systems\scripts\baixar-backups.ps1"
+$acao = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`" -Servidor 10.167.59.110 -Usuario sistema -Remoto /home/sistema/backups"
+$quando = New-ScheduledTaskTrigger -Daily -At 9am
+$config = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+Register-ScheduledTask -TaskName 'Mais System - baixar backups' -Action $acao -Trigger $quando -Settings $config -Force
+```
+
+- `-StartWhenAvailable`: se o PC estava desligado às 9h, a tarefa roda assim que ele ligar.
+- **Mudou de VM?** Rode o bloco de novo com o IP, o usuário e a pasta novos. O `-Force` substitui a tarefa antiga.
+
+Para rodar agora e ver o resultado:
+
+```powershell
+Start-ScheduledTask 'Mais System - baixar backups'
+Get-ScheduledTaskInfo 'Mais System - baixar backups'
+```
+
+`LastTaskResult` igual a `0` significa que deu certo.
+
+### I.5 Conferir de vez em quando
+
+| Onde | Como | O que esperar |
+|---|---|---|
+| VM | `sudo tail -5 /var/log/backup-mais-system.log` | Uma linha `ok:` por dia |
+| PC | Abrir `Documentos\GitHub\Backups\Mais System\baixar-backups.log` | Uma linha `ok:` por dia em que o PC foi ligado |
+| PC | Olhar a pasta `Backups\Mais System` | `banco-` com a data de ontem ou de hoje |
+
+**A cada três meses, teste uma restauração** num PC de teste com os arquivos do PC (partes E.6 e I.6). Um backup que nunca foi restaurado não é garantia.
+
+| Problema | Causa | Solução |
+|---|---|---|
+| Log da VM vazio ou sem `ok:` | Cron não configurado ou o sistema estava fora do ar | `cat /etc/cron.d/backup-mais-system` e rode à mão (I.2) para ver o erro |
+| Log do PC: `nao foi possivel listar os backups` | VM desligada, IP mudou ou a chave não está na VM | Rode o teste de I.3. Se pedir senha, refaça a parte da VM de I.3 |
+| Log do PC não muda | Tarefa não está rodando | `Get-ScheduledTaskInfo 'Mais System - baixar backups'` |
+
+### I.6 Restaurar a partir dos arquivos do backup
+
+- **Banco:** use o `banco-AAAA-MM-DD.dump` como o `mais-system.dump` das partes E.3 e E.6.
+- **`.env`:** copie o `env-AAAA-MM-DD` para a pasta do projeto com o nome `.env` e rode `chmod 600 .env` (parte D.3).
+- **Imagens:** com o sistema ligado, na pasta do projeto:
+
+```bash
+docker compose cp ./anexos-AAAA-MM-DD.tgz app:/tmp/anexos.tgz
+docker compose exec -u root app sh -c 'tar xzf /tmp/anexos.tgz -C /app/uploads && chown -R node:node /app/uploads && rm /tmp/anexos.tgz'
+```

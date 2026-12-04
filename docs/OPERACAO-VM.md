@@ -16,7 +16,7 @@
 | Configuração e senhas | `/opt/mais-system/.env` | Só o dono lê (`chmod 600`). Nunca vai para o Git |
 | Banco de dados | Volume Docker `pedidos-sistemas_dados_banco` | Dentro do Docker, não é uma pasta comum |
 | Imagens anexadas (prints) | Volume Docker `pedidos-sistemas_anexos` | Idem |
-| Backups | `/var/backups/mais-system` | Criados pelo script da seção 6 |
+| Backups | Pasta `BACKUP_DESTINO` do `.env` (padrão `/var/backups/mais-system`; na VM atual, `/home/sistema/backups`) | Criados por `scripts/backup-vm.sh` (seção 6) |
 | Log do backup | `/var/log/backup-mais-system.log` | |
 
 **Comandos que você vai usar sempre:** todos rodam **dentro de `/opt/mais-system`**. Entre nela antes:
@@ -71,11 +71,10 @@ Faça quando houver versão nova no GitHub (o histórico de alterações do READ
 **Passo 1 – Backup antes de tudo** (obrigatório para atualização que mexe no banco):
 
 ```bash
-sudo /usr/local/bin/backup-mais-system.sh
-ls -lh /var/backups/mais-system | tail -3
+sudo sh /opt/mais-system/scripts/backup-vm.sh
 ```
 
-Confira que apareceu um `banco-AAAA-MM-DD.dump` do dia com tamanho maior que zero.
+A última linha diz `ok:` com o tamanho do banco e dos anexos e a pasta onde ficaram.
 
 **Passo 2 – Ver onde está e o que está vindo:**
 
@@ -232,22 +231,22 @@ Regras para não se perder:
 
 ## 6. Backup e restauração
 
-O backup diário é feito pelo script da [especificação, seção 7.2](ESPECIFICACAO-VM.md#72-backup-diário), agendado às 2h. Esta seção explica como **usar** o backup.
+O backup diário é feito por [scripts/backup-vm.sh](../scripts/backup-vm.sh), agendado às 2h, e copiado para o PC todo dia ([INSTALACAO.md](INSTALACAO.md), parte I). Esta seção explica como **usar** o backup. Nos comandos, troque `PASTA-DOS-BACKUPS` pelo `BACKUP_DESTINO` do `.env` (na VM atual, `/home/sistema/backups`).
 
 ### 6.1 Fazer um backup agora
 
 ```bash
-sudo /usr/local/bin/backup-mais-system.sh
-ls -lh /var/backups/mais-system | tail -4
+sudo sh /opt/mais-system/scripts/backup-vm.sh
+sudo ls -lh PASTA-DOS-BACKUPS | tail -4
 ```
 
-Dois arquivos por dia: `banco-AAAA-MM-DD.dump` (banco) e `anexos-AAAA-MM-DD.tgz` (prints).
+Três arquivos por dia: `banco-AAAA-MM-DD.dump` (banco), `anexos-AAAA-MM-DD.tgz` (prints) e `env-AAAA-MM-DD` (cópia do `.env`, com as senhas).
 
 ### 6.2 Conferir se o backup diário está rodando
 
 ```bash
-sudo tail -20 /var/log/backup-mais-system.log          # erros aparecem aqui
-ls -lt /var/backups/mais-system | head -5               # arquivo de hoje
+sudo tail -20 /var/log/backup-mais-system.log          # cada dia termina com "ok:"; erros aparecem aqui
+sudo ls -lt PASTA-DOS-BACKUPS | head -5                 # arquivos de hoje
 ```
 
 Se o arquivo de hoje não existir, rode o backup à mão (6.1) e veja a causa no log.
@@ -262,7 +261,9 @@ Use quando o banco ficou com dado errado e você precisa voltar a um ponto.
 cd /opt/mais-system
 docker compose stop app                         # para o sistema: ninguém grava durante a restauração
 docker compose up -d --wait db                  # garante o banco no ar
-docker compose cp /var/backups/mais-system/banco-AAAA-MM-DD.dump db:/tmp/restaurar.dump
+sudo cp PASTA-DOS-BACKUPS/banco-AAAA-MM-DD.dump /tmp/restaurar.dump && sudo chmod 644 /tmp/restaurar.dump
+docker compose cp /tmp/restaurar.dump db:/tmp/restaurar.dump
+sudo rm -f /tmp/restaurar.dump
 docker compose exec -T db pg_restore -U pedidos -d mi_pedidos --clean --if-exists --no-owner /tmp/restaurar.dump
 docker compose exec -T db rm /tmp/restaurar.dump
 docker compose up -d app                        # sobe o sistema de novo
@@ -275,7 +276,7 @@ Avisos do `pg_restore` como "does not exist" ao usar `--clean` são normais. Con
 ```bash
 cd /opt/mais-system
 docker compose stop app
-mkdir -p /tmp/anexos-restaurar && tar xzf /var/backups/mais-system/anexos-AAAA-MM-DD.tgz -C /tmp/anexos-restaurar
+mkdir -p /tmp/anexos-restaurar && sudo tar xzf PASTA-DOS-BACKUPS/anexos-AAAA-MM-DD.tgz -C /tmp/anexos-restaurar
 docker compose cp /tmp/anexos-restaurar/. app:/app/uploads
 docker compose exec -u root app chown -R node:node /app/uploads
 docker compose up -d app

@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **04/12/2026** · Versão **1.37.3**
+> Última atualização: **04/12/2026** · Versão **1.38.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -789,6 +789,8 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │   ├── local.js               # npm run local (PostgreSQL embutido + sistema)
 │   ├── exportar-categorias.js # Planilha das categorias para preencher as matrizes da Voalle
 │   ├── importar-matrizes.js   # Importa os códigos de matriz/tipo da planilha
+│   ├── backup-vm.sh           # Backup diário no servidor: banco, anexos e .env (cron às 2h)
+│   ├── baixar-backups.ps1     # Baixa os backups do servidor para o PC (Agendador do Windows)
 │   └── check.js               # npm run check (verificação sem banco)
 ├── src/
 │   ├── server.js              # Sobe o servidor
@@ -1120,6 +1122,9 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | `ALERTA_DISCO_PCT` / `ALERTA_DISCO_CRITICO_PCT` | % de disco usado que gera alerta de atenção / crítico aos administradores (padrão 80 / 90; seção 3.7) |
 | `ALERTA_MEMORIA_PCT` | % de memória em uso, em duas medições seguidas, que gera alerta (padrão 90) |
 | `ALERTA_PREVISAO_DIAS` | Avisa se, no ritmo atual, o disco chega ao limite crítico em até N dias (padrão 60) |
+| `BACKUP_DESTINO` | Pasta do servidor onde `scripts/backup-vm.sh` grava o backup diário (padrão `/var/backups/mais-system`). Não é lida pelo sistema, só pelo script ([docs/INSTALACAO.md](docs/INSTALACAO.md), parte I) |
+| `BACKUP_DONO` | Usuário do Linux que vira dono da pasta de backups, para o PC baixar por SSH (vazio = fica com o root) |
+| `BACKUP_DIAS` | Dias de backup guardados no servidor (padrão 30) |
 | `COMPOSE_PROFILES` | `atualizacao` liga o **atualizador automático** pelo GitHub (só no servidor; seção 11). Vazio = desligado |
 | `ATUALIZAR_INTERVALO` | Segundos entre as consultas ao GitHub (padrão 120) |
 | `ATUALIZAR_RAMO` | Ramo acompanhado (padrão `main`) |
@@ -1330,6 +1335,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 04/12/2026 | 1.38.0 | **Backup diário com cópia no PC:** `scripts/backup-vm.sh` gera no servidor, todo dia às 2h (cron), o backup do banco (`.dump`), das imagens anexadas (`.tgz`) e uma cópia do `.env`, guardando `BACKUP_DIAS` dias (variáveis novas `BACKUP_DESTINO`, `BACKUP_DONO`, `BACKUP_DIAS`). `scripts/baixar-backups.ps1`, agendado no Windows, baixa por SSH (chave sem senha, restrita) os arquivos novos para `Documentos\GitHub\Backups\Mais System` e guarda 90 dias. Passo a passo em [docs/INSTALACAO.md](docs/INSTALACAO.md), parte I; ESPECIFICACAO-VM e OPERACAO-VM passam a usar o script do projeto. |
 | 04/12/2026 | 1.37.3 | `.gitignore` passa a ignorar `*.dump` e `*.zip`: backups do banco e pacotes do projeto (que podem conter o `.env`) nunca entram num commit. |
 | 04/12/2026 | 1.37.2 | **Documentação de instalação e migração:** novo [docs/INSTALACAO.md](docs/INSTALACAO.md), com instalação do zero no Windows (PC de teste, acesso só local com `PORTA_EXTERNA=127.0.0.1:4000`) e no Linux (VM), migração de banco, anexos e `.env` na ordem certa (restaurar antes de ligar o app), fluxo testar no PC → subir para a VM e tabela com os erros da migração de 04/12/2026 e a solução de cada um. OPERACAO-VM e ESPECIFICACAO-VM apontam para ele. |
 | 04/12/2026 | 1.37.1 | **Correção:** o sistema não ligava (reiniciava sem parar) quando o banco já tinha um evento `edicao`. Duas regras antigas de `eventos_tipo_check` no meio do `db/schema.sql` recriavam a lista de tipos sem `edicao`; agora todas incluem o tipo. |
