@@ -1,5 +1,5 @@
 # Baixa para este PC os backups diarios gerados no servidor por scripts/backup-vm.sh.
-# Copia so os arquivos que ainda nao existem aqui e apaga os locais com mais de $Dias dias.
+# Copia os arquivos que ainda nao existem aqui (e sempre os de hoje) e apaga os locais com mais de $Dias dias.
 # Agendado pelo Agendador de Tarefas do Windows (docs/INSTALACAO.md, parte I).
 param(
   [string]$Servidor = '10.167.59.110',
@@ -36,14 +36,15 @@ $novos = 0
 foreach ($nome in $lista) {
   $nome = "$nome".Trim()
   if ($nome -notmatch '^(banco|anexos|env)-\d{4}-\d{2}-\d{2}(\.dump|\.tgz)?$') { continue }
-  if (Test-Path $nome) { continue }
+  # Os de hoje sempre baixam de novo: um backup manual no servidor substitui o do dia com o mesmo nome
+  if ((Test-Path $nome) -and ($nome -notmatch (Get-Date -Format 'yyyy-MM-dd'))) { continue }
   $null | & $scp -p @opcoes "${Usuario}@${Servidor}:$Remoto/$nome" "$nome.parcial"
   if ($LASTEXITCODE -ne 0) {
     Remove-Item "$nome.parcial" -ErrorAction SilentlyContinue
     Write-Registro "ERRO: falha ao baixar $nome (scp codigo $LASTEXITCODE)"
     exit 1
   }
-  Move-Item "$nome.parcial" $nome
+  Move-Item "$nome.parcial" $nome -Force
   $novos++
 }
 

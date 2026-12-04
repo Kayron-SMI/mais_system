@@ -494,7 +494,7 @@ Os três arquivos de cada dia:
 | Arquivo | Conteúdo | Usado em |
 |---|---|---|
 | `banco-AAAA-MM-DD.dump` | Banco inteiro | Parte E.3 ou E.6 |
-| `anexos-AAAA-MM-DD.tgz` | Imagens anexadas | Parte I.6 |
+| `anexos-AAAA-MM-DD.tgz` | Imagens anexadas | Parte I.7 |
 | `env-AAAA-MM-DD` | Cópia do `.env`, **com as senhas** | Renomeie para `.env` (parte D.3) |
 
 Com isso, se a VM se perder, o PC tem tudo para remontar o sistema: o código vem do GitHub e o resto vem desses arquivos.
@@ -615,7 +615,7 @@ Get-ScheduledTaskInfo 'Mais System - baixar backups'
 | PC | Abrir `Documentos\GitHub\Backups\Mais System\baixar-backups.log` | Uma linha `ok:` por dia em que o PC foi ligado |
 | PC | Olhar a pasta `Backups\Mais System` | `banco-` com a data de ontem ou de hoje |
 
-**A cada três meses, teste uma restauração** num PC de teste com os arquivos do PC (partes E.6 e I.6). Um backup que nunca foi restaurado não é garantia.
+**A cada três meses, teste uma restauração** num PC de teste com os arquivos do PC (partes E.6 e I.7). Um backup que nunca foi restaurado não é garantia.
 
 | Problema | Causa | Solução |
 |---|---|---|
@@ -625,7 +625,29 @@ Get-ScheduledTaskInfo 'Mais System - baixar backups'
 | `LastTaskResult` fica em `267009` (em execução) e não termina | O `ssh` ficou esperando entrada (acontecia até a v1.38.0) | Atualize o projeto no PC (`git pull`). Para destravar agora: `Stop-ScheduledTask 'Mais System - baixar backups'` |
 | Arquivos da VM com data ou hora adiantada em 3 horas | VM no fuso UTC | Na VM: `sudo timedatectl set-timezone America/Sao_Paulo` e `sudo systemctl restart cron` |
 
-### I.6 Restaurar a partir dos arquivos do backup
+### I.6 Fazer e baixar um backup na hora (manual)
+
+Use antes de uma atualização arriscada, de uma mudança no banco ou quando quiser uma cópia de agora.
+
+**1. Na VM, gere o backup** (como root, ou com `sudo`):
+
+```bash
+sh /home/sistema/mais_system/scripts/backup-vm.sh
+```
+
+Ele substitui os 3 arquivos de hoje na pasta de backups da VM.
+
+**2. No PC, baixe**, com um destes jeitos:
+
+| Jeito | Como |
+|---|---|
+| Rodar a tarefa agendada agora (recomendado) | No PowerShell: `Start-ScheduledTask 'Mais System - baixar backups'`. Ela baixa o que faltar e **sempre** os arquivos de hoje de novo. Confira a última linha de `baixar-backups.log` |
+| Rodar o script e ver o resultado na tela | No PowerShell: `powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\Documents\GitHub\MI Systems\scripts\baixar-backups.ps1"` |
+| Pelo MobaXterm | No painel SFTP, entre em `/home/sistema/backups` e arraste os arquivos para o PC. Funciona porque a pasta pertence ao usuário `sistema` |
+
+Só quer os backups que já existem, sem gerar um novo? Pule o passo 1.
+
+### I.7 Restaurar a partir dos arquivos do backup
 
 - **Banco:** use o `banco-AAAA-MM-DD.dump` como o `mais-system.dump` das partes E.3 e E.6.
 - **`.env`:** copie o `env-AAAA-MM-DD` para a pasta do projeto com o nome `.env` e rode `chmod 600 .env` (parte D.3).
