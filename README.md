@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **03/12/2026** · Versão **1.37.0**
+> Última atualização: **04/12/2026** · Versão **1.37.1**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -1327,6 +1327,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 04/12/2026 | 1.37.1 | **Correção:** o sistema não ligava (reiniciava sem parar) quando o banco já tinha um evento `edicao`. Duas regras antigas de `eventos_tipo_check` no meio do `db/schema.sql` recriavam a lista de tipos sem `edicao`; agora todas incluem o tipo. |
 | 04/12/2026 | 1.37.0 | **Cadastro de usuário sem perder dados:** com erro de validação (CPF inválido, e-mail/CPF repetido, equipe faltando), a criação é barrada e a mensagem aparece acima do formulário, mantendo tudo o que foi digitado (envio por `fetch`, `data-envio-fetch`). **Editar título e descrição:** nova opção no menu ⋯ dos *Dados*, só para o admin da equipe e só enquanto a demanda não foi para a Voalle. Rota `POST /demandas/:id/editar`, evento `edicao` (com aviso ao solicitante e ao responsável). |
 | 03/12/2026 | 1.36.0 | **Triagem com erro na Voalle:** se o relato ou o envio da triagem falhar, o motivo fica guardado na demanda (`triagem_voalle_erro`, limpo quando uma triagem seguinte der certo). Ao concluir, o modal *Triagem não concluída na Voalle* mostra o erro e pede confirmação para encerrar mesmo assim; o servidor também exige a confirmação. |
 | 03/12/2026 | 1.35.4 | **Documentação de operação da VM:** novo [docs/OPERACAO-VM.md](docs/OPERACAO-VM.md) (subir, atualizar com `git pull` e `docker compose up -d --build`, mudar o `.env`, senha do banco, parar e reiniciar, voltar versão, backup e restauração, rotina de manutenção, problemas comuns, regras de ouro). Especificação da VM ajustada para atualização manual (`COMPOSE_PROFILES` vazio, sem o serviço `atualizador`). |

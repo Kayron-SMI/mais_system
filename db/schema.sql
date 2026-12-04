@@ -137,9 +137,9 @@ ALTER TABLE categorias ADD COLUMN IF NOT EXISTS equipe_id INT REFERENCES equipes
 
 -- Novos tipos de evento: sincronização com a Voalle (responsável e relatos)
 ALTER TABLE eventos DROP CONSTRAINT IF EXISTS eventos_tipo_check;
--- (inclui 'solicitante', da v1.21.0: o esquema roda inteiro a cada início e esta regra não pode recusar eventos já gravados)
+-- (inclui os tipos das versões seguintes: o esquema roda inteiro a cada início e esta regra não pode recusar eventos já gravados)
 ALTER TABLE eventos ADD CONSTRAINT eventos_tipo_check CHECK (tipo IN (
-  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante',
+  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao',
   'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
 
 -- v1.6.0 – Imagens anexadas a comentários, apontamentos e andamentos
@@ -327,7 +327,7 @@ ALTER TABLE demandas ADD COLUMN IF NOT EXISTS sem_voalle BOOLEAN NOT NULL DEFAUL
 ALTER TABLE demandas ADD COLUMN IF NOT EXISTS sem_solicitante BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE eventos DROP CONSTRAINT IF EXISTS eventos_tipo_check;
 ALTER TABLE eventos ADD CONSTRAINT eventos_tipo_check CHECK (tipo IN (
-  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante',
+  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao',
   'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
 
 -- v1.22.0 – Tema da interface escolhido por cada pessoa: auto (segue o sistema operacional), claro ou escuro
