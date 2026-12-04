@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **04/12/2026** · Versão **1.38.0**
+> Última atualização: **04/12/2026** · Versão **1.38.1**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -1335,6 +1335,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 04/12/2026 | 1.38.1 | **Correção do download dos backups:** pelo Agendador de Tarefas, o `ssh` do Windows ficava esperando entrada e a tarefa não terminava. `scripts/baixar-backups.ps1` passa a usar sempre o OpenSSH do Windows, com `-n`, e o log aponta só os backups diários (ignora arquivos renomeados). |
 | 04/12/2026 | 1.38.0 | **Backup diário com cópia no PC:** `scripts/backup-vm.sh` gera no servidor, todo dia às 2h (cron), o backup do banco (`.dump`), das imagens anexadas (`.tgz`) e uma cópia do `.env`, guardando `BACKUP_DIAS` dias (variáveis novas `BACKUP_DESTINO`, `BACKUP_DONO`, `BACKUP_DIAS`). `scripts/baixar-backups.ps1`, agendado no Windows, baixa por SSH (chave sem senha, restrita) os arquivos novos para `Documentos\GitHub\Backups\Mais System` e guarda 90 dias. Passo a passo em [docs/INSTALACAO.md](docs/INSTALACAO.md), parte I; ESPECIFICACAO-VM e OPERACAO-VM passam a usar o script do projeto. |
 | 04/12/2026 | 1.37.3 | `.gitignore` passa a ignorar `*.dump` e `*.zip`: backups do banco e pacotes do projeto (que podem conter o `.env`) nunca entram num commit. |
 | 04/12/2026 | 1.37.2 | **Documentação de instalação e migração:** novo [docs/INSTALACAO.md](docs/INSTALACAO.md), com instalação do zero no Windows (PC de teste, acesso só local com `PORTA_EXTERNA=127.0.0.1:4000`) e no Linux (VM), migração de banco, anexos e `.env` na ordem certa (restaurar antes de ligar o app), fluxo testar no PC → subir para a VM e tabela com os erros da migração de 04/12/2026 e a solução de cada um. OPERACAO-VM e ESPECIFICACAO-VM apontam para ele. |

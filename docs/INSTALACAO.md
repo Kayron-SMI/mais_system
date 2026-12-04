@@ -622,6 +622,8 @@ Get-ScheduledTaskInfo 'Mais System - baixar backups'
 | Log da VM vazio ou sem `ok:` | Cron não configurado ou o sistema estava fora do ar | `cat /etc/cron.d/backup-mais-system` e rode à mão (I.2) para ver o erro |
 | Log do PC: `nao foi possivel listar os backups` | VM desligada, IP mudou ou a chave não está na VM | Rode o teste de I.3. Se pedir senha, refaça a parte da VM de I.3 |
 | Log do PC não muda | Tarefa não está rodando | `Get-ScheduledTaskInfo 'Mais System - baixar backups'` |
+| `LastTaskResult` fica em `267009` (em execução) e não termina | O `ssh` ficou esperando entrada (acontecia até a v1.38.0) | Atualize o projeto no PC (`git pull`). Para destravar agora: `Stop-ScheduledTask 'Mais System - baixar backups'` |
+| Arquivos da VM com data ou hora adiantada em 3 horas | VM no fuso UTC | Na VM: `sudo timedatectl set-timezone America/Sao_Paulo` e `sudo systemctl restart cron` |
 
 ### I.6 Restaurar a partir dos arquivos do backup
 

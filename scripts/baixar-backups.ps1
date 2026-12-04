@@ -17,9 +17,14 @@ function Write-Registro([string]$msg) {
   Write-Output $msg
 }
 
+# Sempre o OpenSSH do Windows (o do Git pode vir antes no PATH so em algumas sessoes)
+$pastaSsh = "$env:WINDIR\System32\OpenSSH"
+$ssh = if (Test-Path "$pastaSsh\ssh.exe") { "$pastaSsh\ssh.exe" } else { 'ssh' }
+$scp = if (Test-Path "$pastaSsh\scp.exe") { "$pastaSsh\scp.exe" } else { 'scp' }
 $opcoes = @('-i', $Chave, '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=accept-new', '-o', 'ConnectTimeout=20')
 
-$lista = & ssh @opcoes "$Usuario@$Servidor" "ls -1 $Remoto"
+# -n: nao espera nada pela entrada (sem ele o ssh trava quando roda pelo Agendador de Tarefas)
+$lista = & $ssh -n @opcoes "$Usuario@$Servidor" "ls -1 $Remoto"
 if ($LASTEXITCODE -ne 0) {
   Write-Registro "ERRO: nao foi possivel listar os backups no servidor (ssh codigo $LASTEXITCODE)"
   exit 1
@@ -32,7 +37,7 @@ foreach ($nome in $lista) {
   $nome = "$nome".Trim()
   if ($nome -notmatch '^(banco|anexos|env)-\d{4}-\d{2}-\d{2}(\.dump|\.tgz)?$') { continue }
   if (Test-Path $nome) { continue }
-  & scp -p @opcoes "${Usuario}@${Servidor}:$Remoto/$nome" "$nome.parcial"
+  $null | & $scp -p @opcoes "${Usuario}@${Servidor}:$Remoto/$nome" "$nome.parcial"
   if ($LASTEXITCODE -ne 0) {
     Remove-Item "$nome.parcial" -ErrorAction SilentlyContinue
     Write-Registro "ERRO: falha ao baixar $nome (scp codigo $LASTEXITCODE)"
@@ -47,5 +52,5 @@ Get-ChildItem $Destino -File |
   Where-Object { $_.Name -match '^(banco|anexos|env)-' -and $_.LastWriteTime -lt $limite } |
   Remove-Item
 
-$ultimo = Get-ChildItem $Destino -File -Filter 'banco-*.dump' | Sort-Object Name | Select-Object -Last 1
+$ultimo = Get-ChildItem $Destino -File | Where-Object { $_.Name -match '^banco-\d{4}-\d{2}-\d{2}\.dump$' } | Sort-Object Name | Select-Object -Last 1
 Write-Registro "ok: $novos arquivo(s) novo(s); backup do banco mais recente: $($ultimo.Name)"
