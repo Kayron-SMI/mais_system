@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **04/12/2026** · Versão **1.37.2**
+> Última atualização: **04/12/2026** · Versão **1.37.3**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -1330,6 +1330,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 04/12/2026 | 1.37.3 | `.gitignore` passa a ignorar `*.dump` e `*.zip`: backups do banco e pacotes do projeto (que podem conter o `.env`) nunca entram num commit. |
 | 04/12/2026 | 1.37.2 | **Documentação de instalação e migração:** novo [docs/INSTALACAO.md](docs/INSTALACAO.md), com instalação do zero no Windows (PC de teste, acesso só local com `PORTA_EXTERNA=127.0.0.1:4000`) e no Linux (VM), migração de banco, anexos e `.env` na ordem certa (restaurar antes de ligar o app), fluxo testar no PC → subir para a VM e tabela com os erros da migração de 04/12/2026 e a solução de cada um. OPERACAO-VM e ESPECIFICACAO-VM apontam para ele. |
 | 04/12/2026 | 1.37.1 | **Correção:** o sistema não ligava (reiniciava sem parar) quando o banco já tinha um evento `edicao`. Duas regras antigas de `eventos_tipo_check` no meio do `db/schema.sql` recriavam a lista de tipos sem `edicao`; agora todas incluem o tipo. |
 | 04/12/2026 | 1.37.0 | **Cadastro de usuário sem perder dados:** com erro de validação (CPF inválido, e-mail/CPF repetido, equipe faltando), a criação é barrada e a mensagem aparece acima do formulário, mantendo tudo o que foi digitado (envio por `fetch`, `data-envio-fetch`). **Editar título e descrição:** nova opção no menu ⋯ dos *Dados*, só para o admin da equipe e só enquanto a demanda não foi para a Voalle. Rota `POST /demandas/:id/editar`, evento `edicao` (com aviso ao solicitante e ao responsável). |
