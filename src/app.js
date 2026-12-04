@@ -50,8 +50,9 @@ app.use((req, res, next) => {
 });
 
 app.use(carregarUsuario);
-// Formulários com imagens (multipart) precisam ser lidos antes da checagem de CSRF
-app.use(receberImagens);
+// Formulários com imagens (multipart) precisam ser lidos antes da checagem de CSRF.
+// O .zip do backup tem leitor próprio na rota (e manda o CSRF no cabeçalho).
+app.use((req, res, next) => (req.path === '/admin/backup/restaurar' ? next() : receberImagens(req, res, next)));
 app.use(csrf);
 
 // Contador e últimas notificações para o sino do topo
@@ -87,6 +88,8 @@ app.use((req, res) => {
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   console.error(err);
+  // O erro pode acontecer antes de a sessão e o usuário serem lidos: a página de erro precisa das variáveis mesmo assim
+  Object.assign(res.locals, helpers, { usuario: res.locals.usuario || null, flash: null, caminho: req.path });
   res.status(500).render('erro', { titulo: 'Erro interno', mensagem: 'Algo deu errado. Tente novamente.' });
 });
 

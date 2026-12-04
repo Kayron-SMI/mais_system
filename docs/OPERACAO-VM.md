@@ -240,7 +240,9 @@ sudo sh /opt/mais-system/scripts/backup-vm.sh
 sudo ls -lh PASTA-DOS-BACKUPS | tail -4
 ```
 
-Três arquivos por dia: `banco-AAAA-MM-DD.dump` (banco), `anexos-AAAA-MM-DD.tgz` (prints) e `env-AAAA-MM-DD` (cópia do `.env`, com as senhas).
+Dois arquivos por dia: `backup-AAAA-MM-DD.zip` (banco + prints, o mesmo da tela *Administração > Backup*) e `env-AAAA-MM-DD` (cópia do `.env`, com as senhas).
+
+Só precisa do banco e dos prints, sem o `.env`? Pela tela: *Administração > Backup > Baixar backup agora*.
 
 ### 6.2 Conferir se o backup diário está rodando
 
@@ -251,41 +253,35 @@ sudo ls -lt PASTA-DOS-BACKUPS | head -5                 # arquivos de hoje
 
 Se o arquivo de hoje não existir, rode o backup à mão (6.1) e veja a causa no log.
 
-### 6.3 Restaurar o banco
+### 6.3 Restaurar um backup (banco + prints)
 
 Use quando o banco ficou com dado errado e você precisa voltar a um ponto.
 
-**Atenção:** a restauração substitui os dados atuais pelos do backup. Tudo o que foi feito depois daquele backup se perde. Antes de começar, avise a equipe e faça um backup do estado atual (6.1).
+**Atenção:** a restauração substitui os dados atuais pelos do backup. Tudo o que foi feito depois daquele backup se perde, e todos saem do sistema. Avise a equipe antes. O sistema guarda sozinho uma cópia do estado atual (`antes-de-restaurar-...zip`), listada na tela *Backup* para desfazer.
+
+**Pela tela (recomendado):** *Administração > Backup > Restaurar de um arquivo…*, escolha o `.zip` (ex.: o `backup-AAAA-MM-DD.zip` baixado no PC), digite **RESTAURAR** e confirme.
+
+**Pelo terminal** (quando a tela não abre):
 
 ```bash
 cd /opt/mais-system
-docker compose stop app                         # para o sistema: ninguém grava durante a restauração
-docker compose up -d --wait db                  # garante o banco no ar
-sudo cp PASTA-DOS-BACKUPS/banco-AAAA-MM-DD.dump /tmp/restaurar.dump && sudo chmod 644 /tmp/restaurar.dump
-docker compose cp /tmp/restaurar.dump db:/tmp/restaurar.dump
-sudo rm -f /tmp/restaurar.dump
-docker compose exec -T db pg_restore -U pedidos -d mi_pedidos --clean --if-exists --no-owner /tmp/restaurar.dump
-docker compose exec -T db rm /tmp/restaurar.dump
-docker compose up -d app                        # sobe o sistema de novo
+sudo cp PASTA-DOS-BACKUPS/backup-AAAA-MM-DD.zip /tmp/restaurar.zip && sudo chmod 644 /tmp/restaurar.zip
+docker compose cp /tmp/restaurar.zip app:/tmp/restaurar.zip
+sudo rm -f /tmp/restaurar.zip
+docker compose exec app node scripts/restaurar.js /tmp/restaurar.zip               # só confere
+docker compose exec app node scripts/restaurar.js /tmp/restaurar.zip --confirmar   # restaura
+docker compose exec -u root app rm -f /tmp/restaurar.zip
 ```
 
-Avisos do `pg_restore` como "does not exist" ao usar `--clean` são normais. Confira depois: entre no sistema e veja uma demanda conhecida.
+Confira depois: entre no sistema e veja uma demanda conhecida, com imagem.
 
-### 6.4 Restaurar os anexos (prints)
+### 6.4 Backups no formato antigo (`banco-...dump` e `anexos-...tgz`)
 
-```bash
-cd /opt/mais-system
-docker compose stop app
-mkdir -p /tmp/anexos-restaurar && sudo tar xzf PASTA-DOS-BACKUPS/anexos-AAAA-MM-DD.tgz -C /tmp/anexos-restaurar
-docker compose cp /tmp/anexos-restaurar/. app:/app/uploads
-docker compose exec -u root app chown -R node:node /app/uploads
-docker compose up -d app
-rm -rf /tmp/anexos-restaurar
-```
+Feitos até a v1.38.2. Não são aceitos pela tela: restaure pela [INSTALACAO.md, parte E.5](INSTALACAO.md#e5-backup-no-formato-antigo-dump-antes-da-v1390).
 
 ### 6.5 Teste de restauração (faça uma vez por trimestre)
 
-Um backup que nunca foi restaurado não é garantia. Numa **VM de teste** (ou num PC da equipe, com o Docker), copie o `.dump` do dia, siga 6.3 e confira que o sistema abre com os dados. Anote a data do teste.
+Um backup que nunca foi restaurado não é garantia. Numa **VM de teste** (ou num PC da equipe, com o Docker), restaure o `.zip` do dia (6.3) e confira que o sistema abre com os dados. Anote a data do teste.
 
 ### 6.6 Guardar cópia fora da VM
 

@@ -37,14 +37,16 @@
     itens.push({ href: '/painel/dashboards', icone: 'monitoring', rotulo: 'Dashboards', ativo: caminho.startsWith('/painel/dashboards') });
   }
   if (ehAdmin) {
-    itens.push({ href: '/admin/servidor', icone: 'dns', rotulo: 'Servidor', ativo: caminho.startsWith('/admin/servidor') });
-    itens.push({ href: '/admin/usuarios', icone: 'settings', rotulo: 'Cadastros', ativo: caminho.startsWith('/admin') && !caminho.startsWith('/admin/servidor'),
+    // Administração: cadastros, saúde do servidor e backup
+    itens.push({ href: '/admin/usuarios', icone: 'admin_panel_settings', rotulo: 'Administração', ativo: caminho.startsWith('/admin'),
       subs: [
         { href: '/admin/usuarios', icone: 'person', rotulo: 'Usuários', ativo: caminho.startsWith('/admin/usuarios') },
         { href: '/admin/equipes', icone: 'groups', rotulo: 'Equipes', ativo: caminho.startsWith('/admin/equipes') },
         { href: '/admin/setores', icone: 'apartment', rotulo: 'Setores', ativo: caminho.startsWith('/admin/setores') },
         { href: '/admin/categorias', icone: 'category', rotulo: 'Categorias', ativo: caminho.startsWith('/admin/categorias') },
         { href: '/admin/andamentos', icone: 'timeline', rotulo: 'Tipos de andamento', ativo: caminho.startsWith('/admin/andamentos') },
+        { href: '/admin/servidor', icone: 'dns', rotulo: 'Servidor', ativo: caminho.startsWith('/admin/servidor') },
+        { href: '/admin/backup', icone: 'backup', rotulo: 'Backup', ativo: caminho.startsWith('/admin/backup') },
       ] });
   }
   itens.push({ href: '/notificacoes', icone: 'notifications', rotulo: 'Notificações', ativo: caminho.startsWith('/notificacoes'), qtd: notifQtdTopo });

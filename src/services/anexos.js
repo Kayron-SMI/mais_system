@@ -99,4 +99,4 @@ function caminhoArquivo(arquivo) {
   return path.join(DIR, path.basename(arquivo));
 }
 
-module.exports = { receberImagens, salvarAnexos, validarImagens, caminhoArquivo, MAX_ARQUIVOS, MAX_MB };
+module.exports = { receberImagens, salvarAnexos, validarImagens, caminhoArquivo, MAX_ARQUIVOS, MAX_MB, DIR };

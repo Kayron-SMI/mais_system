@@ -1,6 +1,11 @@
-// Cadastros do administrador: usuários, equipes, setores, categorias e tipos de andamento.
+// Administração: cadastros (usuários, equipes, setores, categorias, tipos de andamento), servidor e backup.
 // O admin gerencia os usuários de TODAS as equipes (cria, redefine senha, define quem atende),
 // mas só vê as demandas da própria equipe.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const multer = require('multer');
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
@@ -9,6 +14,7 @@ const { registrarEvento } = require('../services/eventos');
 const voalle = require('../services/voalle');
 const voalleFluxo = require('../services/voalle-fluxo');
 const saude = require('../services/saude');
+const backup = require('../services/backup');
 const { PERFIS, inteiro, texto, cpfValido } = require('../helpers');
 
 const router = express.Router();
@@ -438,6 +444,61 @@ router.post('/servidor/verificar', async (req, res) => {
     r.alertas.length
       ? `Verificado: ${r.alertas.length} situação(ões) de alerta${r.enviados ? ` (${r.enviados} alerta(s) enviado(s) aos administradores)` : ' (já avisadas nas últimas 24 h)'}.`
       : 'Verificado: tudo dentro dos limites.');
+});
+
+// ---------- Backup (baixar e restaurar o .zip completo: banco + imagens) ----------
+
+router.get('/backup', (req, res) => {
+  res.render('admin/backup', {
+    titulo: 'Backup', disponivel: backup.ferramentasDisponiveis(), copias: backup.listarCopias(), versao: backup.VERSAO,
+    dias: Number(process.env.BACKUP_DIAS) || 30,
+  });
+});
+
+router.get('/backup/baixar', async (req, res) => {
+  if (!backup.ferramentasDisponiveis()) return voltar(req, res, '/admin/backup', 'erro', 'O backup pela tela só funciona com o sistema no Docker.');
+  const nome = backup.nomeArquivo();
+  const arquivo = path.join(os.tmpdir(), `${crypto.randomBytes(8).toString('hex')}-${nome}`);
+  try {
+    await backup.gerar(arquivo);
+  } catch (err) {
+    fs.rmSync(arquivo, { force: true });
+    if (err.erroValidacao) return voltar(req, res, '/admin/backup', 'erro', err.message);
+    throw err;
+  }
+  res.download(arquivo, nome, () => fs.rmSync(arquivo, { force: true }));
+});
+
+router.get('/backup/copias/:nome', (req, res) => {
+  const arquivo = backup.caminhoCopia(req.params.nome);
+  if (!arquivo) return voltar(req, res, '/admin/backup', 'erro', 'Cópia não encontrada.');
+  res.download(arquivo, path.basename(arquivo));
+});
+
+// O .zip chega por fetch (public/js/backup.js): o CSRF vai no cabeçalho, porque o arquivo não passa pelo
+// leitor de imagens global (src/app.js). Responde JSON.
+const receberZip = multer({ dest: os.tmpdir(), limits: { fileSize: 4 * 1024 ** 3, files: 1, fields: 5 } }).single('arquivo');
+
+router.post('/backup/restaurar', (req, res) => {
+  const falhar = (status, erro) => res.status(status).json({ ok: false, erro });
+  receberZip(req, res, async (errUpload) => {
+    const arquivo = req.file && req.file.path;
+    const limpar = () => { if (arquivo) fs.rmSync(arquivo, { force: true }); };
+    try {
+      if (errUpload) return falhar(400, errUpload.code === 'LIMIT_FILE_SIZE' ? 'O arquivo passa de 4 GB.' : 'Não foi possível receber o arquivo.');
+      if (!backup.ferramentasDisponiveis()) return falhar(400, 'A restauração pela tela só funciona com o sistema no Docker.');
+      if (!arquivo) return falhar(422, 'Escolha o arquivo .zip do backup.');
+      if (texto(req.body.confirmacao).toUpperCase() !== 'RESTAURAR') return falhar(422, 'Digite RESTAURAR para confirmar.');
+      await backup.restaurar(arquivo);
+      req.session.destroy(() => res.json({ ok: true, destino: '/login?restaurado=1' }));
+    } catch (err) {
+      if (err.erroValidacao) return falhar(422, err.message);
+      console.error('Restauração de backup:', err);
+      falhar(500, 'A restauração falhou. Veja os logs do sistema.');
+    } finally {
+      limpar();
+    }
+  });
 });
 
 // A lixeira de demandas fica no Painel da equipe (/painel/excluidas); mantém o endereço antigo funcionando

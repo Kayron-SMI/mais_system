@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **04/12/2026** · Versão **1.38.2**
+> Última atualização: **04/12/2026** · Versão **1.39.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -79,7 +79,7 @@ Comentários podem ser trocados a qualquer momento pelos dois lados, e cada come
 - Ao abrir uma demanda, **qualquer usuário** escolhe para qual equipe ela vai. A demanda entra **só** no painel dessa equipe.
 - **Uma equipe não vê as demandas da outra.** Isso vale também para o administrador: o admin da equipe Sistemas **não vê** as demandas do Marketing (nem pelo painel, nem pelo link direto).
 - Atendentes e administradores pertencem a **uma** equipe. Solicitantes não pertencem a nenhuma.
-- As equipes são cadastradas pelo admin em *Cadastros > Equipes*.
+- As equipes são cadastradas pelo admin em *Administração > Equipes*.
 
 ### 2.2 Perfis
 | Ação | Solicitante | Atendente | Administrador |
@@ -92,7 +92,7 @@ Comentários podem ser trocados a qualquer momento pelos dois lados, e cada come
 | Apontamento interno, triagem, assumir, andamento, reabrir | | ✔ (equipe) | ✔ (equipe) |
 | Enviar para a Voalle e consultar status | | ✔ (equipe) | ✔ (equipe) |
 | Ver o número do protocolo Voalle | ✔ | ✔ | ✔ |
-| Cadastros: criar usuários de **todas** as equipes, redefinir senhas, definir quem atende cada equipe, equipes, setores, categorias, andamentos | | | ✔ |
+| Administração: cadastros (usuários de **todas** as equipes, senhas, quem atende cada equipe, equipes, setores, categorias, andamentos), saúde do servidor e **backup** (baixar e restaurar) | | | ✔ |
 | **Editar título e descrição** (só da própria equipe, antes de ir para a Voalle) | | | ✔ |
 | **Excluir demanda** (só da própria equipe, com motivo e confirmação) | | | ✔ |
 | **Excluir usuário** (vai para a lixeira de usuários; restaurar ou excluir do histórico) | | | ✔ |
@@ -122,7 +122,7 @@ Comentários podem ser trocados a qualquer momento pelos dois lados, e cada come
 | **Organização pessoal** | `/organizacao` | Todos | Quadro **privado** estilo Trello: listas e cartões livres, arrastar entre listas, cores, etiquetas, datas, checklist, membros, comentários e itens arquivados (seção 3.5). |
 | **Notificações** | `/notificacoes` (e o sino no topo) | Todos | Lista de notificações com **Ir para a demanda**, marcar como lida, excluir, *Marcar todas como lidas*, *Excluir lidas* e *Excluir todas* (seção 5.3). |
 | **Demandas > Excluídas** | `/painel/excluidas` | Atendente/Admin | Lixeira e excluídas definitivamente da equipe. O atendente só consulta; o admin restaura, exclui definitivamente e remove registros (seção 4.6). |
-| **Cadastros** | `/admin/...` | Admin | Uma tela para cada submenu do menu lateral: Usuários (com a lixeira de usuários), Equipes (com a abertura automática na Voalle), Setores, Categorias e Tipos de andamento (com a **etapa do Kanban**). |
+| **Administração** | `/admin/...` | Admin | Uma tela para cada submenu do menu lateral: **cadastros** (Usuários, com a lixeira de usuários; Equipes, com a abertura automática na Voalle; Setores; Categorias; Tipos de andamento, com a **etapa do Kanban**), **Servidor** (seção 3.7) e **Backup** (seção 3.8). |
 
 ### 3.1 Menu lateral e navegação
 Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma barra fina no topo.
@@ -136,8 +136,7 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 | **Demandas** | Atendente/Admin | Lista da equipe, **Kanban**, Excluídas |
 | **Organização pessoal** | Todos | – (fica logo abaixo de *Demandas*; quem não tem *Demandas* vê logo abaixo de *Meus chamados*) |
 | **Dashboards** | Atendente/Admin | – (agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
-| **Servidor** | Admin | – (saúde do servidor e alertas; seção 3.7) |
-| **Cadastros** | Admin | Usuários, Equipes, Setores, Categorias, Tipos de andamento |
+| **Administração** | Admin | Usuários, Equipes, Setores, Categorias, Tipos de andamento, **Servidor** (saúde e alertas; seção 3.7) e **Backup** (seção 3.8) |
 | Notificações (com o nº de não lidas) | Todos | – |
 | Minha conta | Todos | – |
 
@@ -169,7 +168,7 @@ Endereço: `/painel/kanban` (menu *Demandas › Kanban*). O Kanban é **individu
   - **Em andamento:** abertas com qualquer outro status (Em análise, Em execução, Aguardando solicitante, Encaminhada ao suporte...);
   - **Finalizadas:** encerradas nos **últimos 30 dias** (com filtro por período, as do período escolhido).
 
-  A etapa de cada status é configurada em *Cadastros > Tipos de andamento* (seção 8). Tipos que encerram a demanda vão sempre para Finalizadas.
+  A etapa de cada status é configurada em *Administração > Tipos de andamento* (seção 8). Tipos que encerram a demanda vão sempre para Finalizadas.
 - **A coluna depende do status:** não dá para arrastar um card para outra coluna. Para mudar de coluna, dê andamento na demanda (ou reabra). Ao mudar de status, o card vai para o **fim** da nova coluna.
 - **Arrastar e soltar dentro da coluna** reorganiza a ordem dos cards. A ordem é **de cada pessoa** (como cada demanda tem um só responsável, só ele a reordena) e é salva na hora; se o responsável mudar, a demanda vai para o Kanban do novo responsável. Pelo teclado: selecione o card com Tab e use **Alt + ↑ / ↓**. Reordenar **não** gera evento no histórico, notificação nem relato na Voalle: é só organização do quadro.
 - **Menu de 3 pontinhos** (⋮) em cada coluna: **ordenar por** *Minha ordem (arrastar)*, *Prioridade (maior primeiro)*, *Prazo (mais próximo)* ou *Mais recentes*. A escolha vale para aquela coluna e fica **guardada** (veja *Filtros persistentes*, abaixo). Fora da *Minha ordem*, arrastar fica desligado (a coluna avisa).
@@ -265,7 +264,7 @@ No celular (ou em janelas pequenas), a página volta a rolar normalmente, com as
 Os modais abrem no meio da tela, fecham com *Cancelar*, Esc ou clique fora, e mantêm o que foi digitado enquanto a página não recarrega.
 
 ### 3.7 Servidor: saúde e alertas (só administrador)
-Endereço: `/admin/servidor` (menu *Servidor*). Código: [src/services/saude.js](src/services/saude.js).
+Endereço: `/admin/servidor` (menu *Administração > Servidor*). Código: [src/services/saude.js](src/services/saude.js).
 
 O sistema vigia o próprio servidor e **avisa os administradores antes** de faltar espaço ou memória, para dar tempo de aumentar a VM.
 
@@ -288,6 +287,36 @@ O sistema vigia o próprio servidor e **avisa os administradores antes** de falt
 **O alerta** vai para **todos os administradores ativos**: notificação no **sino** (abre a tela *Servidor*) e **e-mail** (*"[Mais System] Atenção: ..."* ou *"CRÍTICO: ..."*, com o botão *Ver a saúde do servidor*). Cada tipo e nível sai **uma vez a cada 24 h** enquanto a situação durar (`alertas_servidor`); se piorar (atenção → crítico), o novo alerta sai na hora. Atendentes e solicitantes não recebem.
 
 **Margem recomendada:** com a VM recomendada (40 GB, [docs/ESPECIFICACAO-VM.md](docs/ESPECIFICACAO-VM.md)), o primeiro aviso chega com ~8 GB livres e a previsão avisa com 2 meses de antecedência. Ao receber: aumente o disco da VM (ou libere espaço, ex.: `docker system prune` e backups antigos) e use **Verificar agora** para confirmar.
+
+### 3.8 Backup: baixar e restaurar (só administrador)
+Endereço: `/admin/backup` (menu *Administração > Backup*). Código: [src/services/backup.js](src/services/backup.js).
+
+**O backup é um único arquivo `.zip`** (`mais-system-backup-AAAA-MM-DD-HHmm.zip`), o mesmo na tela, no backup diário do servidor e na restauração:
+
+| Dentro do .zip | O que é |
+|---|---|
+| `manifesto.json` | Identifica o arquivo como backup do Mais System: versão do sistema, data e quantidades (demandas, usuários, imagens) |
+| `banco.dump` | O banco inteiro (`pg_dump -Fc`): demandas, histórico, usuários, cadastros, notificações, organização pessoal, logs da Voalle |
+| `anexos/` | Todas as imagens anexadas |
+
+O `.env` (senhas da Voalle, do e-mail e do banco) **não** vai no .zip: fica no servidor e entra só no backup diário (`env-AAAA-MM-DD`).
+
+**Baixar backup agora:** gera o .zip na hora e o navegador baixa. Leva alguns segundos.
+
+**Restaurar de um arquivo:** abre um modal para escolher o .zip e digitar **RESTAURAR** (maiúsculas ou minúsculas). O sistema:
+1. confere o arquivo: precisa ser um .zip com `manifesto.json` do Mais System, de versão **igual ou anterior** à atual, e com um `banco.dump` legível. Se não for, recusa com a mensagem e **nada muda**;
+2. guarda uma **cópia de segurança** do estado atual (`antes-de-restaurar-AAAA-MM-DD-HHmm.zip`, no volume `backups`), listada na própria tela em *Cópias feitas antes de restaurar* para baixar e desfazer. Ficam guardadas por `BACKUP_DIAS` dias;
+3. restaura o banco **de uma vez só** (`pg_restore --clean --single-transaction`: se falhar, o banco fica como estava) e reaplica o `db/schema.sql` (backup de versão anterior ganha as colunas novas);
+4. troca as imagens pelas do backup;
+5. encerra **todas as sessões**: todos entram de novo, com o usuário e a senha que valiam no backup (o login mostra o aviso *Backup restaurado*).
+
+Só uma geração ou restauração roda por vez. Restaurar não mexe na Voalle: protocolos abertos depois do backup continuam lá.
+
+**Pela linha de comando** (mesmo .zip; útil para migrar de máquina ou quando o sistema não abre):
+- gerar: `docker compose exec -T app node scripts/backup.js > backup.zip` (no Linux; no PowerShell, gere dentro do contêiner com `node scripts/backup.js /tmp/backup.zip` e copie com `docker compose cp app:/tmp/backup.zip .`);
+- restaurar: `docker compose cp backup.zip app:/tmp/backup.zip` e `docker compose exec app node scripts/restaurar.js /tmp/backup.zip --confirmar` (sem `--confirmar`, só confere o arquivo).
+
+**Requisito:** as ferramentas do banco (`pg_dump`, `pg_restore`, `zip`, `unzip`) vêm na imagem Docker. Rodando com `npm run local`, a tela mostra *Indisponível neste modo*.
 
 ---
 
@@ -549,7 +578,7 @@ Regras da API que o sistema já trata:
 Assim que alguém abre uma demanda, de qualquer equipe, o sistema:
 1. busca o **solicitante pelo CPF** na Voalle;
 2. abre a solicitação de um destes dois jeitos:
-   - **equipe com tipo e SLA definidos** (*Cadastros > Equipes*): pela **"Nova Solicitação Interna – Detalhada"**, com o **título da demanda** no cabeçalho do protocolo (`Protocolo N - <título> - <solicitante>`). O SLA não pode ser Manual;
+   - **equipe com tipo e SLA definidos** (*Administração > Equipes*): pela **"Nova Solicitação Interna – Detalhada"**, com o **título da demanda** no cabeçalho do protocolo (`Protocolo N - <título> - <solicitante>`). O SLA não pode ser Manual;
    - **equipe sem tipo/SLA**: pela **"Nova Solicitação – Simplificado"**. Essa abertura **não tem campo de título**, então a Voalle mostra o **nome do tipo** no cabeçalho (ex.: "Demandas Gerais"); o título vai na descrição.
 
    Na abertura simplificada, (`POST .../opensolicitation`), **só com a descrição e o solicitante**: o título (`Título: ...`) e o texto da demanda vão na descrição. **Sem tipo, SLA ou equipe**: o tipo e o local padrão vêm do parâmetro do ERP *Suíte > Configurações > Parâmetros > Service Desk > "Abre Solicitação – Via API"*;
@@ -561,7 +590,7 @@ Assim que alguém abre uma demanda, de qualquer equipe, o sistema:
 Se algo falhar (CPF sem cadastro na Voalle, Voalle fora do ar etc.), a demanda é criada assim mesmo, a integração fica como *Falha no envio*, o motivo vai para o histórico interno, e a equipe envia depois pelo botão *Enviar para a Voalle*.
 
 **Quando a demanda NÃO abre sozinha** (fica **só no sistema**, com o selo *Só no sistema*):
-- **Setor sem abertura automática:** em *Cadastros > Setores*, o admin pode desmarcar **Abertura automática na Voalle** de um setor. Vale o **setor de quem pede**: no pedido normal, o setor do cadastro do solicitante; no atendimento registrado pelo atendente, o setor informado. A demanda é criada normalmente, mas não chama a Voalle. O histórico ganha um evento **interno** explicando o motivo, e o atendente que registrou é avisado na mensagem. O solicitante não vê nada sobre a Voalle. Para levar à Voalle, a equipe usa **Enviar para a Voalle** (seção 7.3) ou **Vincular à Voalle** ao concluir. Reabrir também não envia sozinho. A regra vale para as demandas abertas **depois** da mudança: as que já existem continuam como estão;
+- **Setor sem abertura automática:** em *Administração > Setores*, o admin pode desmarcar **Abertura automática na Voalle** de um setor. Vale o **setor de quem pede**: no pedido normal, o setor do cadastro do solicitante; no atendimento registrado pelo atendente, o setor informado. A demanda é criada normalmente, mas não chama a Voalle. O histórico ganha um evento **interno** explicando o motivo, e o atendente que registrou é avisado na mensagem. O solicitante não vê nada sobre a Voalle. Para levar à Voalle, a equipe usa **Enviar para a Voalle** (seção 7.3) ou **Vincular à Voalle** ao concluir. Reabrir também não envia sozinho. A regra vale para as demandas abertas **depois** da mudança: as que já existem continuam como estão;
 - **atendimento com "Enviar para a Voalle" desmarcado** ou **sem solicitante** (seção 4.1);
 - **desligada para todos:** `VOALLE_ABERTURA_AUTOMATICA=false` no `.env` (nesse caso as demandas ficam *Aguardando envio* / sem protocolo, e a equipe envia pelo botão).
 
@@ -593,14 +622,14 @@ A partir daí, tudo segue a seção 7.4.
 | O quê | De onde vem | Enviado como |
 |---|---|---|
 | **Solicitante** | CPF do solicitante da demanda, buscado na Voalle (pessoa de fora: CPF de quem registrou; **sem solicitante**: o envio é bloqueado até definir) | `personId` |
-| **Tipo de solicitação** | **Da triagem:** o **código do tipo** (`voalle_tipo_codigo`) do nível de categoria mais específico que tiver (*item > subcategoria > categoria*, em *Cadastros > Categorias*). Sem código: o **tipo da equipe** (*Cadastros > Equipes*) e, por fim, `VOALLE_TIPO_PADRAO`. Código que não existe na Voalle: *Falha no envio* com o motivo | `incidentTypeId` |
+| **Tipo de solicitação** | **Da triagem:** o **código do tipo** (`voalle_tipo_codigo`) do nível de categoria mais específico que tiver (*item > subcategoria > categoria*, em *Administração > Categorias*). Sem código: o **tipo da equipe** (*Administração > Equipes*) e, por fim, `VOALLE_TIPO_PADRAO`. Código que não existe na Voalle: *Falha no envio* com o motivo | `incidentTypeId` |
 | **Prioridade** | **Do peso da triagem:** 1–2 Normal (0), 3 Média (1), 4–5 Alta (2) | `assignment.priority` |
 | **Prazo (SLA)** | **Da triagem:** SLA `VOALLE_SLA_PADRAO` (99 = Manual) com o **prazo da última triagem** (18h) | `serviceLevelAgreementId` + `assignment.finalDate` |
 | **Responsável** | Responsável da triagem (ou quem assumiu), pelo CPF. Sem responsável, a solicitação abre sem e recebe um quando alguém assumir | `responsibleId`, via encaminhamento logo após a abertura |
 | **Matriz** | Se a categoria tiver **código de matriz**, a matriz é aplicada logo depois (a Voalle recalcula tipo, SLA/prazo e GUT), como na triagem de uma demanda já enviada | "Realiza manutenção" |
 | **Descrição** | Demanda do solicitante, encaminhamentos ao suporte de terceiros e **solução** (se já concluída) | `assignment.description` |
 | Título | Título da demanda | `assignment.title` |
-| Local de atendimento | Local da equipe (*Cadastros > Equipes*) ou `VOALLE_LOCAL_PADRAO` | `assignment.companyPlaceId` |
+| Local de atendimento | Local da equipe (*Administração > Equipes*) ou `VOALLE_LOCAL_PADRAO` | `assignment.companyPlaceId` |
 
 Fixos: `incidentStatusId = 1` (Abertura), `matrixType = 2` (Interna) e `report: {}` (a Voalle não aceita relato na abertura).
 
@@ -636,7 +665,7 @@ Com a demanda já na Voalle, aberta automaticamente ou manualmente, o sistema ma
 | Ação no sistema | O que acontece na Voalle |
 |---|---|
 | Alguém **assume** a demanda, ou a triagem troca o responsável | O novo responsável (pelo CPF) passa a ser o **responsável** da solicitação |
-| **Triagem** | Se a categoria tiver **código de matriz da Voalle** (*Cadastros > Categorias*), o sistema aplica a matriz pela **"Realiza manutenção em solicitação"** (`solicitationmaintenance`), e a Voalle recalcula **tipo, SLA, prazo e GUT**. Vale a matriz do **nível mais específico** que tiver código: **item**, depois **subcategoria**, depois **categoria**. O relato da manutenção leva responsável, categoria completa, peso e prazo digitado. A matriz só é reaplicada quando muda. Sem matriz em nenhum nível, vai um **relato** "TRIAGEM" com essas informações |
+| **Triagem** | Se a categoria tiver **código de matriz da Voalle** (*Administração > Categorias*), o sistema aplica a matriz pela **"Realiza manutenção em solicitação"** (`solicitationmaintenance`), e a Voalle recalcula **tipo, SLA, prazo e GUT**. Vale a matriz do **nível mais específico** que tiver código: **item**, depois **subcategoria**, depois **categoria**. O relato da manutenção leva responsável, categoria completa, peso e prazo digitado. A matriz só é reaplicada quando muda. Sem matriz em nenhum nível, vai um **relato** "TRIAGEM" com essas informações |
 | **Comentário** (de qualquer lado) | **Relato** "COMENTÁRIO" com o texto (e a quantidade de imagens) |
 | **Andamento** comum | **Relato** "ANDAMENTO – status" com a mensagem e, se mudou, o novo prazo |
 | Andamento **Encaminhada ao suporte** | **Relato** "ENCAMINHADO AO SUPORTE DE TERCEIROS", mostrando que passou por suporte de terceiros |
@@ -665,7 +694,7 @@ Se a Voalle recusar com uma destas mensagens, o ajuste é no ERP ou no cadastro,
 
 | Mensagem | O que verificar |
 |---|---|
-| *O CPF ... não foi encontrado na Voalle* | Corrija o CPF em *Cadastros > Usuários*, ou cadastre a pessoa na Voalle. |
+| *O CPF ... não foi encontrado na Voalle* | Corrija o CPF em *Administração > Usuários*, ou cadastre a pessoa na Voalle. |
 | *Solicitante inválido para esta solicitação.* | No tipo de solicitação, ative **"Força Solicitante Interno"** (*Serviço / Cadastros / Solicitações – Tipos → Parâmetros → aba Abertura de Solicitação*) e confira se a pessoa é colaborador. |
 | *Usuário não pode atender este tipo de solicitação* | O **usuário integrador** precisa fazer parte da equipe de destino do tipo. |
 | *Responsável não encontrado* / *ACT_AS_UNRESOLVED* | A pessoa do responsável precisa ter **usuário de sistema ativo** vinculado na Voalle. |
@@ -678,7 +707,7 @@ Para **desativar** a integração, deixe `VOALLE_BASE_URL` vazio. O bloco Voalle
 
 ## 8. Cadastros
 
-Tela **Cadastros** (só admin), em `/admin`. O admin gerencia os cadastros de **todas** as equipes, mas só vê as demandas da própria.
+Telas de cadastro do menu **Administração** (só admin), em `/admin/...`. O admin gerencia os cadastros de **todas** as equipes, mas só vê as demandas da própria.
 
 - **Usuários:** criar e editar na própria linha:
   - nome, e-mail;
@@ -722,7 +751,7 @@ Tela **Cadastros** (só admin), em `/admin`. O admin gerencia os cadastros de **
   - **Verificação Técnica:** TV, Totem, LEDs, PC, Periféricos, Impressora.
   - **Sistemas Internos:** Implementação, Ajustes, Problemas.
 
-  O script só **insere o que falta**: o que for renomeado, desativado, excluído ou ganhar matriz em *Cadastros > Categorias* não é desfeito.
+  O script só **insere o que falta**: o que for renomeado, desativado, excluído ou ganhar matriz em *Administração > Categorias* não é desfeito.
 
   **Excluir categoria:** cada linha do cadastro tem o botão de lixeira (ao lado de *Salvar*), só para o administrador. A confirmação diz o que vai junto: excluir uma categoria leva as **subcategorias e itens** dela; excluir uma subcategoria leva os itens. A categoria **não é apagada do banco**: fica marcada (`categorias.excluida_em`, e inativa) e some do cadastro, da triagem e da planilha de matrizes. As demandas que já a usaram (inclusive na lixeira) continuam mostrando o nome no histórico, e a carga inicial não a recria. O nome fica livre para cadastrar uma categoria nova. Não há como restaurar pela tela: para só esconder da triagem, desmarque **Ativo**.
 
@@ -744,7 +773,7 @@ Tela **Cadastros** (só admin), em `/admin`. O admin gerencia os cadastros de **
   - **Sem código**: a triagem usa o código do nível acima, se houver.
 
   Os dados vêm de `voalle_logs` (operação `manutencao_matriz`); a tela não mostra demandas. O botão vira **Atualizar verificação** para conferir de novo depois de novas triagens. Categorias inativas não são verificadas.
-- **Administrador inicial:** criado com `ADMIN_NOME`, `ADMIN_EMAIL`, `ADMIN_SENHA` e `ADMIN_CPF` do `.env`, na equipe Sistemas (T.I), **só na primeira instalação**, quando ainda não existe nenhum administrador. Depois disso, os administradores são gerenciados em *Cadastros > Usuários*: o `.env` não recria ninguém, mesmo que o admin inicial seja renomeado, tenha o e-mail trocado ou seja excluído.
+- **Administrador inicial:** criado com `ADMIN_NOME`, `ADMIN_EMAIL`, `ADMIN_SENHA` e `ADMIN_CPF` do `.env`, na equipe Sistemas (T.I), **só na primeira instalação**, quando ainda não existe nenhum administrador. Depois disso, os administradores são gerenciados em *Administração > Usuários*: o `.env` não recria ninguém, mesmo que o admin inicial seja renomeado, tenha o e-mail trocado ou seja excluído.
 
 O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplica nada nem altera o que já existe.
 
@@ -789,7 +818,9 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │   ├── local.js               # npm run local (PostgreSQL embutido + sistema)
 │   ├── exportar-categorias.js # Planilha das categorias para preencher as matrizes da Voalle
 │   ├── importar-matrizes.js   # Importa os códigos de matriz/tipo da planilha
-│   ├── backup-vm.sh           # Backup diário no servidor: banco, anexos e .env (cron às 2h)
+│   ├── backup.js              # Gera o backup .zip (banco + imagens); usado pelo backup diário
+│   ├── restaurar.js           # Confere/restaura um backup .zip pela linha de comando
+│   ├── backup-vm.sh           # Backup diário no servidor: o .zip e o .env (cron às 2h)
 │   ├── baixar-backups.ps1     # Baixa os backups do servidor para o PC (Agendador do Windows)
 │   └── check.js               # npm run check (verificação sem banco)
 ├── src/
@@ -808,7 +839,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │   │   ├── notificacoes.js    # Central de notificações
 │   │   ├── organizacao.js     # Organização pessoal (quadro privado estilo Trello)
 │   │   ├── anexos.js          # Entrega das imagens (com checagem de acesso)
-│   │   └── admin.js           # Cadastros
+│   │   └── admin.js           # Administração: cadastros, Servidor e Backup
 │   └── services/
 │       ├── demandas.js        # Consultas de demandas, equipe, categorias
 │       ├── eventos.js         # Histórico (gera as notificações)
@@ -816,6 +847,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │       ├── anexos.js          # Upload e validação das imagens
 │       ├── email.js           # E-mails automáticos
 │       ├── prazos.js          # Avisos de prazo (verificação a cada 30 min)
+│       ├── backup.js          # Backup .zip: gerar, conferir e restaurar (banco + imagens)
 │       ├── saude.js           # Saúde do servidor: medições, previsão e alertas aos admins (a cada hora)
 │       ├── dashboards.js      # Métricas dos dashboards
 │       ├── graficos.js        # Gráficos em SVG (linhas e colunas)
@@ -824,6 +856,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │       └── voalle-fluxo.js    # Regras: CPF, descrição, responsável, relatos
 ├── views/                     # Telas EJS (partials/, admin/)
 ├── public/                    # CSS (tema Material), JS do navegador (app.js: menu e carregamento; kanban.js; graficos.js; organizacao.js) e img/icone.png
+├── backups/                   # Cópias feitas antes de restaurar (fora do Git; no Docker é o volume "backups")
 └── uploads/                   # Imagens anexadas (fora do Git; no Docker é o volume "anexos")
 ```
 
@@ -871,7 +904,7 @@ Tipos de evento aceitos: `abertura`, `triagem`, `assumir`, `andamento`, `comenta
 
 Tudo roda em dois contêineres ([docker-compose.yml](docker-compose.yml)):
 - **`db`**: PostgreSQL 17, com os dados no volume `pedidos-sistemas_dados_banco`;
-- as imagens anexadas ficam no volume `pedidos-sistemas_anexos`;
+- as imagens anexadas ficam no volume `pedidos-sistemas_anexos`, e as cópias feitas antes de restaurar um backup, no `pedidos-sistemas_backups`;
 - **`app`**: o sistema ([Dockerfile](Dockerfile)). A cada início, aplica o esquema e o seed, sem duplicar nada.
 
 Pré-requisito: **Docker Desktop** aberto. No `.env`, defina `POSTGRES_PASSWORD` **antes** da primeira subida (veja a seção 12).
@@ -883,9 +916,8 @@ Pré-requisito: **Docker Desktop** aberto. No `.env`, defina `POSTGRES_PASSWORD`
 | Reiniciar só o sistema | `docker compose restart app` |
 | Ver o que está rodando | `docker compose ps` |
 | Ver os logs (e os e-mails simulados) | `docker compose logs -f app` |
-| Backup do banco | `docker compose exec -T db pg_dump -U pedidos -Fc -f /tmp/backup.dump mi_pedidos` e depois `docker compose cp db:/tmp/backup.dump .\backup.dump` (não use `>` no PowerShell: grava o arquivo em UTF-16 e o backup não restaura) |
-| Backup das imagens | `docker compose cp app:/app/uploads ./backup-uploads` |
-| Restaurar backup (banco vazio) | `docker compose cp .\backup.dump db:/tmp/backup.dump` e `docker compose exec -T db pg_restore -U pedidos -d mi_pedidos --no-owner /tmp/backup.dump` (num banco com dados, acrescente `--clean --if-exists`) |
+| Backup (banco + imagens, .zip) | Pela tela *Administração > Backup*, ou `docker compose exec app node scripts/backup.js /tmp/backup.zip` e `docker compose cp app:/tmp/backup.zip .\backup.zip` (não use `>` no PowerShell: estraga arquivos binários) |
+| Restaurar backup | Pela tela *Administração > Backup*, ou `docker compose cp .\backup.zip app:/tmp/backup.zip` e `docker compose exec app node scripts/restaurar.js /tmp/backup.zip --confirmar` (seção 3.8) |
 | ⚠️ Apagar **tudo**, inclusive o banco | `docker compose down -v` |
 
 Também dá para ligar, desligar e ver os logs pela tela do **Docker Desktop** (grupo *pedidos-sistemas*).
@@ -998,7 +1030,7 @@ New-NetFirewallRule -DisplayName "Mais System (porta 4000)" -Direction Inbound -
 - `docker compose logs app`: sem erro; mostra `Na rede: http://IP:4000`.
 - `docker compose logs atualizador`: `Atualizador iniciado: ramo 'main' ... Versão atual: X, commit Y.`
 - Abra `http://IP-DO-PC-NOVO:4000` em outro computador e entre (com o admin do `.env` ou, se trouxe os dados, com os usuários de sempre).
-- Se a Voalle estiver configurada: em *Cadastros > Categorias*, *Verificar vínculos* confirma que a API responde.
+- Se a Voalle estiver configurada: em *Administração > Categorias*, *Verificar vínculos* confirma que a API responde.
 
 *8. Testar a atualização automática*: daqui, faça um commit e `git push` no `main`. No PC novo, `docker compose logs -f atualizador` mostra em até 2 minutos `Versão nova no GitHub` → build → `Atualizado: versão X`.
 
@@ -1079,7 +1111,7 @@ npm run dev                 # desenvolvimento (reinicia ao salvar)
 Acesse `http://localhost:4000` e entre com o `ADMIN_EMAIL` e o `ADMIN_SENHA` do `.env`.
 
 ### Colocar em uso (passo 11 do roteiro)
-1. Em **Cadastros > Usuários**, crie os atendentes (Jeff e Vann, perfil *Atendente*) e os solicitantes de cada setor.
+1. Em **Administração > Usuários**, crie os atendentes (Jeff e Vann, perfil *Atendente*) e os solicitantes de cada setor.
 2. Cadastre as categorias e subcategorias oficiais.
 3. Configure o SMTP real e `APP_URL` com o endereço do servidor interno.
 4. Atrás de HTTPS, use `COOKIE_SECURE=true`.
@@ -1124,7 +1156,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | `ALERTA_PREVISAO_DIAS` | Avisa se, no ritmo atual, o disco chega ao limite crítico em até N dias (padrão 60) |
 | `BACKUP_DESTINO` | Pasta do servidor onde `scripts/backup-vm.sh` grava o backup diário (padrão `/var/backups/mais-system`). Não é lida pelo sistema, só pelo script ([docs/INSTALACAO.md](docs/INSTALACAO.md), parte I) |
 | `BACKUP_DONO` | Usuário do Linux que vira dono da pasta de backups, para o PC baixar por SSH (vazio = fica com o root) |
-| `BACKUP_DIAS` | Dias de backup guardados no servidor (padrão 30) |
+| `BACKUP_DIAS` | Dias de backup guardados no servidor (padrão 30). Vale também para as cópias feitas antes de restaurar (tela *Administração > Backup*) |
 | `COMPOSE_PROFILES` | `atualizacao` liga o **atualizador automático** pelo GitHub (só no servidor; seção 11). Vazio = desligado |
 | `ATUALIZAR_INTERVALO` | Segundos entre as consultas ao GitHub (padrão 120) |
 | `ATUALIZAR_RAMO` | Ramo acompanhado (padrão `main`) |
@@ -1183,6 +1215,11 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | GET/POST | `/admin/setores`, `/admin/setores/:id` | admin | Setores |
 | GET/POST | `/admin/categorias`, `/admin/categorias/:id` | admin | Categorias (`?verificar=1` mostra a situação dos códigos de matriz na Voalle) |
 | GET/POST | `/admin/andamentos`, `/admin/andamentos/:id` | admin | Tipos de andamento |
+| GET | `/admin/servidor` · POST `/admin/servidor/verificar` | admin | Saúde do servidor / medir agora |
+| GET | `/admin/backup` | admin | Tela de backup (seção 3.8) |
+| GET | `/admin/backup/baixar` | admin | Gera e baixa o backup .zip |
+| GET | `/admin/backup/copias/:nome` | admin | Baixa uma cópia feita antes de restaurar |
+| POST | `/admin/backup/restaurar` | admin | Restaura um .zip (multipart: `arquivo` + `confirmacao=RESTAURAR`; CSRF no cabeçalho `x-csrf-token`). Responde JSON; com sucesso, encerra todas as sessões e manda para `/login?restaurado=1` |
 | POST | `/demandas/:id/excluir` | admin da equipe destino | Move para a lixeira (`motivo` + `confirmacao` = nº da demanda) |
 | GET | `/painel/excluidas` | atendente/admin | Lixeira e excluídas definitivamente da equipe (`/admin/excluidas` redireciona para cá) |
 | GET | `/organizacao` | todos | Organização pessoal (cria as listas iniciais no primeiro acesso) |
@@ -1335,6 +1372,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 04/12/2026 | 1.39.0 | **Área Administração e backup em .zip:** o menu *Administração* reúne os cadastros, *Servidor* e a nova tela **Backup** (seção 3.8). *Baixar backup agora* gera um único **.zip** (manifesto + banco + imagens); *Restaurar de um arquivo* lê esse .zip, confere, guarda uma cópia do estado atual, restaura o banco numa transação só, troca as imagens e encerra as sessões. Novos `scripts/backup.js` e `scripts/restaurar.js`; o backup diário (`scripts/backup-vm.sh`) passa a gravar `backup-AAAA-MM-DD.zip` + `env-AAAA-MM-DD`. Imagem Docker com `postgresql17-client`, `zip` e `unzip`; novo volume `backups`. Página de erro não falha mais quando o erro acontece antes de carregar o usuário. |
 | 04/12/2026 | 1.38.2 | **Backup manual:** `scripts/baixar-backups.ps1` sempre baixa de novo os arquivos do dia, para trazer um backup gerado à mão no servidor (que substitui o do dia com o mesmo nome). Passo a passo de backup na hora em [docs/INSTALACAO.md](docs/INSTALACAO.md), parte I.6. |
 | 04/12/2026 | 1.38.1 | **Correção do download dos backups:** pelo Agendador de Tarefas, o `ssh` do Windows ficava esperando entrada e a tarefa não terminava. `scripts/baixar-backups.ps1` passa a usar sempre o OpenSSH do Windows, com `-n`, e o log aponta só os backups diários (ignora arquivos renomeados). |
 | 04/12/2026 | 1.38.0 | **Backup diário com cópia no PC:** `scripts/backup-vm.sh` gera no servidor, todo dia às 2h (cron), o backup do banco (`.dump`), das imagens anexadas (`.tgz`) e uma cópia do `.env`, guardando `BACKUP_DIAS` dias (variáveis novas `BACKUP_DESTINO`, `BACKUP_DONO`, `BACKUP_DIAS`). `scripts/baixar-backups.ps1`, agendado no Windows, baixa por SSH (chave sem senha, restrita) os arquivos novos para `Documentos\GitHub\Backups\Mais System` e guarda 90 dias. Passo a passo em [docs/INSTALACAO.md](docs/INSTALACAO.md), parte I; ESPECIFICACAO-VM e OPERACAO-VM passam a usar o script do projeto. |

@@ -35,7 +35,7 @@ Set-Location $Destino
 $novos = 0
 foreach ($nome in $lista) {
   $nome = "$nome".Trim()
-  if ($nome -notmatch '^(banco|anexos|env)-\d{4}-\d{2}-\d{2}(\.dump|\.tgz)?$') { continue }
+  if ($nome -notmatch '^(backup|banco|anexos|env)-\d{4}-\d{2}-\d{2}(\.zip|\.dump|\.tgz)?$') { continue }
   # Os de hoje sempre baixam de novo: um backup manual no servidor substitui o do dia com o mesmo nome
   if ((Test-Path $nome) -and ($nome -notmatch (Get-Date -Format 'yyyy-MM-dd'))) { continue }
   $null | & $scp -p @opcoes "${Usuario}@${Servidor}:$Remoto/$nome" "$nome.parcial"
@@ -50,8 +50,8 @@ foreach ($nome in $lista) {
 
 $limite = (Get-Date).AddDays(-$Dias)
 Get-ChildItem $Destino -File |
-  Where-Object { $_.Name -match '^(banco|anexos|env)-' -and $_.LastWriteTime -lt $limite } |
+  Where-Object { $_.Name -match '^(backup|banco|anexos|env)-' -and $_.LastWriteTime -lt $limite } |
   Remove-Item
 
-$ultimo = Get-ChildItem $Destino -File | Where-Object { $_.Name -match '^banco-\d{4}-\d{2}-\d{2}\.dump$' } | Sort-Object Name | Select-Object -Last 1
-Write-Registro "ok: $novos arquivo(s) novo(s); backup do banco mais recente: $($ultimo.Name)"
+$ultimo = Get-ChildItem $Destino -File | Where-Object { $_.Name -match '^backup-\d{4}-\d{2}-\d{2}\.zip$' } | Sort-Object Name | Select-Object -Last 1
+Write-Registro "ok: $novos arquivo(s) novo(s); backup mais recente: $($ultimo.Name)"

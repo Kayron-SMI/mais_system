@@ -1,0 +1,89 @@
+<%- include('../partials/header') %>
+<%
+  const tamanho = function (b) {
+    return b >= 1024 ** 3 ? (b / 1024 ** 3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' GB'
+      : b >= 1024 ** 2 ? (b / 1024 ** 2).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB'
+      : Math.max(1, Math.round(b / 1024)).toLocaleString('pt-BR') + ' KB';
+  };
+%>
+<h1><span class="material-symbols-outlined">backup</span> Backup</h1>
+
+<% if (!disponivel) { %>
+<div class="aviso alerta" role="status">
+  <span class="material-symbols-outlined">warning</span>
+  <span><strong>Indisponível neste modo.</strong> Baixar e restaurar pela tela só funciona com o sistema rodando no Docker (onde ficam as ferramentas do banco).</span>
+</div>
+<% } %>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">download</span> Baixar backup</h2>
+  <p>Gera agora um arquivo <strong>.zip</strong> com tudo o que o sistema guarda: demandas, histórico, usuários, cadastros, notificações e as <strong>imagens anexadas</strong>. É o mesmo arquivo que se usa para restaurar, aqui ou em outra máquina.</p>
+  <p class="dica">Não leva o <code>.env</code> (senhas da Voalle, do e-mail e do banco): ele fica no servidor e entra no backup diário automático. Guarde o .zip em local seguro: ele tem CPFs e dados das demandas.</p>
+  <% if (disponivel) { %>
+    <a class="botao" href="/admin/backup/baixar" download><span class="material-symbols-outlined">download</span>Baixar backup agora</a>
+    <p class="dica">Pode levar alguns segundos até o download começar.</p>
+  <% } %>
+</section>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">settings_backup_restore</span> Restaurar backup</h2>
+  <p>Substitui <strong>todos os dados atuais</strong> pelos do arquivo: o que foi feito depois daquele backup se perde. Todos os usuários saem do sistema e entram de novo.</p>
+  <p class="dica">Antes de restaurar, o sistema guarda sozinho uma cópia do estado atual (lista abaixo). O banco é restaurado de uma vez só: se algo falhar, nada muda. Aceita backups desta versão (<%= versao %>) ou de versões anteriores.</p>
+  <% if (disponivel) { %>
+    <button type="button" class="botao secundario" data-abrir-dialogo="dlg-restaurar"><span class="material-symbols-outlined">upload_file</span>Restaurar de um arquivo…</button>
+  <% } %>
+</section>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">history</span> Cópias feitas antes de restaurar</h2>
+  <% if (!copias.length) { %>
+    <p class="vazio">Nenhuma restauração feita ainda.</p>
+  <% } else { %>
+  <div class="tabela-rolagem">
+  <table class="tabela">
+    <thead><tr><th>Arquivo</th><th>Feita em</th><th>Tamanho</th><th><span class="sr-only">Ações</span></th></tr></thead>
+    <tbody>
+    <% copias.forEach(function (c) { %>
+      <tr>
+        <td><%= c.nome %></td>
+        <td><%= fmtDataHora(c.criado_em) %></td>
+        <td><%= tamanho(c.bytes) %></td>
+        <td><a class="botao-texto" href="/admin/backup/copias/<%= encodeURIComponent(c.nome) %>" download><span class="material-symbols-outlined">download</span>Baixar</a></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <% } %>
+  <p class="dica">Ficam guardadas por <%= dias %> dias. Para desfazer uma restauração, baixe a cópia e restaure-a.</p>
+</section>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">schedule</span> Backup diário automático</h2>
+  <p>No servidor, todo dia às 2h, é gerado o mesmo .zip (mais uma cópia do <code>.env</code>), e o PC do administrador baixa uma cópia. Configuração e conferência: <code>docs/INSTALACAO.md</code>, parte I.</p>
+</section>
+
+<% if (disponivel) { %>
+<dialog class="dialogo" id="dlg-restaurar" aria-labelledby="dlg-restaurar-titulo">
+  <form method="post" action="/admin/backup/restaurar" enctype="multipart/form-data" class="dialogo-corpo" data-restaurar-backup>
+    <%- include('../partials/csrf') %>
+    <h2 id="dlg-restaurar-titulo"><span class="material-symbols-outlined">settings_backup_restore</span>Restaurar backup</h2>
+    <div class="aviso alerta">
+      <span class="material-symbols-outlined">warning</span>
+      <span>Todos os dados atuais serão substituídos pelos do arquivo. Avise a equipe antes: quem estiver usando o sistema vai sair.</span>
+    </div>
+    <div class="aviso erro" role="alert" data-erro-restaurar hidden><span class="material-symbols-outlined">error</span><span></span></div>
+    <label>Arquivo do backup (.zip) <input type="file" name="arquivo" accept=".zip,application/zip" required></label>
+    <label>Para confirmar, digite <strong>RESTAURAR</strong>
+      <input name="confirmacao" autocomplete="off" required pattern="[Rr][Ee][Ss][Tt][Aa][Uu][Rr][Aa][Rr]" title="Digite RESTAURAR">
+    </label>
+    <p class="dica" data-progresso-restaurar hidden>Enviando e restaurando… não feche esta página. Com muitas imagens, pode levar alguns minutos.</p>
+    <div class="dialogo-acoes">
+      <button class="botao"><span class="material-symbols-outlined">settings_backup_restore</span>Restaurar</button>
+      <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+    </div>
+  </form>
+</dialog>
+<% } %>
+<script src="/js/backup.js"></script>
+<%- include('../partials/footer') %>

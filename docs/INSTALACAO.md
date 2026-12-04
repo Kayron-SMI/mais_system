@@ -30,8 +30,8 @@ O sistema tem **quatro partes**. Mudar de máquina é levar cada uma delas:
 |---|---|---|
 | **Código** | GitHub: `https://github.com/Kayron-SMI/mais_system.git` | `git clone` (nunca ZIP, veja a parte B) |
 | **Configuração e senhas** (`.env`) | Arquivo `.env` na pasta do projeto. **Não** está no GitHub | Copiado à mão (SFTP, pendrive, pasta de rede). Nunca por e-mail ou chat |
-| **Banco de dados** (demandas, usuários, histórico) | Volume Docker `pedidos-sistemas_dados_banco` | Backup (`.dump`) na antiga e restauração na nova (parte E) |
-| **Imagens anexadas** (prints) | Volume Docker `pedidos-sistemas_anexos` | Cópia da pasta `/app/uploads` (parte E) |
+| **Banco de dados** (demandas, usuários, histórico) | Volume Docker `pedidos-sistemas_dados_banco` | Juntos, num único **backup `.zip`**: gerado na antiga (*Administração > Backup > Baixar backup agora*) e restaurado na nova (parte E) |
+| **Imagens anexadas** (prints) | Volume Docker `pedidos-sistemas_anexos` | (mesmo `.zip` acima) |
 
 **Como o sistema roda:** pelo Docker, em dois contêineres.
 - `db`: o banco PostgreSQL.
@@ -43,7 +43,7 @@ Não é preciso instalar Node.js nem PostgreSQL na máquina para rodar o sistema
 - cria ou atualiza as tabelas sozinho (aplica `db/schema.sql`);
 - cria o primeiro administrador (`ADMIN_EMAIL`/`ADMIN_SENHA` do `.env`), **só se o banco estiver vazio**.
 
-**Por isso a ordem importa na migração:** restaure o backup **antes** de ligar o sistema pela primeira vez na máquina nova (parte E). Se o sistema ligar antes, ele cria um banco novo, e o backup não entra limpo por cima.
+**Na migração:** ligue o sistema na máquina nova (ele cria um banco vazio) e **depois** restaure o `.zip` (parte E). A restauração apaga o banco novo e põe o do backup no lugar, com as imagens. Só o formato antigo de backup (`.dump`, antes da v1.39.0) exigia restaurar antes de ligar (parte E.5).
 
 **Nomes que não mudam:** o projeto Docker se chama sempre `pedidos-sistemas` (definido no `docker-compose.yml`), qualquer que seja o nome da pasta. O banco se chama `mi_pedidos` e o usuário do banco é `pedidos`.
 
@@ -61,12 +61,12 @@ Cada regra abaixo veio de um erro real da migração de 04/12/2026.
    - O Windows termina as linhas com um caractere a mais (`\r`), e o Linux não entende.
    - Os sintomas foram `$'\r': command not found` e uma pasta chamada `mais_system$'\r'`.
 3. **Instale o Docker pelo script oficial (`get.docker.com`), não pelos pacotes do Ubuntu.** O pacote `docker-compose-plugin` não existe no repositório padrão do Ubuntu.
-4. **Para fazer backup do banco, gere o arquivo dentro do contêiner e copie com `docker compose cp`.**
-   - No Windows, o `>` do PowerShell estraga o arquivo: ele converte o conteúdo para outro formato.
+4. **Faça o backup pelo próprio sistema: o `.zip` de *Administração > Backup*.** Pela linha de comando no Windows, gere o arquivo **dentro do contêiner** e copie com `docker compose cp`.
+   - O `>` do PowerShell estraga arquivos binários: ele converte o conteúdo para outro formato.
    - Na restauração apareceu `invalid byte sequence for encoding "UTF8": 0xff`.
-5. **Use backup no formato `-Fc` (`.dump`), não `.sql` de texto.** O `.dump` é restaurado com `pg_restore`, que respeita a ordem das tabelas.
-6. **O `pg_restore` roda dentro do contêiner `db`.** O arquivo precisa ser copiado para dentro antes, com `docker compose cp`. Se não for, aparece `could not open input file`.
-7. **Restaure o banco antes de ligar o sistema na máquina nova.** Se o sistema já ligou, siga a [parte E.6](#e6-se-o-sistema-já-tinha-sido-ligado-na-máquina-nova).
+5. **Não use backup `.sql` de texto.** O `.zip` leva o banco no formato `-Fc`, restaurado com `pg_restore`, que respeita a ordem das tabelas.
+6. **Comandos de restauração rodam dentro do contêiner.** O arquivo precisa ser copiado para dentro antes, com `docker compose cp`. Se não for, aparece `could not open input file` ou *arquivo não encontrado*.
+7. **Com o `.zip`, restaure depois de ligar o sistema** (parte E.3): a restauração limpa o banco antes. Backup antigo em `.dump`: [parte E.5](#e5-backup-no-formato-antigo-dump-antes-da-v1390).
 8. **Pare o sistema (`docker compose stop app`) antes de apagar ou recriar o banco.** Se não parar, aparece `terminating connection due to administrator command` e o app fica reiniciando.
 9. **A máquina nova precisa de uma versão do código igual ou mais nova que a da máquina antiga.** Com código mais antigo que o banco, o sistema não liga (ex.: `check constraint "eventos_tipo_check" ... is violated`).
 10. **Ajuste o `APP_URL` do `.env` para o endereço da máquina nova.** É o endereço que aparece nos links dos e-mails.
@@ -144,7 +144,7 @@ docker compose ps
 
 - **Conferir:** `db` aparece como `healthy` e `app` como `Up`.
 - Abra http://localhost:4000 e entre com o `ADMIN_EMAIL`/`ADMIN_SENHA` do `.env`.
-- Se for usar os dados da produção, faça a [parte E](#parte-e--levar-os-dados-de-uma-máquina-para-outra) **antes** deste passo.
+- Se for usar os dados da produção, restaure o backup `.zip` agora ([parte E.3](#e3-na-máquina-nova-ligar-e-restaurar)).
 
 ### C.5 Ligar e desligar
 
@@ -240,7 +240,7 @@ grep -E '^(APP_URL|PORTA_EXTERNA|COMPOSE_PROFILES)=' .env
 
 ### D.4 Trazer os dados (se for migração)
 
-Faça a [parte E](#parte-e--levar-os-dados-de-uma-máquina-para-outra) **agora, antes de subir**. Se for uma instalação nova, sem dados, pule para D.5.
+Gere o backup `.zip` na máquina antiga e traga para cá ([partes E.1 e E.2](#parte-e--levar-os-dados-de-uma-máquina-para-outra)). Ele é restaurado **depois** de subir (D.5 e, em seguida, E.3). Se for uma instalação nova, sem dados, pule para D.5.
 
 ### D.5 Subir
 
@@ -280,75 +280,75 @@ O Docker abre a porta por conta própria na maioria dos casos. Se outro PC não 
 
 ## Parte E – Levar os dados de uma máquina para outra
 
-### E.1 Na máquina antiga: gerar os arquivos
+Os dados (banco + imagens) vão num **único arquivo `.zip`**, o backup do próprio sistema. O `.env` vai à parte (parte D.3).
 
-Os comandos são os mesmos no **Windows (PowerShell)** e no **Linux**, rodados na pasta do projeto:
+### E.1 Na máquina antiga: gerar o backup
+
+**Pela tela (recomendado):** entre como administrador, abra *Administração > Backup* e clique em **Baixar backup agora**. O navegador baixa `mais-system-backup-AAAA-MM-DD-HHmm.zip`.
+
+**Ou pelo terminal**, na pasta do projeto (Windows ou Linux):
 
 ```bash
-docker compose exec -T db pg_dump -U pedidos -Fc -f /tmp/mais-system.dump mi_pedidos
-docker compose cp db:/tmp/mais-system.dump ./mais-system.dump
-docker compose exec -T db rm /tmp/mais-system.dump
-docker compose cp app:/app/uploads ./mais-system-uploads
+docker compose exec app node scripts/backup.js /tmp/backup.zip
+docker compose cp app:/tmp/backup.zip ./backup.zip
+docker compose exec app rm /tmp/backup.zip
 ```
 
-Isso cria na pasta do projeto:
-- `mais-system.dump`: o banco inteiro (demandas, usuários, histórico, configurações).
-- `mais-system-uploads/`: a pasta com as imagens anexadas.
+Ou use o backup diário mais recente (`backup-AAAA-MM-DD.zip`, parte I): ele é o mesmo arquivo.
 
-**Conferir:** o `.dump` tem tamanho maior que zero (algumas centenas de KB ou mais).
+**Conferir:** o `.zip` tem tamanho maior que zero. Dentro dele: `manifesto.json`, `banco.dump` e a pasta `anexos/`.
 
-> **Não** use `docker compose exec ... pg_dump ... > arquivo` no PowerShell do Windows: o arquivo sai estragado (regra 4 da parte B). No Linux funciona, mas o método acima serve nos dois.
+> Máquina antiga com versão anterior à 1.39.0 (sem a tela *Backup*)? Rode `git pull` e `docker compose up -d --build` nela antes, ou use o formato antigo (parte E.5).
 
-**Anote a versão da máquina antiga** (`git log -1 --oneline`). A nova precisa estar na mesma versão ou numa mais nova.
+**Anote a versão da máquina antiga** (`git log -1 --oneline`). A nova precisa estar na mesma versão ou numa mais nova: o sistema recusa backup de versão mais nova que a dele.
 
 ### E.2 Levar para a máquina nova
 
-Copie também o `.env` (parte D.3).
+Copie o `.zip` e o `.env` (parte D.3).
 
 | Da / para | Como |
 |---|---|
-| Windows → VM Linux | MobaXterm, painel SFTP: arraste os arquivos para a pasta pessoal da VM (ex.: `/home/sistema/`). Para a pasta `mais-system-uploads`, arraste a pasta inteira |
-| Linux → Linux | `scp -r mais-system.dump mais-system-uploads .env usuario@IP-NOVO:~/` |
+| Windows → VM Linux | MobaXterm, painel SFTP: arraste os arquivos para a pasta pessoal da VM (ex.: `/home/sistema/`) |
+| Linux → Linux | `scp backup.zip .env usuario@IP-NOVO:~/` |
 | Qualquer → qualquer | Pendrive ou pasta de rede interna |
+| Restaurar pela tela (E.3) | O `.zip` só precisa estar no PC de onde você abre o navegador |
 
-Nunca envie por e-mail, chat ou GitHub: o banco tem CPFs e o `.env` tem as senhas.
+Nunca envie por e-mail, chat ou GitHub: o backup tem CPFs e o `.env` tem as senhas.
 
-Depois, na máquina nova, mova os arquivos para a pasta do projeto:
+### E.3 Na máquina nova: ligar e restaurar
 
-```bash
-mv ~/mais-system.dump ~/mais-system-uploads /opt/mais-system/
-```
+Suba o sistema normalmente (parte C.4 ou D.5). Ele liga com o banco vazio e o administrador do `.env`. Depois, restaure:
 
-### E.3 Na máquina nova: restaurar o banco (antes de ligar o sistema)
+**Pela tela (recomendado):**
+1. Entre com o `ADMIN_EMAIL`/`ADMIN_SENHA` do `.env`.
+2. *Administração > Backup > Restaurar de um arquivo…*, escolha o `.zip`, digite **RESTAURAR** e confirme.
+3. Ao terminar, o sistema volta para o login: entre com **o seu usuário de sempre** (os usuários e senhas vêm do backup).
 
-```bash
-cd /opt/mais-system
-docker compose up -d --wait db
-docker compose cp ./mais-system.dump db:/tmp/mais-system.dump
-docker compose exec -T db pg_restore -U pedidos -d mi_pedidos --no-owner /tmp/mais-system.dump
-docker compose exec -T db rm /tmp/mais-system.dump
-```
-
-- A primeira linha liga **só o banco**. Como o `app` ainda não ligou, o banco está vazio e o backup entra limpo.
-- **Conferir:**
-  ```bash
-  docker compose exec -T db psql -U pedidos -d mi_pedidos -c "SELECT COUNT(*) FROM demandas;"
-  ```
-  O resultado deve ser o mesmo número de demandas da máquina antiga.
-
-### E.4 Ligar o sistema e restaurar os anexos
+**Ou pelo terminal**, na pasta do projeto:
 
 ```bash
-docker compose up -d --build
-docker compose cp ./mais-system-uploads/. app:/app/uploads
-docker compose exec -u root app chown -R node:node /app/uploads
+chmod 644 ~/backup.zip
+docker compose cp ~/backup.zip app:/tmp/backup.zip
+docker compose exec app node scripts/restaurar.js /tmp/backup.zip
+docker compose exec app node scripts/restaurar.js /tmp/backup.zip --confirmar
+docker compose exec -u root app rm -f /tmp/backup.zip
 ```
 
-O `chown` deixa as imagens legíveis para o sistema (ele roda como o usuário `node` dentro do contêiner).
+- O primeiro `restaurar.js` (sem `--confirmar`) só **confere** o arquivo e mostra versão, data e quantidades. O segundo restaura.
+- O `chmod 644` deixa o arquivo legível para o sistema (que roda como o usuário `node` dentro do contêiner).
+- No PowerShell, troque `~/backup.zip` por `.\backup.zip` e pule o `chmod`.
 
-### E.5 Conferir e limpar
+A restauração confere o arquivo, guarda uma cópia do estado atual, troca o banco **de uma vez só** (se falhar, nada muda), troca as imagens e encerra todas as sessões. Detalhes no README, seção 3.8.
 
-1. Abra o sistema e entre com **o seu usuário de sempre**. Os usuários e senhas vieram do backup. O `ADMIN_EMAIL` do `.env` **não** é recriado quando o banco já tem administrador.
+**Conferir:**
+```bash
+docker compose exec -T db psql -U pedidos -d mi_pedidos -c "SELECT COUNT(*) FROM demandas;"
+```
+O resultado deve ser o mesmo número de demandas da máquina antiga.
+
+### E.4 Conferir e limpar
+
+1. Abra o sistema e entre com **o seu usuário de sempre**. O `ADMIN_EMAIL` do `.env` **não** é recriado quando o banco já tem administrador.
 2. Abra uma demanda antiga com imagem anexada e veja se a imagem aparece.
 3. Na **máquina antiga**, desligue o sistema (os dados continuam lá, como segurança):
    ```bash
@@ -356,26 +356,42 @@ O `chown` deixa as imagens legíveis para o sistema (ele roda como o usuário `n
    ```
 4. Na máquina nova, quando tudo estiver certo, apague as cópias (têm dados pessoais):
    ```bash
-   rm -rf /opt/mais-system/mais-system.dump /opt/mais-system/mais-system-uploads
+   rm -f ~/backup.zip
    ```
    Guarde um backup em local seguro (pasta de rede, gestor da TI) antes de apagar, se ainda não houver backup diário configurado.
 
-### E.6 Se o sistema já tinha sido ligado na máquina nova
+### E.5 Backup no formato antigo (`.dump`, antes da v1.39.0)
 
-Se o `app` ligou antes da restauração, o banco já tem tabelas e um administrador novo. Restaurar por cima dá erros como `already exists`, `duplicate key` e `violates foreign key`. Nesse caso, apague o banco e restaure de novo:
+Até a v1.38.2, o backup eram arquivos separados: banco (`mais-system.dump` ou `banco-AAAA-MM-DD.dump`) e imagens (pasta `mais-system-uploads/` ou `anexos-AAAA-MM-DD.tgz`). Eles **não** são aceitos pela tela. Para restaurá-los:
+
+**Banco** (pare o sistema, recrie o banco vazio e restaure):
 
 ```bash
-cd /opt/mais-system
+docker compose up -d --wait db
 docker compose stop app
 docker compose exec -T db dropdb -U pedidos --if-exists mi_pedidos
 docker compose exec -T db createdb -U pedidos mi_pedidos
 docker compose cp ./mais-system.dump db:/tmp/mais-system.dump
 docker compose exec -T db pg_restore -U pedidos -d mi_pedidos --no-owner /tmp/mais-system.dump
 docker compose exec -T db rm /tmp/mais-system.dump
-docker compose up -d app
+docker compose up -d --build
 ```
 
 **Atenção:** o `dropdb` apaga tudo o que estiver no banco **desta máquina**. Use só na máquina nova, nunca na antiga.
+
+**Imagens**, com o sistema ligado:
+
+```bash
+# pasta mais-system-uploads/
+docker compose cp ./mais-system-uploads/. app:/app/uploads
+# ou arquivo anexos-AAAA-MM-DD.tgz
+docker compose cp ./anexos-AAAA-MM-DD.tgz app:/tmp/anexos.tgz
+docker compose exec -u root app sh -c 'tar xzf /tmp/anexos.tgz -C /app/uploads && rm /tmp/anexos.tgz'
+# nos dois casos
+docker compose exec -u root app chown -R node:node /app/uploads
+```
+
+Depois, gere um backup novo pela tela: dali em diante, use só o `.zip`.
 
 ---
 
@@ -394,8 +410,11 @@ Procure pela mensagem que apareceu no terminal.
 | `no configuration file provided: not found` | O comando foi rodado fora da pasta do projeto (onde está o `docker-compose.yml`) | `cd /opt/mais-system` (ou a pasta certa) e rode de novo. Para achar: `find ~ /opt -name docker-compose.yml 2>/dev/null` |
 | Projeto dentro de outra pasta (ex.: `mais_system/MI Systems/`) | Foi usado ZIP | Apague e baixe com `git clone` (parte D.2) |
 | `zip: command not found` (Git Bash), `Compress-Archive: ... 'Exclude'` (PowerShell) | Tentativa de levar o código por ZIP | Não use ZIP: o código vem do GitHub (`git clone`) |
-| `invalid byte sequence for encoding "UTF8": 0xff`, `invalid command \N` | Backup salvo com `>` no PowerShell (arquivo estragado) | Refaça o backup pelo método da parte E.1 |
-| `relation "..." already exists`, `duplicate key value`, `violates foreign key constraint` | Backup restaurado por cima de um banco que o sistema já tinha criado, ou backup em `.sql` de texto | Parte E.6, com backup `.dump` |
+| `invalid byte sequence for encoding "UTF8": 0xff`, `invalid command \N` | Backup salvo com `>` no PowerShell (arquivo estragado) | Refaça o backup pela tela ou pelo método da parte E.1 |
+| *O arquivo não é um .zip válido* / *não tem o manifesto do Mais System* | Arquivo errado, incompleto ou de outro programa | Baixe de novo o backup (*Administração > Backup*). Backup antigo em `.dump`: parte E.5 |
+| *O backup é da versão X, mais nova que a deste sistema* | A máquina que restaura está com código mais antigo | `git pull` e `docker compose up -d --build`, depois restaure de novo |
+| Tela *Backup* mostra *Indisponível neste modo* | Sistema rodando com `npm run local`, sem as ferramentas do banco | Use o Docker |
+| `relation "..." already exists`, `duplicate key value`, `violates foreign key constraint` | Backup `.dump` restaurado por cima de um banco que o sistema já tinha criado, ou backup em `.sql` de texto | Use o `.zip` (parte E.3). Com `.dump` antigo, parte E.5 |
 | `pg_restore: error: could not open input file` | O arquivo está na máquina, mas o `pg_restore` roda dentro do contêiner | `docker compose cp ./arquivo.dump db:/tmp/arquivo.dump` e use `/tmp/arquivo.dump` |
 | `terminating connection due to administrator command` nos logs e `app` reiniciando | O banco foi apagado ou recriado com o sistema ligado | Normalmente se resolve sozinho. Se não, `docker compose up -d`. Da próxima vez, `docker compose stop app` antes |
 | `check constraint "eventos_tipo_check" ... is violated by some row` e `app` `Restarting` | Código mais antigo que o banco, ou o erro da v1.37.0 (corrigido na v1.37.1) | `git pull` e `docker compose up -d --build` |
@@ -407,7 +426,7 @@ Procure pela mensagem que apareceu no terminal.
 | Login `admin`/`admin` não funciona | Esse login não existe | Use o `ADMIN_EMAIL`/`ADMIN_SENHA` do `.env` (banco novo) ou o seu usuário de sempre (banco restaurado) |
 | Links dos e-mails apontam para a máquina antiga | `APP_URL` antigo no `.env` | `sed -i 's|^APP_URL=.*|APP_URL=http://IP-NOVO:4000|' .env` e `docker compose up -d` |
 | Outro PC não abre o sistema, mas o `curl` na VM dá `200` | Firewall, ou `PORTA_EXTERNA=127.0.0.1:4000` | Parte D.6. Confira `grep PORTA_EXTERNA .env`: na VM tem que ser `4000` |
-| Imagens antigas aparecem quebradas | Os anexos não foram copiados | Parte E.1 (última linha) e E.4 |
+| Imagens antigas aparecem quebradas | Backup antigo sem as imagens, ou as imagens não foram copiadas | Restaure pelo `.zip` (leva as imagens). Formato antigo: parte E.5 |
 
 Mais problemas do dia a dia (atualização, disco, e-mail, Voalle) em [OPERACAO-VM.md, seção 9](OPERACAO-VM.md#9-problemas-comuns).
 
@@ -430,12 +449,12 @@ Mais problemas do dia a dia (atualização, disco, e-mail, Voalle) em [OPERACAO-
 4. **Na VM:**
    ```bash
    cd /opt/mais-system
-   docker compose exec -T db pg_dump -U pedidos -Fc mi_pedidos > ~/backup-$(date +%F).dump
+   sudo sh scripts/backup-vm.sh
    git pull
    docker compose up -d --build
    docker compose ps
    ```
-   - A primeira linha é o backup de segurança. No Linux o `>` funciona normalmente.
+   - A primeira linha é o backup de segurança (o mesmo `.zip` do backup diário, parte I.6).
    - **Conferir:** o `app` aparece como `Up` e o sistema abre.
    - Se der errado, volte a versão ([OPERACAO-VM.md, seção 5](OPERACAO-VM.md#5-voltar-para-uma-versão-anterior)).
 
@@ -457,24 +476,23 @@ Para testar sem risco nenhum, deixe `SMTP_HOST=` e `VOALLE_BASE_URL=` vazios no 
 
 **Na máquina antiga**
 - [ ] Anotei a versão (`git log -1 --oneline`)
-- [ ] Gerei `mais-system.dump` e `mais-system-uploads/` (parte E.1)
+- [ ] Gerei o backup `.zip` (parte E.1)
 - [ ] Copiei o `.env`
 
 **Na máquina nova**
 - [ ] Docker instalado pelo script oficial; `docker compose version` funciona (D.1)
 - [ ] Projeto baixado com `git clone`, na mesma versão ou mais nova (D.2)
 - [ ] `.env` no lugar, com `chmod 600`, `APP_URL` novo, `PORTA_EXTERNA` certo e `COMPOSE_PROFILES` vazio (D.3)
-- [ ] Banco restaurado **antes** de ligar o app; contagem de demandas confere (E.3)
 - [ ] Sistema ligado: `db` *healthy*, `app` *Up*, `curl` responde `200` (D.5)
-- [ ] Anexos copiados, com `chown` (E.4)
-- [ ] Login com usuário de sempre; demanda antiga com imagem abre (E.5)
+- [ ] Backup `.zip` restaurado (tela ou `restaurar.js`); contagem de demandas confere (E.3)
+- [ ] Login com usuário de sempre; demanda antiga com imagem abre (E.4)
 - [ ] Outro PC da rede abre o sistema (D.6)
 - [ ] Backup diário configurado e testado, com cópia chegando no PC (parte I)
 - [ ] Limite de logs do Docker configurado (D.7)
 
 **Depois**
 - [ ] Máquina antiga desligada (`docker compose down`, **sem** `-v`)
-- [ ] Cópias de `.dump`, anexos e `.env` apagadas dos lugares temporários (pendrive, Downloads, pasta pessoal)
+- [ ] Cópias do `.zip` e do `.env` apagadas dos lugares temporários (pendrive, Downloads, pasta pessoal)
 - [ ] Equipe avisada do endereço novo
 - [ ] Tarefa de download dos backups no PC apontando para a máquina nova (parte I.4)
 
@@ -486,16 +504,17 @@ Para testar sem risco nenhum, deixe `SMTP_HOST=` e `VOALLE_BASE_URL=` vazios no 
 
 | Quando | Onde | O que acontece |
 |---|---|---|
-| Todo dia às **2h** | VM | O `cron` roda [scripts/backup-vm.sh](../scripts/backup-vm.sh). Ele grava 3 arquivos na pasta `BACKUP_DESTINO` (na VM atual, `/home/sistema/backups`) e apaga os com mais de `BACKUP_DIAS` dias (padrão 30) |
+| Todo dia às **2h** | VM | O `cron` roda [scripts/backup-vm.sh](../scripts/backup-vm.sh). Ele grava 2 arquivos na pasta `BACKUP_DESTINO` (na VM atual, `/home/sistema/backups`) e apaga os com mais de `BACKUP_DIAS` dias (padrão 30) |
 | Todo dia às **9h**, ou assim que o PC ligar, se ele estava desligado nesse horário | PC | O Agendador de Tarefas roda [scripts/baixar-backups.ps1](../scripts/baixar-backups.ps1). Ele baixa os arquivos novos para `Documentos\GitHub\Backups\Mais System` e apaga os com mais de 90 dias |
 
-Os três arquivos de cada dia:
+Os dois arquivos de cada dia:
 
 | Arquivo | Conteúdo | Usado em |
 |---|---|---|
-| `banco-AAAA-MM-DD.dump` | Banco inteiro | Parte E.3 ou E.6 |
-| `anexos-AAAA-MM-DD.tgz` | Imagens anexadas | Parte I.7 |
+| `backup-AAAA-MM-DD.zip` | Banco inteiro + imagens anexadas: o mesmo `.zip` da tela *Administração > Backup* | Parte I.7 (tela ou E.3) |
 | `env-AAAA-MM-DD` | Cópia do `.env`, **com as senhas** | Renomeie para `.env` (parte D.3) |
+
+Backups feitos até a v1.38.2 vinham em `banco-AAAA-MM-DD.dump` + `anexos-AAAA-MM-DD.tgz` (restaurar pela parte E.5). Eles somem sozinhos depois de `BACKUP_DIAS` dias.
 
 Com isso, se a VM se perder, o PC tem tudo para remontar o sistema: o código vem do GitHub e o resto vem desses arquivos.
 
@@ -530,7 +549,7 @@ sudo sh scripts/backup-vm.sh
 sudo ls -l /home/sistema/backups
 ```
 
-**Conferir:** a última linha diz `ok:` com os tamanhos, e a pasta tem os 3 arquivos de hoje.
+**Conferir:** a última linha diz `ok:` com o tamanho, e a pasta tem `backup-` e `env-` com a data de hoje.
 
 Agende para todo dia às 2h. Troque o caminho do projeto, se for outro:
 
@@ -613,9 +632,9 @@ Get-ScheduledTaskInfo 'Mais System - baixar backups'
 |---|---|---|
 | VM | `sudo tail -5 /var/log/backup-mais-system.log` | Uma linha `ok:` por dia |
 | PC | Abrir `Documentos\GitHub\Backups\Mais System\baixar-backups.log` | Uma linha `ok:` por dia em que o PC foi ligado |
-| PC | Olhar a pasta `Backups\Mais System` | `banco-` com a data de ontem ou de hoje |
+| PC | Olhar a pasta `Backups\Mais System` | `backup-....zip` com a data de ontem ou de hoje |
 
-**A cada três meses, teste uma restauração** num PC de teste com os arquivos do PC (partes E.6 e I.7). Um backup que nunca foi restaurado não é garantia.
+**A cada três meses, teste uma restauração** num PC de teste com os arquivos do PC (parte I.7). Um backup que nunca foi restaurado não é garantia.
 
 | Problema | Causa | Solução |
 |---|---|---|
@@ -623,11 +642,16 @@ Get-ScheduledTaskInfo 'Mais System - baixar backups'
 | Log do PC: `nao foi possivel listar os backups` | VM desligada, IP mudou ou a chave não está na VM | Rode o teste de I.3. Se pedir senha, refaça a parte da VM de I.3 |
 | Log do PC não muda | Tarefa não está rodando | `Get-ScheduledTaskInfo 'Mais System - baixar backups'` |
 | `LastTaskResult` fica em `267009` (em execução) e não termina | O `ssh` ficou esperando entrada (acontecia até a v1.38.0) | Atualize o projeto no PC (`git pull`). Para destravar agora: `Stop-ScheduledTask 'Mais System - baixar backups'` |
+| `ERRO: backup vazio` no log da VM | O sistema estava fora do ar, ou a imagem é anterior à v1.39.0 (sem as ferramentas do banco) | `docker compose ps`; se preciso, `git pull` e `docker compose up -d --build` |
 | Arquivos da VM com data ou hora adiantada em 3 horas | VM no fuso UTC | Na VM: `sudo timedatectl set-timezone America/Sao_Paulo` e `sudo systemctl restart cron` |
 
 ### I.6 Fazer e baixar um backup na hora (manual)
 
 Use antes de uma atualização arriscada, de uma mudança no banco ou quando quiser uma cópia de agora.
+
+**Mais simples: pela tela.** Entre como administrador, abra *Administração > Backup* e clique em **Baixar backup agora**. O `.zip` chega na pasta de downloads do navegador. Ele não leva o `.env` (que continua no backup diário).
+
+**Ou, com o `.env` junto e a cópia guardada também na VM:**
 
 **1. Na VM, gere o backup** (como root, ou com `sudo`):
 
@@ -635,7 +659,7 @@ Use antes de uma atualização arriscada, de uma mudança no banco ou quando qui
 sh /home/sistema/mais_system/scripts/backup-vm.sh
 ```
 
-Ele substitui os 3 arquivos de hoje na pasta de backups da VM.
+Ele substitui os arquivos de hoje (`backup-` e `env-`) na pasta de backups da VM.
 
 **2. No PC, baixe**, com um destes jeitos:
 
@@ -649,11 +673,6 @@ Só quer os backups que já existem, sem gerar um novo? Pule o passo 1.
 
 ### I.7 Restaurar a partir dos arquivos do backup
 
-- **Banco:** use o `banco-AAAA-MM-DD.dump` como o `mais-system.dump` das partes E.3 e E.6.
+- **Banco e imagens:** restaure o `backup-AAAA-MM-DD.zip` pela tela *Administração > Backup > Restaurar de um arquivo…* ou pelo terminal (parte E.3). Antes de restaurar, o sistema guarda uma cópia do estado atual, listada na mesma tela.
 - **`.env`:** copie o `env-AAAA-MM-DD` para a pasta do projeto com o nome `.env` e rode `chmod 600 .env` (parte D.3).
-- **Imagens:** com o sistema ligado, na pasta do projeto:
-
-```bash
-docker compose cp ./anexos-AAAA-MM-DD.tgz app:/tmp/anexos.tgz
-docker compose exec -u root app sh -c 'tar xzf /tmp/anexos.tgz -C /app/uploads && chown -R node:node /app/uploads && rm /tmp/anexos.tgz'
-```
+- **Arquivos do formato antigo** (`banco-...dump` e `anexos-...tgz`): parte E.5.

@@ -8,3 +8,4 @@ docker-compose.yml
 uploads
 atualizador
 .gitattributes
+backups

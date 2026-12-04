@@ -1,5 +1,6 @@
 #!/bin/sh
-# Backup do Mais System no servidor: banco (.dump), imagens anexadas (.tgz) e cópia do .env.
+# Backup diário do Mais System no servidor: o .zip completo (banco + imagens, o mesmo da tela
+# Administração > Backup) e uma cópia do .env.
 # Roda como root, a partir de qualquer pasta:  sudo sh /caminho/do/projeto/scripts/backup-vm.sh
 # Configuração no .env: BACKUP_DESTINO, BACKUP_DONO, BACKUP_DIAS (README, seção 12).
 set -eu
@@ -18,18 +19,16 @@ mkdir -p "$DESTINO"
 chmod 700 "$DESTINO"
 
 # Grava em .parcial e só renomeia no fim: quem baixa os backups nunca pega um arquivo pela metade
-docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc mi_pedidos' > "$DESTINO/banco-$DIA.dump.parcial"
-[ -s "$DESTINO/banco-$DIA.dump.parcial" ] || { echo "$(date '+%F %T') ERRO: backup do banco vazio"; exit 1; }
-mv "$DESTINO/banco-$DIA.dump.parcial" "$DESTINO/banco-$DIA.dump"
-
-docker compose exec -T app tar czf - -C /app/uploads . > "$DESTINO/anexos-$DIA.tgz.parcial"
-mv "$DESTINO/anexos-$DIA.tgz.parcial" "$DESTINO/anexos-$DIA.tgz"
+docker compose exec -T app node scripts/backup.js > "$DESTINO/backup-$DIA.zip.parcial"
+[ -s "$DESTINO/backup-$DIA.zip.parcial" ] || { echo "$(date '+%F %T') ERRO: backup vazio"; exit 1; }
+mv "$DESTINO/backup-$DIA.zip.parcial" "$DESTINO/backup-$DIA.zip"
 
 cp .env "$DESTINO/env-$DIA"
 
-chmod 600 "$DESTINO"/banco-* "$DESTINO"/anexos-* "$DESTINO"/env-*
+chmod 600 "$DESTINO"/backup-* "$DESTINO"/env-*
 if [ -n "$DONO" ]; then chown -R "$DONO:" "$DESTINO"; fi
 
-find "$DESTINO" -maxdepth 1 -type f \( -name 'banco-*' -o -name 'anexos-*' -o -name 'env-*' \) -mtime +"$DIAS" -delete
+# Apaga os antigos (inclui banco-*/anexos-*, do formato anterior à v1.39.0)
+find "$DESTINO" -maxdepth 1 -type f \( -name 'backup-*' -o -name 'banco-*' -o -name 'anexos-*' -o -name 'env-*' \) -mtime +"$DIAS" -delete
 
-echo "$(date '+%F %T') ok: $(du -sh "$DESTINO/banco-$DIA.dump" | cut -f1) banco, $(du -sh "$DESTINO/anexos-$DIA.tgz" | cut -f1) anexos, em $DESTINO"
+echo "$(date '+%F %T') ok: $(du -sh "$DESTINO/backup-$DIA.zip" | cut -f1) em $DESTINO/backup-$DIA.zip"

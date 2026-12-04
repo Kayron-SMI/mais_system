@@ -4,6 +4,7 @@
   <h1>Mais <span>System</span></h1>
   <p class="sub">Mais Internet · Pedidos às equipes de Sistemas e Marketing</p>
   <% if (erro) { %><div class="aviso erro"><%= erro %></div><% } %>
+  <% if (locals.restaurado) { %><div class="aviso ok" role="status"><span class="material-symbols-outlined">settings_backup_restore</span><span>Backup restaurado. Entre de novo com o usuário e a senha que valiam no backup.</span></div><% } %>
   <form method="post" action="/login">
     <%- include('partials/csrf') %>
     <input type="hidden" name="voltar" value="<%= voltar %>">

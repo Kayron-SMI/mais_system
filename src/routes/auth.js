@@ -25,7 +25,9 @@ function destinoSeguro(v) {
 
 router.get('/login', (req, res) => {
   if (req.usuario) return res.redirect('/');
-  res.render('login', { titulo: 'Entrar', erro: null, email: '', voltar: destinoSeguro(req.query.voltar) });
+  res.render('login', {
+    titulo: 'Entrar', erro: null, email: '', voltar: destinoSeguro(req.query.voltar), restaurado: req.query.restaurado === '1',
+  });
 });
 
 router.post('/login', async (req, res) => {

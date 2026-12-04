@@ -133,21 +133,7 @@ No `.env`, além das senhas e credenciais (README, seção 12):
 
 O Docker Engine já sobe com a VM (serviço `docker` habilitado pelo script), e os contêineres usam `restart: unless-stopped`: ao reiniciar a VM, o sistema volta sozinho.
 
-**Levar os dados de uma instalação existente** (no servidor antigo, na pasta do projeto):
-```bash
-docker compose exec -T db pg_dump -U pedidos -Fc -f /tmp/mais-system.dump mi_pedidos
-docker compose cp db:/tmp/mais-system.dump ./mais-system.dump
-docker compose cp app:/app/uploads ./mais-system-uploads
-```
-Copie os dois para `/opt/mais-system` na VM (ex.: `scp`) e, **antes** do passo 5:
-```bash
-docker compose up -d --wait db
-docker compose cp ./mais-system.dump db:/tmp/mais-system.dump
-docker compose exec -T db pg_restore -U pedidos -d mi_pedidos --no-owner /tmp/mais-system.dump
-docker compose up -d --build
-docker compose cp ./mais-system-uploads/. app:/app/uploads
-docker compose exec -u root app chown -R node:node /app/uploads
-```
+**Levar os dados de uma instalação existente:** no sistema antigo, *Administração > Backup > Baixar backup agora* (um `.zip` com banco e imagens). Depois do passo 5, na VM nova, entre com o `ADMIN_EMAIL` do `.env` e use *Administração > Backup > Restaurar de um arquivo…*. Pelo terminal e para o formato antigo (`.dump`): [INSTALACAO.md](INSTALACAO.md), parte E.
 Depois de conferir, apague as cópias (têm dados pessoais) e desligue o servidor antigo (`docker compose down`, sem `-v`), para a Voalle e os e-mails não receberem tudo em dobro.
 
 ## 7. Operação
@@ -156,11 +142,11 @@ Depois de conferir, apague as cópias (têm dados pessoais) e desligue o servido
 Manuais, de propósito: a VM não atualiza sozinha. Quando sair versão nova, rode `git pull` e `docker compose up -d --build` em `/opt/mais-system`, depois de um backup. O passo a passo, com as conferências e o caminho de volta, está em [OPERACAO-VM.md](OPERACAO-VM.md) (seções 2 e 5). Não edite arquivos em `/opt/mais-system` (exceto o `.env`): a alteração local impede o `git pull`.
 
 ### 7.2 Backup diário
-O script já vem no projeto: [scripts/backup-vm.sh](../scripts/backup-vm.sh). Ele grava o banco (`banco-AAAA-MM-DD.dump`), as imagens (`anexos-AAAA-MM-DD.tgz`) e uma cópia do `.env` (`env-AAAA-MM-DD`) na pasta `BACKUP_DESTINO`, e guarda `BACKUP_DIAS` dias. Agende às 2h:
+O script já vem no projeto: [scripts/backup-vm.sh](../scripts/backup-vm.sh). Ele grava o backup completo (`backup-AAAA-MM-DD.zip`: banco + imagens, o mesmo da tela *Administração > Backup*) e uma cópia do `.env` (`env-AAAA-MM-DD`) na pasta `BACKUP_DESTINO`, e guarda `BACKUP_DIAS` dias. Agende às 2h:
 ```bash
 echo '0 2 * * * root sh /opt/mais-system/scripts/backup-vm.sh >> /var/log/backup-mais-system.log 2>&1' | sudo tee /etc/cron.d/backup-mais-system
 ```
-O passo a passo completo, com a cópia automática para um PC, está em [INSTALACAO.md](INSTALACAO.md), parte I. Restaurar: parte E.6 do mesmo guia. **Teste a restauração** de vez em quando numa VM de teste. Complemente com **snapshot semanal da VM** no hipervisor.
+O passo a passo completo, com a cópia automática para um PC, está em [INSTALACAO.md](INSTALACAO.md), parte I. Restaurar: tela *Administração > Backup* ou parte E.3 do mesmo guia. **Teste a restauração** de vez em quando numa VM de teste. Complemente com **snapshot semanal da VM** no hipervisor.
 
 ### 7.3 Monitoramento
 **O próprio sistema vigia a VM:** a cada hora mede disco e memória e avisa os **administradores do sistema** (sino + e-mail) quando o disco passa de **80%** (atenção) ou **90%** (crítico), quando o ritmo de crescimento indica que o disco chega a 90% em até **60 dias**, e quando a memória passa de **90%** em duas medições seguidas. A tela *Servidor* (menu do admin) mostra os números, o crescimento por mês e quantos dias faltam até o limite. Limites ajustáveis no `.env` (`ALERTA_*`); detalhes no README, seção 3.7. Para os e-mails chegarem, o SMTP precisa estar configurado.
