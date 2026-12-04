@@ -94,6 +94,8 @@ Nada mais precisa ser instalado: Node.js e PostgreSQL rodam dentro dos contêine
 
 ## 6. Instalação do zero (Ubuntu)
 
+> **Guia completo e detalhado:** [INSTALACAO.md](INSTALACAO.md), com Windows e Linux, a migração dos dados na ordem certa e os erros já encontrados com a solução de cada um. Abaixo, só o resumo.
+
 Comandos no terminal da VM (SSH), com um usuário administrador.
 
 ```bash

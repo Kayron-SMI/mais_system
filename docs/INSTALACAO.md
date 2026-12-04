@@ -1,0 +1,475 @@
+# Mais System – Instalar do zero e mudar de máquina
+
+> **Para quem vai montar o sistema numa máquina nova**: um PC Windows para testar, ou uma VM Linux (Ubuntu) para produção.
+> Siga na ordem e copie os comandos exatamente como estão. Cada passo diz como conferir se deu certo.
+> Este guia foi escrito a partir da migração de 04/12/2026, que teve vários tropeços. A [parte F](#parte-f--erros-que-já-aconteceram-e-a-solução) lista cada erro e a solução.
+>
+> Depois de instalado: operação do dia a dia (atualizar, backup, voltar versão) em [OPERACAO-VM.md](OPERACAO-VM.md). Recursos da VM (CPU, disco, rede) em [ESPECIFICACAO-VM.md](ESPECIFICACAO-VM.md). Todas as variáveis do `.env` estão no README, seção 12.
+
+---
+
+## Sumário
+
+- [Parte A – Entenda antes de começar](#parte-a--entenda-antes-de-começar)
+- [Parte B – Regras que evitam os erros conhecidos](#parte-b--regras-que-evitam-os-erros-conhecidos)
+- [Parte C – Instalar no Windows (PC de teste)](#parte-c--instalar-no-windows-pc-de-teste)
+- [Parte D – Instalar no Linux (VM de produção)](#parte-d--instalar-no-linux-vm-de-produção)
+- [Parte E – Levar os dados de uma máquina para outra](#parte-e--levar-os-dados-de-uma-máquina-para-outra)
+- [Parte F – Erros que já aconteceram e a solução](#parte-f--erros-que-já-aconteceram-e-a-solução)
+- [Parte G – Fluxo de trabalho: testar no PC e subir para a VM](#parte-g--fluxo-de-trabalho-testar-no-pc-e-subir-para-a-vm)
+- [Parte H – Checklist da mudança de máquina](#parte-h--checklist-da-mudança-de-máquina)
+
+---
+
+## Parte A – Entenda antes de começar
+
+O sistema tem **quatro partes**. Mudar de máquina é levar cada uma delas:
+
+| Parte | Onde fica | Como vai para a máquina nova |
+|---|---|---|
+| **Código** | GitHub: `https://github.com/Kayron-SMI/mais_system.git` | `git clone` (nunca ZIP, veja a parte B) |
+| **Configuração e senhas** (`.env`) | Arquivo `.env` na pasta do projeto. **Não** está no GitHub | Copiado à mão (SFTP, pendrive, pasta de rede). Nunca por e-mail ou chat |
+| **Banco de dados** (demandas, usuários, histórico) | Volume Docker `pedidos-sistemas_dados_banco` | Backup (`.dump`) na antiga e restauração na nova (parte E) |
+| **Imagens anexadas** (prints) | Volume Docker `pedidos-sistemas_anexos` | Cópia da pasta `/app/uploads` (parte E) |
+
+**Como o sistema roda:** pelo Docker, em dois contêineres.
+- `db`: o banco PostgreSQL.
+- `app`: o sistema em Node.js, na porta 4000.
+
+Não é preciso instalar Node.js nem PostgreSQL na máquina para rodar o sistema: tudo vem dentro dos contêineres.
+
+**Ao ligar, o sistema:**
+- cria ou atualiza as tabelas sozinho (aplica `db/schema.sql`);
+- cria o primeiro administrador (`ADMIN_EMAIL`/`ADMIN_SENHA` do `.env`), **só se o banco estiver vazio**.
+
+**Por isso a ordem importa na migração:** restaure o backup **antes** de ligar o sistema pela primeira vez na máquina nova (parte E). Se o sistema ligar antes, ele cria um banco novo, e o backup não entra limpo por cima.
+
+**Nomes que não mudam:** o projeto Docker se chama sempre `pedidos-sistemas` (definido no `docker-compose.yml`), qualquer que seja o nome da pasta. O banco se chama `mi_pedidos` e o usuário do banco é `pedidos`.
+
+---
+
+## Parte B – Regras que evitam os erros conhecidos
+
+Cada regra abaixo veio de um erro real da migração de 04/12/2026.
+
+1. **Baixe o código sempre com `git clone`. Nunca com ZIP.**
+   - O ZIP feito no Windows criou uma pasta a mais dentro da outra.
+   - Os arquivos vieram com permissões erradas, e o sistema respondia *Internal Server Error*.
+   - Sem o Git, não dá para atualizar com `git pull`.
+2. **No Linux, cole os comandos direto no terminal. Não crie scripts (`.sh`) no Windows nem no `nano` colando texto do Windows.**
+   - O Windows termina as linhas com um caractere a mais (`\r`), e o Linux não entende.
+   - Os sintomas foram `$'\r': command not found` e uma pasta chamada `mais_system$'\r'`.
+3. **Instale o Docker pelo script oficial (`get.docker.com`), não pelos pacotes do Ubuntu.** O pacote `docker-compose-plugin` não existe no repositório padrão do Ubuntu.
+4. **Para fazer backup do banco, gere o arquivo dentro do contêiner e copie com `docker compose cp`.**
+   - No Windows, o `>` do PowerShell estraga o arquivo: ele converte o conteúdo para outro formato.
+   - Na restauração apareceu `invalid byte sequence for encoding "UTF8": 0xff`.
+5. **Use backup no formato `-Fc` (`.dump`), não `.sql` de texto.** O `.dump` é restaurado com `pg_restore`, que respeita a ordem das tabelas.
+6. **O `pg_restore` roda dentro do contêiner `db`.** O arquivo precisa ser copiado para dentro antes, com `docker compose cp`. Se não for, aparece `could not open input file`.
+7. **Restaure o banco antes de ligar o sistema na máquina nova.** Se o sistema já ligou, siga a [parte E.6](#e6-se-o-sistema-já-tinha-sido-ligado-na-máquina-nova).
+8. **Pare o sistema (`docker compose stop app`) antes de apagar ou recriar o banco.** Se não parar, aparece `terminating connection due to administrator command` e o app fica reiniciando.
+9. **A máquina nova precisa de uma versão do código igual ou mais nova que a da máquina antiga.** Com código mais antigo que o banco, o sistema não liga (ex.: `check constraint "eventos_tipo_check" ... is violated`).
+10. **Ajuste o `APP_URL` do `.env` para o endereço da máquina nova.** É o endereço que aparece nos links dos e-mails.
+11. **Desligue o sistema na máquina antiga depois da migração.** Com as duas ligadas, os avisos de prazo saem em dobro e as duas mexem na Voalle.
+12. **Nunca rode `docker compose down -v` nem `docker volume prune`.** Eles apagam o banco e os anexos, sem desfazer.
+
+---
+
+## Parte C – Instalar no Windows (PC de teste)
+
+Use para testar alterações antes de subir para a VM. Com esta configuração, **só o próprio PC acessa** o sistema.
+
+### C.1 Instalar os programas (uma vez)
+
+1. **Git for Windows:** https://git-scm.com/download/win. Instale com as opções padrão.
+2. **Docker Desktop:** https://www.docker.com/products/docker-desktop/.
+   - Na instalação, deixe marcado *Use WSL 2*.
+   - Se o instalador pedir, abra o **PowerShell como administrador**, rode `wsl --install` e reinicie o PC.
+   - Abra o Docker Desktop e espere aparecer *Engine running*.
+3. **Node.js 20 ou mais novo** (só para desenvolver e rodar `npm run check`): https://nodejs.org (versão LTS).
+
+**Conferir:** abra um PowerShell **novo** e rode:
+
+```powershell
+git --version
+docker --version
+docker compose version
+node --version
+```
+
+Os quatro precisam mostrar uma versão. Se `docker` não for encontrado, abra o Docker Desktop e espere ele terminar de iniciar.
+
+### C.2 Baixar o projeto
+
+```powershell
+cd $HOME\Documents
+mkdir GitHub -Force
+cd GitHub
+git clone https://github.com/Kayron-SMI/mais_system.git "MI Systems"
+cd "MI Systems"
+npm ci
+```
+
+O `npm ci` instala as dependências para rodar `npm run check` no PC. O Docker não precisa dele.
+
+### C.3 Criar o `.env`
+
+**Se você tem o `.env` de outra máquina:** copie para a pasta `MI Systems` com o nome exato `.env`.
+
+**Se vai começar do zero:**
+
+```powershell
+copy .env.example .env
+notepad .env
+```
+
+Ajuste estas linhas para o PC de teste:
+
+```
+PORTA_EXTERNA=127.0.0.1:4000
+APP_URL=http://localhost:4000
+COMPOSE_PROFILES=
+```
+
+- `PORTA_EXTERNA=127.0.0.1:4000`: só o próprio PC abre o sistema. Ninguém da rede consegue acessar.
+- `POSTGRES_PASSWORD`, `SESSION_SECRET`, `ADMIN_EMAIL` e `ADMIN_SENHA` precisam ter valor. No PC de teste podem ser senhas simples.
+- Sobre `SMTP_*` e `VOALLE_*`, veja os cuidados da [parte G](#parte-g--fluxo-de-trabalho-testar-no-pc-e-subir-para-a-vm). Com eles preenchidos, o PC manda e-mail de verdade e abre protocolo de verdade na Voalle.
+
+### C.4 Subir
+
+```powershell
+docker compose up -d --build
+docker compose ps
+```
+
+- **Conferir:** `db` aparece como `healthy` e `app` como `Up`.
+- Abra http://localhost:4000 e entre com o `ADMIN_EMAIL`/`ADMIN_SENHA` do `.env`.
+- Se for usar os dados da produção, faça a [parte E](#parte-e--levar-os-dados-de-uma-máquina-para-outra) **antes** deste passo.
+
+### C.5 Ligar e desligar
+
+Rode na pasta `MI Systems`:
+
+| Quero | Comando |
+|---|---|
+| Ligar | `docker compose up -d` |
+| Desligar (os dados ficam guardados) | `docker compose down` |
+| Ver se está no ar | `docker compose ps` |
+| Ver erros | `docker compose logs --tail 50 app` |
+
+No PC de teste, **deixe desligado quando não estiver testando** (motivo na parte G).
+
+---
+
+## Parte D – Instalar no Linux (VM de produção)
+
+Para Ubuntu Server 24.04. Recursos recomendados: 2 vCPU, 4 GB de RAM, 40 GB de disco ([ESPECIFICACAO-VM.md](ESPECIFICACAO-VM.md)).
+
+**Pasta padrão:** `/opt/mais-system`.
+
+> A VM atual (`10.167.59.110`, usuário `sistema`) foi montada em `/home/sistema/mais_system`. Nela, troque `/opt/mais-system` por esse caminho em todos os comandos. Os dados não dependem da pasta (ficam nos volumes do Docker).
+
+**Como acessar:** pelo **MobaXterm**, com uma sessão SSH para o IP da VM.
+- O painel da esquerda (SFTP) serve para enviar arquivos.
+- O terminal da direita serve para os comandos.
+- **Atenção:** o SFTP entra com o seu usuário. Arquivos criados pelo `root` não podem ser apagados pelo SFTP (*Permission denied*): apague pelo terminal, com `sudo rm`.
+
+### D.1 Preparar o Ubuntu e instalar o Docker (uma vez)
+
+Cole no terminal, **um bloco por vez**:
+
+```bash
+sudo apt update && sudo apt -y upgrade
+sudo timedatectl set-timezone America/Sao_Paulo
+sudo apt -y install git curl unzip
+```
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER
+```
+
+**Saia do SSH e entre de novo.** Sem isso a permissão do Docker não vale. Depois confira:
+
+```bash
+docker --version
+docker compose version
+docker ps
+```
+
+Os três precisam funcionar **sem** `sudo`. O `docker ps` mostra uma tabela vazia, e isso é normal.
+
+> Se você estiver usando o usuário `root` (prompt `root@...#`), o `usermod` não é necessário. Mesmo assim, prefira um usuário comum no dia a dia.
+
+### D.2 Baixar o projeto
+
+```bash
+sudo git clone https://github.com/Kayron-SMI/mais_system.git /opt/mais-system
+sudo chown -R $USER:$USER /opt/mais-system
+cd /opt/mais-system
+git log -1 --oneline
+```
+
+**Conferir:** o `git log` mostra a última versão (ex.: `Mais System v1.37.2 – ...`). Ela precisa ser **igual ou mais nova** que a da máquina antiga (regra 9 da parte B).
+
+### D.3 Colocar o `.env`
+
+1. No MobaXterm, envie o `.env` da máquina antiga para a sua pasta pessoal (ex.: `/home/sistema/`) pelo painel SFTP. Envie com qualquer nome, por exemplo `mais.env`.
+2. No terminal:
+
+```bash
+mv ~/mais.env /opt/mais-system/.env
+chmod 600 /opt/mais-system/.env
+cd /opt/mais-system
+```
+
+3. Ajuste o endereço da máquina nova, trocando o IP pelo da VM:
+
+```bash
+sed -i 's|^APP_URL=.*|APP_URL=http://10.167.59.110:4000|' .env
+sed -i 's|^PORTA_EXTERNA=.*|PORTA_EXTERNA=4000|' .env
+sed -i 's|^COMPOSE_PROFILES=.*|COMPOSE_PROFILES=|' .env
+grep -E '^(APP_URL|PORTA_EXTERNA|COMPOSE_PROFILES)=' .env
+```
+
+**Conferir:** o `grep` mostra o IP novo, `PORTA_EXTERNA=4000` (aberto para a rede interna) e `COMPOSE_PROFILES=` vazio (atualização manual).
+
+> **Se o `.env` veio do PC de teste,** ele pode estar com `PORTA_EXTERNA=127.0.0.1:4000`, que só aceita acesso da própria máquina. O `sed` acima corrige.
+>
+> **Se for começar sem `.env` antigo:** rode `cp .env.example .env`, depois `nano .env`, e preencha as senhas (README, seção 12). Gere o `SESSION_SECRET` com `openssl rand -hex 32`.
+
+### D.4 Trazer os dados (se for migração)
+
+Faça a [parte E](#parte-e--levar-os-dados-de-uma-máquina-para-outra) **agora, antes de subir**. Se for uma instalação nova, sem dados, pule para D.5.
+
+### D.5 Subir
+
+```bash
+cd /opt/mais-system
+docker compose up -d --build
+docker compose ps
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:4000/login
+```
+
+**Conferir:**
+- `db` aparece como `healthy` e `app` como `Up`. **Se o `app` aparecer como `Restarting`, há erro:** veja a parte F.
+- O `curl` mostra `200`.
+- Abra `http://IP-DA-VM:4000` em outro PC da rede.
+
+### D.6 Liberar a porta no firewall (se o Ubuntu estiver com o firewall ligado)
+
+```bash
+sudo ufw status
+```
+
+Se aparecer `Status: active`:
+
+```bash
+sudo ufw allow OpenSSH
+sudo ufw allow 4000/tcp
+```
+
+O Docker abre a porta por conta própria na maioria dos casos. Se outro PC não abrir o sistema, confira também o firewall da rede com a TI.
+
+### D.7 Backup diário e limite de logs
+
+Configure o backup automático e o limite de logs do Docker, como está na [ESPECIFICACAO-VM.md, seções 7.2 e 7.4](ESPECIFICACAO-VM.md#72-backup-diário). Se a pasta não for `/opt/mais-system`, ajuste a linha `cd` do script.
+
+---
+
+## Parte E – Levar os dados de uma máquina para outra
+
+### E.1 Na máquina antiga: gerar os arquivos
+
+Os comandos são os mesmos no **Windows (PowerShell)** e no **Linux**, rodados na pasta do projeto:
+
+```bash
+docker compose exec -T db pg_dump -U pedidos -Fc -f /tmp/mais-system.dump mi_pedidos
+docker compose cp db:/tmp/mais-system.dump ./mais-system.dump
+docker compose exec -T db rm /tmp/mais-system.dump
+docker compose cp app:/app/uploads ./mais-system-uploads
+```
+
+Isso cria na pasta do projeto:
+- `mais-system.dump`: o banco inteiro (demandas, usuários, histórico, configurações).
+- `mais-system-uploads/`: a pasta com as imagens anexadas.
+
+**Conferir:** o `.dump` tem tamanho maior que zero (algumas centenas de KB ou mais).
+
+> **Não** use `docker compose exec ... pg_dump ... > arquivo` no PowerShell do Windows: o arquivo sai estragado (regra 4 da parte B). No Linux funciona, mas o método acima serve nos dois.
+
+**Anote a versão da máquina antiga** (`git log -1 --oneline`). A nova precisa estar na mesma versão ou numa mais nova.
+
+### E.2 Levar para a máquina nova
+
+Copie também o `.env` (parte D.3).
+
+| Da / para | Como |
+|---|---|
+| Windows → VM Linux | MobaXterm, painel SFTP: arraste os arquivos para a pasta pessoal da VM (ex.: `/home/sistema/`). Para a pasta `mais-system-uploads`, arraste a pasta inteira |
+| Linux → Linux | `scp -r mais-system.dump mais-system-uploads .env usuario@IP-NOVO:~/` |
+| Qualquer → qualquer | Pendrive ou pasta de rede interna |
+
+Nunca envie por e-mail, chat ou GitHub: o banco tem CPFs e o `.env` tem as senhas.
+
+Depois, na máquina nova, mova os arquivos para a pasta do projeto:
+
+```bash
+mv ~/mais-system.dump ~/mais-system-uploads /opt/mais-system/
+```
+
+### E.3 Na máquina nova: restaurar o banco (antes de ligar o sistema)
+
+```bash
+cd /opt/mais-system
+docker compose up -d --wait db
+docker compose cp ./mais-system.dump db:/tmp/mais-system.dump
+docker compose exec -T db pg_restore -U pedidos -d mi_pedidos --no-owner /tmp/mais-system.dump
+docker compose exec -T db rm /tmp/mais-system.dump
+```
+
+- A primeira linha liga **só o banco**. Como o `app` ainda não ligou, o banco está vazio e o backup entra limpo.
+- **Conferir:**
+  ```bash
+  docker compose exec -T db psql -U pedidos -d mi_pedidos -c "SELECT COUNT(*) FROM demandas;"
+  ```
+  O resultado deve ser o mesmo número de demandas da máquina antiga.
+
+### E.4 Ligar o sistema e restaurar os anexos
+
+```bash
+docker compose up -d --build
+docker compose cp ./mais-system-uploads/. app:/app/uploads
+docker compose exec -u root app chown -R node:node /app/uploads
+```
+
+O `chown` deixa as imagens legíveis para o sistema (ele roda como o usuário `node` dentro do contêiner).
+
+### E.5 Conferir e limpar
+
+1. Abra o sistema e entre com **o seu usuário de sempre**. Os usuários e senhas vieram do backup. O `ADMIN_EMAIL` do `.env` **não** é recriado quando o banco já tem administrador.
+2. Abra uma demanda antiga com imagem anexada e veja se a imagem aparece.
+3. Na **máquina antiga**, desligue o sistema (os dados continuam lá, como segurança):
+   ```bash
+   docker compose down
+   ```
+4. Na máquina nova, quando tudo estiver certo, apague as cópias (têm dados pessoais):
+   ```bash
+   rm -rf /opt/mais-system/mais-system.dump /opt/mais-system/mais-system-uploads
+   ```
+   Guarde um backup em local seguro (pasta de rede, gestor da TI) antes de apagar, se ainda não houver backup diário configurado.
+
+### E.6 Se o sistema já tinha sido ligado na máquina nova
+
+Se o `app` ligou antes da restauração, o banco já tem tabelas e um administrador novo. Restaurar por cima dá erros como `already exists`, `duplicate key` e `violates foreign key`. Nesse caso, apague o banco e restaure de novo:
+
+```bash
+cd /opt/mais-system
+docker compose stop app
+docker compose exec -T db dropdb -U pedidos --if-exists mi_pedidos
+docker compose exec -T db createdb -U pedidos mi_pedidos
+docker compose cp ./mais-system.dump db:/tmp/mais-system.dump
+docker compose exec -T db pg_restore -U pedidos -d mi_pedidos --no-owner /tmp/mais-system.dump
+docker compose exec -T db rm /tmp/mais-system.dump
+docker compose up -d app
+```
+
+**Atenção:** o `dropdb` apaga tudo o que estiver no banco **desta máquina**. Use só na máquina nova, nunca na antiga.
+
+---
+
+## Parte F – Erros que já aconteceram e a solução
+
+Procure pela mensagem que apareceu no terminal.
+
+| Mensagem ou sintoma | Causa | Solução |
+|---|---|---|
+| `$'\r': command not found`, `set: -: invalid option`, `sleep: invalid time interval '10\r'` | Script criado ou colado com fim de linha do Windows | Não use script: cole os comandos direto no terminal. Para consertar um arquivo: `sed -i 's/\r$//' arquivo.sh` |
+| Pasta com nome estranho, como `'mais_system'$'\r'` | Mesmo problema acima | `rm -rf mais_system$'\r'` |
+| `cannot access 'instalar-mais.sh': No such file or directory` | O arquivo não existe na pasta atual | `ls` para ver o que tem. Prefira colar os comandos em vez de usar arquivo |
+| `Não foi possível encontrar o pacote docker-compose-plugin` | Docker instalado pelos pacotes do Ubuntu | Use o script oficial (parte D.1) |
+| `docker: command not found` | Docker não instalado | Parte D.1 |
+| `permission denied while trying to connect to the Docker daemon socket` | Usuário fora do grupo `docker` | `sudo usermod -aG docker $USER`, depois saia e entre no SSH |
+| `no configuration file provided: not found` | O comando foi rodado fora da pasta do projeto (onde está o `docker-compose.yml`) | `cd /opt/mais-system` (ou a pasta certa) e rode de novo. Para achar: `find ~ /opt -name docker-compose.yml 2>/dev/null` |
+| Projeto dentro de outra pasta (ex.: `mais_system/MI Systems/`) | Foi usado ZIP | Apague e baixe com `git clone` (parte D.2) |
+| `zip: command not found` (Git Bash), `Compress-Archive: ... 'Exclude'` (PowerShell) | Tentativa de levar o código por ZIP | Não use ZIP: o código vem do GitHub (`git clone`) |
+| `invalid byte sequence for encoding "UTF8": 0xff`, `invalid command \N` | Backup salvo com `>` no PowerShell (arquivo estragado) | Refaça o backup pelo método da parte E.1 |
+| `relation "..." already exists`, `duplicate key value`, `violates foreign key constraint` | Backup restaurado por cima de um banco que o sistema já tinha criado, ou backup em `.sql` de texto | Parte E.6, com backup `.dump` |
+| `pg_restore: error: could not open input file` | O arquivo está na máquina, mas o `pg_restore` roda dentro do contêiner | `docker compose cp ./arquivo.dump db:/tmp/arquivo.dump` e use `/tmp/arquivo.dump` |
+| `terminating connection due to administrator command` nos logs e `app` reiniciando | O banco foi apagado ou recriado com o sistema ligado | Normalmente se resolve sozinho. Se não, `docker compose up -d`. Da próxima vez, `docker compose stop app` antes |
+| `check constraint "eventos_tipo_check" ... is violated by some row` e `app` `Restarting` | Código mais antigo que o banco, ou o erro da v1.37.0 (corrigido na v1.37.1) | `git pull` e `docker compose up -d --build` |
+| *Internal Server Error* no navegador e `EACCES: permission denied, stat '/app/public/...'` nos logs | Arquivos sem permissão de leitura (veio de ZIP) | `chmod -R u+rwX,go+rX .`, depois `docker compose build --no-cache app` e `docker compose up -d --force-recreate app`. Melhor ainda: baixe de novo com `git clone` |
+| A permissão foi corrigida mas o erro continua | O Docker reaproveitou a montagem antiga (cache) | `docker compose build --no-cache app` e `docker compose up -d --force-recreate app` |
+| *SFTP error #3: Permission denied* no MobaXterm | O arquivo pertence ao `root` e o SFTP entra com o seu usuário | Apague pelo terminal: `sudo rm -rf CAMINHO` |
+| `Command 'unzip' not found` | Programa não instalado | `sudo apt -y install unzip` (mas prefira `git clone` a ZIP) |
+| `app` em `Restarting` (qualquer causa) | Erro ao ligar | `docker compose logs --tail 60 app`. A primeira mensagem de erro diz a causa |
+| Login `admin`/`admin` não funciona | Esse login não existe | Use o `ADMIN_EMAIL`/`ADMIN_SENHA` do `.env` (banco novo) ou o seu usuário de sempre (banco restaurado) |
+| Links dos e-mails apontam para a máquina antiga | `APP_URL` antigo no `.env` | `sed -i 's|^APP_URL=.*|APP_URL=http://IP-NOVO:4000|' .env` e `docker compose up -d` |
+| Outro PC não abre o sistema, mas o `curl` na VM dá `200` | Firewall, ou `PORTA_EXTERNA=127.0.0.1:4000` | Parte D.6. Confira `grep PORTA_EXTERNA .env`: na VM tem que ser `4000` |
+| Imagens antigas aparecem quebradas | Os anexos não foram copiados | Parte E.1 (última linha) e E.4 |
+
+Mais problemas do dia a dia (atualização, disco, e-mail, Voalle) em [OPERACAO-VM.md, seção 9](OPERACAO-VM.md#9-problemas-comuns).
+
+---
+
+## Parte G – Fluxo de trabalho: testar no PC e subir para a VM
+
+**Papéis:**
+- **PC (Windows):** testes. Acesso só pela própria máquina (`PORTA_EXTERNA=127.0.0.1:4000`).
+- **VM (Linux):** produção. A equipe usa. Ela só muda quando você roda `git pull` lá, então enviar algo para o GitHub não altera a VM sozinho.
+
+### G.1 Uma alteração, do começo ao fim
+
+1. **No PC:** a alteração é feita no código. Depois roda `npm run check`, que precisa terminar com *Tudo certo.*, e o PC é reconstruído:
+   ```powershell
+   docker compose up -d --build
+   ```
+2. **Teste no PC** em http://localhost:4000.
+3. **Se estiver bom:** commit e push para o `main` do GitHub, com o README atualizado.
+4. **Na VM:**
+   ```bash
+   cd /opt/mais-system
+   docker compose exec -T db pg_dump -U pedidos -Fc mi_pedidos > ~/backup-$(date +%F).dump
+   git pull
+   docker compose up -d --build
+   docker compose ps
+   ```
+   - A primeira linha é o backup de segurança. No Linux o `>` funciona normalmente.
+   - **Conferir:** o `app` aparece como `Up` e o sistema abre.
+   - Se der errado, volte a versão ([OPERACAO-VM.md, seção 5](OPERACAO-VM.md#5-voltar-para-uma-versão-anterior)).
+
+### G.2 Testar com Voalle e e-mail de verdade no PC
+
+Se o `.env` do PC tiver `SMTP_*` e `VOALLE_*` preenchidos, o PC **envia e-mails reais e abre protocolos reais na Voalle**. Isso permite testar tudo, mas exige três cuidados:
+
+1. **Teste só com demandas novas, abertas por você e com você como solicitante.**
+   - O banco do PC pode ser uma cópia da produção.
+   - Mexer no PC numa demanda real que já tem protocolo altera o protocolo real na Voalle, e a VM não fica sabendo.
+2. **Ao terminar, exclua a demanda de teste.** A exclusão cancela o protocolo na Voalle automaticamente.
+3. **Desligue o PC quando não estiver testando** (`docker compose down`). Ligado, ele roda os avisos automáticos de prazo sobre a cópia dos dados, e quem tem demanda vencendo recebe e-mail em dobro.
+
+Para testar sem risco nenhum, deixe `SMTP_HOST=` e `VOALLE_BASE_URL=` vazios no `.env` do PC: o sistema funciona, só não envia e-mail nem fala com a Voalle.
+
+---
+
+## Parte H – Checklist da mudança de máquina
+
+**Na máquina antiga**
+- [ ] Anotei a versão (`git log -1 --oneline`)
+- [ ] Gerei `mais-system.dump` e `mais-system-uploads/` (parte E.1)
+- [ ] Copiei o `.env`
+
+**Na máquina nova**
+- [ ] Docker instalado pelo script oficial; `docker compose version` funciona (D.1)
+- [ ] Projeto baixado com `git clone`, na mesma versão ou mais nova (D.2)
+- [ ] `.env` no lugar, com `chmod 600`, `APP_URL` novo, `PORTA_EXTERNA` certo e `COMPOSE_PROFILES` vazio (D.3)
+- [ ] Banco restaurado **antes** de ligar o app; contagem de demandas confere (E.3)
+- [ ] Sistema ligado: `db` *healthy*, `app` *Up*, `curl` responde `200` (D.5)
+- [ ] Anexos copiados, com `chown` (E.4)
+- [ ] Login com usuário de sempre; demanda antiga com imagem abre (E.5)
+- [ ] Outro PC da rede abre o sistema (D.6)
+- [ ] Backup diário e limite de logs configurados (D.7)
+
+**Depois**
+- [ ] Máquina antiga desligada (`docker compose down`, **sem** `-v`)
+- [ ] Cópias de `.dump`, anexos e `.env` apagadas dos lugares temporários (pendrive, Downloads, pasta pessoal)
+- [ ] Equipe avisada do endereço novo

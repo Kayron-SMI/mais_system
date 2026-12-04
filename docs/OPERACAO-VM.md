@@ -33,7 +33,7 @@ cd /opt/mais-system
 
 ## 1. Primeira subida (VM zerada)
 
-O passo a passo completo, com a instalação do Ubuntu, Docker e Git, está na [especificação, seção 6](ESPECIFICACAO-VM.md#6-instalação-do-zero-ubuntu). Resumo do que precisa estar pronto antes de subir:
+O passo a passo completo, do zero (Windows e Linux), com a migração dos dados e a lista de erros conhecidos, está em [INSTALACAO.md](INSTALACAO.md). A VM atual foi montada em `/home/sistema/mais_system`: nela, troque `/opt/mais-system` por esse caminho nos comandos deste guia. Resumo do que precisa estar pronto antes de subir:
 
 1. Docker e o plugin Compose instalados: `docker compose version` mostra a versão.
 2. Seu usuário está no grupo `docker`: `docker ps` funciona **sem** `sudo`.

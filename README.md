@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **04/12/2026** · Versão **1.37.1**
+> Última atualização: **04/12/2026** · Versão **1.37.2**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -780,6 +780,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 ├── docs/ROTEIRO.md            # Roteiro original do projeto
 ├── docs/ESPECIFICACAO-VM.md   # Especificação da VM de produção (recursos, rede, instalação, backup)
 ├── docs/OPERACAO-VM.md        # Operação da VM passo a passo (atualizar, backup, restaurar, problemas)
+├── docs/INSTALACAO.md         # Instalar do zero (Windows/Linux) e mudar de máquina, com erros conhecidos
 ├── docs/categorias-voalle.csv # Planilha das categorias × matrizes da Voalle
 ├── docs/voalle-categorias-a-criar.txt # O que criar na Voalle: categorias e matrizes, com códigos sugeridos
 ├── scripts/
@@ -862,6 +863,8 @@ Tipos de evento aceitos: `abertura`, `triagem`, `assumir`, `andamento`, `comenta
 ## 11. Instalação e execução
 
 ### ⭐ Forma recomendada: Docker
+> **Instalar do zero ou mudar de máquina (Windows ou Linux):** guia completo em [docs/INSTALACAO.md](docs/INSTALACAO.md), com a ordem certa para levar banco, anexos e `.env`, o PC de teste acessível só pela própria máquina (`PORTA_EXTERNA=127.0.0.1:4000`) e a lista de erros já encontrados com a solução.
+>
 > **VM de produção:** especificação (CPU, memória, disco, rede, portas, instalação no Ubuntu, backup e monitoramento) em [docs/ESPECIFICACAO-VM.md](docs/ESPECIFICACAO-VM.md). Operação passo a passo (subir, atualizar com `git pull`, configurar, backup e restauração, voltar versão, problemas) em [docs/OPERACAO-VM.md](docs/OPERACAO-VM.md). Nessa VM a atualização é manual (`COMPOSE_PROFILES` vazio).
 
 Tudo roda em dois contêineres ([docker-compose.yml](docker-compose.yml)):
@@ -1327,6 +1330,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 04/12/2026 | 1.37.2 | **Documentação de instalação e migração:** novo [docs/INSTALACAO.md](docs/INSTALACAO.md), com instalação do zero no Windows (PC de teste, acesso só local com `PORTA_EXTERNA=127.0.0.1:4000`) e no Linux (VM), migração de banco, anexos e `.env` na ordem certa (restaurar antes de ligar o app), fluxo testar no PC → subir para a VM e tabela com os erros da migração de 04/12/2026 e a solução de cada um. OPERACAO-VM e ESPECIFICACAO-VM apontam para ele. |
 | 04/12/2026 | 1.37.1 | **Correção:** o sistema não ligava (reiniciava sem parar) quando o banco já tinha um evento `edicao`. Duas regras antigas de `eventos_tipo_check` no meio do `db/schema.sql` recriavam a lista de tipos sem `edicao`; agora todas incluem o tipo. |
 | 04/12/2026 | 1.37.0 | **Cadastro de usuário sem perder dados:** com erro de validação (CPF inválido, e-mail/CPF repetido, equipe faltando), a criação é barrada e a mensagem aparece acima do formulário, mantendo tudo o que foi digitado (envio por `fetch`, `data-envio-fetch`). **Editar título e descrição:** nova opção no menu ⋯ dos *Dados*, só para o admin da equipe e só enquanto a demanda não foi para a Voalle. Rota `POST /demandas/:id/editar`, evento `edicao` (com aviso ao solicitante e ao responsável). |
 | 03/12/2026 | 1.36.0 | **Triagem com erro na Voalle:** se o relato ou o envio da triagem falhar, o motivo fica guardado na demanda (`triagem_voalle_erro`, limpo quando uma triagem seguinte der certo). Ao concluir, o modal *Triagem não concluída na Voalle* mostra o erro e pede confirmação para encerrar mesmo assim; o servidor também exige a confirmação. |
