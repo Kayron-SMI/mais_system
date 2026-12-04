@@ -1,0 +1,27 @@
+<%# Instruções da manutenção periódica do servidor (modal do aviso e tela Administração > Manutenção). Recebe: pasta %>
+<ol class="passos-manutencao">
+  <li>
+    <strong>Atualizar o sistema</strong> (se houver versão nova no GitHub). No servidor, como root (<code>sudo -i</code>):
+    <pre class="comandos"><code>cd <%= pasta %>
+sh scripts/backup-vm.sh
+git pull
+docker compose up -d --build
+docker compose ps</code></pre>
+    <span class="dica">O backup tem que terminar com <code>ok:</code> e o <code>app</code> aparecer como <code>Up</code>. Depois, o rodapé do menu lateral deve mostrar a versão nova (hoje: <strong>v<%= VERSAO_SISTEMA %></strong>). Se o <code>git pull</code> disser <em>Already up to date</em>, não há versão nova.</span>
+  </li>
+  <li>
+    <strong>Limpar imagens antigas do Docker</strong> (libera disco):
+    <pre class="comandos"><code>docker image prune -f</code></pre>
+  </li>
+  <li>
+    <strong>Conferir o backup diário</strong>:
+    <pre class="comandos"><code>tail -5 /var/log/backup-mais-system.log</code></pre>
+    <span class="dica">Uma linha <code>ok:</code> por dia. No PC, a pasta <code>Documentos\GitHub\Backups\Mais System</code> precisa ter o <code>backup-….zip</code> e o <code>env-…</code> de ontem ou de hoje.</span>
+  </li>
+  <li>
+    <strong>Guardar uma cópia fora do PC e da VM</strong>: copie o <code>backup-….zip</code> e o <code>env-…</code> mais recentes para um pendrive guardado ou uma pasta de rede restrita. Nunca para nuvem pessoal, e-mail ou chat (têm CPFs e senhas).
+  </li>
+  <li>
+    <strong>Olhar a saúde do servidor</strong> em <a href="/admin/servidor">Administração &gt; Servidor</a> (disco, memória e previsão).
+  </li>
+</ol>

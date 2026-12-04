@@ -10,6 +10,7 @@ const { carregarUsuario, exigirLogin } = require('./middleware/auth');
 const csrf = require('./middleware/csrf');
 const { receberImagens } = require('./services/anexos');
 const { contarNaoLidas, listar: listarNotificacoes } = require('./services/notificacoes');
+const manutencao = require('./services/manutencao');
 
 const app = express();
 
@@ -64,6 +65,19 @@ app.use(async (req, res, next) => {
       contarNaoLidas(req.usuario.id),
       listarNotificacoes(req.usuario.id, { somenteNaoLidas: true, limite: 6 }),
     ]);
+  }
+  next();
+});
+
+// Lembrete de manutenção (só admin): faixa na área Administração e, logo depois de entrar, o modal com as instruções
+app.use(async (req, res, next) => {
+  res.locals.manutencao = null;
+  if (req.usuario && req.usuario.perfil === 'admin' && req.method === 'GET') {
+    const sit = await manutencao.situacao(req.usuario);
+    // Só a navegação de página (Accept: text/html) consome o aviso do login; fetch e imagens não
+    const pagina = (req.headers.accept || '').includes('text/html');
+    if (sit && sit.pendente) res.locals.manutencao = { ...sit, abrir: pagina && !!req.session.avisoManutencao };
+    if (pagina && req.session.avisoManutencao) delete req.session.avisoManutencao;
   }
   next();
 });

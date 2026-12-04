@@ -1,0 +1,33 @@
+<%# Lembrete de manutenção (só admin, quando pendente): faixa na área Administração e modal com as instruções.
+    O modal abre sozinho na primeira tela depois de entrar (manutencao.abrir). Script: public/js/manutencao.js %>
+<% const mnt = locals.manutencao; if (mnt) { %>
+<% if (caminho.startsWith('/admin')) { %>
+<div class="aviso alerta aviso-manutencao" role="status">
+  <span class="material-symbols-outlined">build</span>
+  <span><strong>Manutenção periódica do servidor.</strong> Lembrete a cada <%= mnt.dias %> dia(s): atualizar o sistema, limpar imagens antigas e conferir os backups.</span>
+  <span class="aviso-acoes">
+    <button type="button" class="botao-texto" data-abrir-manutencao><span class="material-symbols-outlined">list_alt</span>Ver instruções</button>
+    <form method="post" action="/admin/manutencao/ignorar">
+      <%- include('csrf') %><input type="hidden" name="voltar" value="<%= caminho %>">
+      <button class="botao-texto"><span class="material-symbols-outlined">done</span>Ignorar</button>
+    </form>
+  </span>
+</div>
+<% } %>
+<dialog class="dialogo dialogo-manutencao" id="dlg-manutencao" aria-labelledby="dlg-manutencao-titulo" <%- mnt.abrir ? 'data-abrir-ao-carregar' : '' %>>
+  <div class="dialogo-corpo">
+    <h2 id="dlg-manutencao-titulo" class="titulo-alerta"><span class="material-symbols-outlined">build</span>Manutenção periódica do servidor</h2>
+    <p>Lembrete para os administradores, a cada <%= mnt.dias %> dia(s). Leva uns 5 minutos.</p>
+    <%- include('manutencao-passos', { pasta: mnt.pasta }) %>
+    <div class="dialogo-acoes">
+      <form method="post" action="/admin/manutencao/ignorar">
+        <%- include('csrf') %><input type="hidden" name="voltar" value="<%= caminho %>">
+        <button class="botao"><span class="material-symbols-outlined">done</span>Ignorar por <%= mnt.dias %> dia(s)</button>
+      </form>
+      <a class="botao secundario" href="/admin/manutencao"><span class="material-symbols-outlined">settings</span>Configurar</a>
+      <button type="button" class="botao-texto" data-fechar-dialogo>Lembrar depois</button>
+    </div>
+  </div>
+</dialog>
+<script src="/js/manutencao.js"></script>
+<% } %>

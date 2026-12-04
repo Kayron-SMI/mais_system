@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **04/12/2026** · Versão **1.40.0**
+> Última atualização: **04/12/2026** · Versão **1.41.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -92,7 +92,7 @@ Comentários podem ser trocados a qualquer momento pelos dois lados, e cada come
 | Apontamento interno, triagem, assumir, andamento, reabrir | | ✔ (equipe) | ✔ (equipe) |
 | Enviar para a Voalle e consultar status | | ✔ (equipe) | ✔ (equipe) |
 | Ver o número do protocolo Voalle | ✔ | ✔ | ✔ |
-| Administração: cadastros (usuários de **todas** as equipes, senhas, quem atende cada equipe, equipes, setores, categorias, andamentos), saúde do servidor e **backup** (baixar e restaurar) | | | ✔ |
+| Administração: cadastros (usuários de **todas** as equipes, senhas, quem atende cada equipe, equipes, setores, categorias, andamentos), saúde do servidor, **backup** (baixar e restaurar) e o **lembrete de manutenção** | | | ✔ |
 | **Editar título e descrição** (só da própria equipe, antes de ir para a Voalle) | | | ✔ |
 | **Excluir demanda** (só da própria equipe, com motivo e confirmação) | | | ✔ |
 | **Excluir usuário** (vai para a lixeira de usuários; restaurar ou excluir do histórico) | | | ✔ |
@@ -122,7 +122,7 @@ Comentários podem ser trocados a qualquer momento pelos dois lados, e cada come
 | **Organização pessoal** | `/organizacao` | Todos | Quadro **privado** estilo Trello: listas e cartões livres, arrastar entre listas, cores, etiquetas, datas, checklist, membros, comentários e itens arquivados (seção 3.5). |
 | **Notificações** | `/notificacoes` (e o sino no topo) | Todos | Lista de notificações com **Ir para a demanda**, marcar como lida, excluir, *Marcar todas como lidas*, *Excluir lidas* e *Excluir todas* (seção 5.3). |
 | **Demandas > Excluídas** | `/painel/excluidas` | Atendente/Admin | Lixeira e excluídas definitivamente da equipe. O atendente só consulta; o admin restaura, exclui definitivamente e remove registros (seção 4.6). |
-| **Administração** | `/admin/...` | Admin | Uma tela para cada submenu do menu lateral: **cadastros** (Usuários, com a lixeira de usuários; Equipes, com a abertura automática na Voalle; Setores; Categorias; Tipos de andamento, com a **etapa do Kanban**), **Servidor** (seção 3.7) e **Backup** (seção 3.8). |
+| **Administração** | `/admin/...` | Admin | Uma tela para cada submenu do menu lateral: **cadastros** (Usuários, com a lixeira de usuários; Equipes, com a abertura automática na Voalle; Setores; Categorias; Tipos de andamento, com a **etapa do Kanban**), **Servidor** (seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9). |
 
 ### 3.1 Menu lateral e navegação
 Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma barra fina no topo.
@@ -136,7 +136,7 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 | **Demandas** | Atendente/Admin | Lista da equipe, **Kanban**, Excluídas |
 | **Organização pessoal** | Todos | – (fica logo abaixo de *Demandas*; quem não tem *Demandas* vê logo abaixo de *Meus chamados*) |
 | **Dashboards** | Atendente/Admin | – (agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
-| **Administração** | Admin | Usuários, Equipes, Setores, Categorias, Tipos de andamento, **Servidor** (saúde e alertas; seção 3.7) e **Backup** (seção 3.8) |
+| **Administração** | Admin | Usuários, Equipes, Setores, Categorias, Tipos de andamento, **Servidor** (saúde e alertas; seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9) |
 | Notificações (com o nº de não lidas) | Todos | – |
 | Minha conta | Todos | – |
 
@@ -318,6 +318,30 @@ Só uma geração ou restauração roda por vez. Restaurar não mexe na Voalle: 
 - restaurar: `docker compose cp backup.zip app:/tmp/backup.zip` e `docker compose exec app node scripts/restaurar.js /tmp/backup.zip --confirmar` (sem `--confirmar`, só confere o arquivo).
 
 **Requisito:** as ferramentas do banco (`pg_dump`, `pg_restore`, `zip`, `unzip`) vêm na imagem Docker. Rodando com `npm run local`, a tela mostra *Indisponível neste modo*.
+
+### 3.9 Manutenção: lembrete periódico (só administrador)
+Endereço: `/admin/manutencao` (menu *Administração > Manutenção*). Código: [src/services/manutencao.js](src/services/manutencao.js), [views/partials/manutencao-aviso.ejs](views/partials/manutencao-aviso.ejs) e [views/partials/manutencao-passos.ejs](views/partials/manutencao-passos.ejs).
+
+Lembra os administradores, de tempos em tempos, da manutenção do servidor, com as instruções na tela:
+1. **atualizar o sistema** (backup, `git pull`, `docker compose up -d --build`, conferir a versão no rodapé do menu);
+2. **limpar imagens antigas** do Docker (`docker image prune -f`);
+3. **conferir o backup diário** (log da VM e pasta do PC);
+4. **guardar uma cópia fora** do PC e da VM (pendrive ou pasta de rede);
+5. olhar a **saúde do servidor** (seção 3.7).
+
+Os comandos já vêm com a **pasta do projeto no servidor** configurada.
+
+**Como aparece (só para administradores):**
+- **Ao entrar no sistema:** se o lembrete estiver pendente, a primeira tela abre um **modal** com as instruções, com os botões **Ignorar por N dias**, **Configurar** e **Lembrar depois** (fecha o modal; o lembrete continua pendente).
+- **Na área Administração:** enquanto estiver pendente, todas as telas `/admin/...` mostram uma **faixa** no topo com **Ver instruções** (abre o mesmo modal) e **Ignorar**.
+- **Ignorar** vale **para o admin que clicou** (`usuarios.manutencao_ignorada_em`): o aviso some para ele e volta depois do intervalo. Um admin que nunca clicou em Ignorar vê o aviso.
+
+**Configuração** (na mesma tela, vale para todos os administradores; tabela `configuracoes`):
+| Campo | Padrão | O que faz |
+|---|---|---|
+| Lembrar os administradores | ligado | Desligado, ninguém recebe o lembrete |
+| Intervalo do lembrete | 30 dias (1 a 365) | Tempo entre um *Ignorar* e o próximo aviso. Mudar o intervalo vale a partir do último *Ignorar* de cada admin |
+| Pasta do projeto no servidor | `/home/sistema/mais_system` | Usada no `cd` dos comandos. Só aceita caminho do Linux sem espaços nem caracteres especiais |
 
 ---
 
@@ -849,6 +873,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │       ├── email.js           # E-mails automáticos
 │       ├── prazos.js          # Avisos de prazo (verificação a cada 30 min)
 │       ├── backup.js          # Backup .zip: gerar, conferir e restaurar (banco + imagens)
+│       ├── manutencao.js      # Lembrete de manutenção aos admins: configuração e "Ignorar" de cada um
 │       ├── saude.js           # Saúde do servidor: medições, previsão e alertas aos admins (a cada hora)
 │       ├── dashboards.js      # Métricas dos dashboards
 │       ├── graficos.js        # Gráficos em SVG (linhas e colunas)
@@ -869,7 +894,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 |---|---|---|
 | `equipes` | Equipes de atendimento (Sistemas (T.I), Marketing...) | `nome`, `ativo`, `voalle_tipo_id`, `voalle_sla_id`, `voalle_local_id` (tipo/SLA alternativos para a abertura na Voalle) |
 | `setores` | Setores da empresa | `nome`, `ativo`, `voalle_abertura_automatica` (padrão TRUE; FALSE = demandas do setor ficam só no sistema) |
-| `usuarios` | Pessoas que usam o sistema | `nome`, `email` (único), `senha_hash`, `cpf` (só dígitos, único), `excluido_em`/`excluido_por` (preenchido = na lixeira de usuários), `email_original`/`cpf_original` (cópia guardada enquanto está na lixeira), `apagado_em` (preenchido = excluído do histórico; só o nome ficou), `perfil` (`solicitante`/`atendente`/`admin`), `equipe_id` (equipe que atende; nulo para solicitante), `setor_id`, `voalle_pessoa_id` (achado pelo CPF), `ativo`, `tema` (`auto`/`claro`/`escuro`), `preferencias` (JSON com as escolhas de tela da pessoa; hoje, do Kanban: ordenação de cada coluna, busca e período) |
+| `usuarios` | Pessoas que usam o sistema | `nome`, `email` (único), `senha_hash`, `cpf` (só dígitos, único), `excluido_em`/`excluido_por` (preenchido = na lixeira de usuários), `email_original`/`cpf_original` (cópia guardada enquanto está na lixeira), `apagado_em` (preenchido = excluído do histórico; só o nome ficou), `perfil` (`solicitante`/`atendente`/`admin`), `equipe_id` (equipe que atende; nulo para solicitante), `setor_id`, `voalle_pessoa_id` (achado pelo CPF), `ativo`, `tema` (`auto`/`claro`/`escuro`), `preferencias` (JSON com as escolhas de tela da pessoa; hoje, do Kanban: ordenação de cada coluna, busca e período), `manutencao_ignorada_em` (último *Ignorar* do lembrete de manutenção; só admin) |
 | `categorias` | Categorias, subcategorias **e itens** (3 níveis) | `nome`, `categoria_pai_id` (vazio = categoria; aponta para a categoria = subcategoria; aponta para a subcategoria = item), `voalle_matriz_codigo`, `voalle_tipo_codigo`, `equipe_id` (nulo = todas as equipes), `ativo`, `excluida_em` (excluída no cadastro: some das listas, o nome fica no histórico) |
 | `tipos_andamento` | Status possíveis | `nome`, `ordem`, `encerra`, `etapa` (coluna do Kanban: `nao_iniciada`/`andamento`/`finalizada`), `ativo` |
 | `demandas` | Os pedidos | `equipe_id` (equipe destino), `voalle_matriz_aplicada`, `voalle_encerrada_em`, `excluida_em` / `excluida_por` / `motivo_exclusao` (preenchidos = na lixeira), `titulo`, `descricao`, `solicitante_id`, `responsavel_id` (nulo = Sem atendente), `categoria_id`, `subcategoria_id`, `item_id` (3º nível), `peso` (1–5), `prazo`, `status_id`, `encerrada`, `triada_em`, `concluida_em`, `criada_em`, `atualizada_em`, `precisa_voalle`, `voalle_protocolo`, `voalle_enviado_em`, `voalle_assignment_id`, `voalle_status_integracao` (`pendente`/`enviado`/`falha`), `kanban_posicao` (ordem do card na coluna do Kanban; vazio = depois dos organizados), `aberta_por` (quem registrou), `solicitante_externo` (nome de quem pediu, quando não é usuário; aí `solicitante_id` é quem registrou), `solicitante_setor_id` (setor informado na abertura; vale no lugar do setor do cadastro), `sem_voalle` (só no sistema), `sem_solicitante` (solicitante ainda não definido; `solicitante_id` guarda só quem registrou) |
@@ -879,6 +904,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 | `demandas_excluidas` | Registro das exclusões | `demanda_id`, `titulo`, `equipe_id`, `equipe_nome`, `solicitante_id`, `solicitante_nome`, `voalle_protocolo`, `motivo`, `resumo` (JSON), `excluida_por`, `excluida_em` |
 | `usuarios_excluidos` | Registro das exclusões de usuários | `usuario_id` (nulo se apagado por completo), `nome`, `perfil`, `equipe_nome`, `modo` (`apagado`/`historico_preservado`), `detalhes` (contagens), `excluido_por`, `excluido_em` |
 | `notificacoes` | Central de notificações | `usuario_id`, `demanda_id` (vazio nos alertas do servidor), `evento_id` (vazio nos avisos de prazo), `tipo` (tipo do evento ou `prazo_proximo`/`prazo_hoje`/`prazo_vencido`), `titulo`, `texto`, `lida`, `criada_em` |
+| `configuracoes` | Configurações gerais guardadas no banco (hoje, o lembrete de manutenção: `manutencao_ativo`, `manutencao_dias`, `manutencao_pasta`) | `chave`, `valor`, `atualizado_em` |
 | `saude_medicoes` | Uma medição do servidor por dia (tela *Servidor*, previsão) | `dia`, `disco_total`, `disco_livre`, `banco_bytes`, `anexos_bytes`, `mem_total`, `mem_livre`, `medido_em` |
 | `alertas_servidor` | Alertas do servidor enviados aos administradores (controle das 24 h) | `tipo` (`servidor_disco`/`servidor_previsao`/`servidor_memoria`), `nivel` (`atencao`/`critico`), `titulo`, `texto`, `criado_em` |
 | `avisos_prazo` | Avisos de prazo já enviados (um por demanda, tipo e prazo) | `demanda_id`, `tipo` (`prazo_proximo`/`prazo_hoje`/`prazo_vencido`), `prazo`, `avisado_em` |
@@ -1217,6 +1243,9 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | GET/POST | `/admin/categorias`, `/admin/categorias/:id` | admin | Categorias (`?verificar=1` mostra a situação dos códigos de matriz na Voalle) |
 | GET/POST | `/admin/andamentos`, `/admin/andamentos/:id` | admin | Tipos de andamento |
 | GET | `/admin/servidor` · POST `/admin/servidor/verificar` | admin | Saúde do servidor / medir agora |
+| GET | `/admin/manutencao` | admin | Lembrete de manutenção: situação, instruções e configuração (seção 3.9) |
+| POST | `/admin/manutencao/config` | admin | Salva `ativo=on`, `dias` (1–365) e `pasta` |
+| POST | `/admin/manutencao/ignorar` | admin | Ignora o lembrete por N dias, para quem clicou (`voltar` = tela de volta) |
 | GET | `/admin/backup` | admin | Tela de backup (seção 3.8) |
 | GET | `/admin/backup/baixar` | admin | Gera e baixa o backup .zip |
 | GET | `/admin/backup/copias/:nome` | admin | Baixa uma cópia feita antes de restaurar |
@@ -1373,6 +1402,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 04/12/2026 | 1.41.0 | **Lembrete de manutenção para os administradores:** nova tela *Administração > Manutenção* (seção 3.9). Quando pendente, o admin vê um **modal com as instruções** logo depois de entrar e uma **faixa** nas telas de Administração até clicar em **Ignorar**; o aviso volta depois do intervalo configurável (padrão 30 dias). Configuração na própria tela: ligar/desligar, intervalo e pasta do projeto no servidor (usada nos comandos). Banco: tabela `configuracoes` e `usuarios.manutencao_ignorada_em`. |
 | 04/12/2026 | 1.40.0 | **Versão no menu:** o rodapé do menu lateral mostra a versão do sistema (`VERSAO_SISTEMA` em `helpers.js`, lida do `package.json`), para conferir depois de cada atualização. Rotina de atualização (OPERACAO-VM seção 2, INSTALACAO G.1) passa a conferir por ela. |
 | 04/12/2026 | 1.39.1 | Documentação: o log do backup diário (`/var/log/backup-mais-system.log`) só existe depois da primeira execução automática às 2h; como conferir se o agendador está ligado (`systemctl is-active cron`). [docs/INSTALACAO.md](docs/INSTALACAO.md) parte I.5 e [docs/OPERACAO-VM.md](docs/OPERACAO-VM.md) seção 6.2. |
 | 04/12/2026 | 1.39.0 | **Área Administração e backup em .zip:** o menu *Administração* reúne os cadastros, *Servidor* e a nova tela **Backup** (seção 3.8). *Baixar backup agora* gera um único **.zip** (manifesto + banco + imagens); *Restaurar de um arquivo* lê esse .zip, confere, guarda uma cópia do estado atual, restaura o banco numa transação só, troca as imagens e encerra as sessões. Novos `scripts/backup.js` e `scripts/restaurar.js`; o backup diário (`scripts/backup-vm.sh`) passa a gravar `backup-AAAA-MM-DD.zip` + `env-AAAA-MM-DD`. Imagem Docker com `postgresql17-client`, `zip` e `unzip`; novo volume `backups`. Página de erro não falha mais quando o erro acontece antes de carregar o usuário. |

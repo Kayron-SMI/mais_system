@@ -37,7 +37,7 @@ router.post('/login', async (req, res) => {
 
   if (bloqueado(req.ip)) return falhar('Muitas tentativas. Aguarde alguns minutos.');
 
-  const { rows } = await db.query('SELECT id, senha_hash, ativo FROM usuarios WHERE email = $1', [email]);
+  const { rows } = await db.query('SELECT id, senha_hash, ativo, perfil FROM usuarios WHERE email = $1', [email]);
   const u = rows[0];
   if (!u || !u.ativo || !(await bcrypt.compare(req.body.senha || '', u.senha_hash))) {
     registrarFalha(req.ip);
@@ -47,6 +47,8 @@ router.post('/login', async (req, res) => {
   req.session.regenerate((err) => {
     if (err) return falhar('Erro ao iniciar a sessão.');
     req.session.usuarioId = u.id;
+    // Admin: a primeira tela depois de entrar abre o lembrete de manutenção, se estiver pendente
+    if (u.perfil === 'admin') req.session.avisoManutencao = true;
     req.session.save(() => res.redirect(voltar));
   });
 });

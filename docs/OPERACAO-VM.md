@@ -66,7 +66,7 @@ Entre em `http://IP-DA-VM:4000` com o `ADMIN_EMAIL` do `.env`, e troque a senha 
 
 ## 2. Atualizar o sistema (rotina)
 
-Faça quando houver versão nova no GitHub (o histórico de alterações do README diz o que mudou). Tempo típico: 2 a 5 minutos, com o sistema fora do ar só nos segundos em que o contêiner novo sobe.
+Faça quando houver versão nova no GitHub (o histórico de alterações do README diz o que mudou). O sistema lembra os administradores dessa rotina periodicamente, com os comandos na tela (*Administração > Manutenção*; intervalo configurável, padrão 30 dias). Tempo típico: 2 a 5 minutos, com o sistema fora do ar só nos segundos em que o contêiner novo sobe.
 
 **Passo 1 – Backup antes de tudo** (obrigatório para atualização que mexe no banco):
 

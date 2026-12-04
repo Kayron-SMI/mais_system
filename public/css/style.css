@@ -155,6 +155,13 @@ body.com-menu { padding-left: var(--lateral-w); }
 .marca .logo { width: 30px; height: 30px; object-fit: contain; }
 .logo-login { display: block; width: 72px; height: 72px; object-fit: contain; margin: 0 auto .6rem; }
 
+/* Lembrete de manutenção e comandos para copiar */
+.aviso-manutencao { flex-wrap: wrap; align-items: center; }
+.aviso-manutencao > span:nth-child(2) { flex: 1 1 280px; }
+.aviso-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+.aviso-acoes form { margin: 0; }
+.passos-manutencao { margin: 0 0 var(--s-3); padding-left: var(--s-5); display: grid; gap: var(--s-3); }
+.comandos { margin: var(--s-2) 0; padding: var(--s-3); overflow-x: auto; background: var(--fundo); border: 1px solid var(--divisor); border-radius: var(--raio); font-size: .82rem; line-height: 1.5; color: var(--texto); }
 .lateral-rodape { margin: auto 0 0; padding: var(--s-2) var(--s-1) 0; font-size: .75rem; color: var(--suave); white-space: nowrap; }
 .menu-lateral ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .menu-grupo { position: relative; }

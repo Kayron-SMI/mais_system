@@ -1,0 +1,41 @@
+<%- include('../partials/header') %>
+<h1><span class="material-symbols-outlined">build</span> Manutenção</h1>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">notifications_active</span> Lembrete</h2>
+  <% if (!cfg.ativo) { %>
+    <p><span class="selo"><span class="material-symbols-outlined">notifications_off</span>Desligado</span> Nenhum administrador recebe o lembrete.</p>
+  <% } else if (pendente) { %>
+    <p><span class="selo selo-atencao"><span class="material-symbols-outlined">warning</span>Pendente</span> O aviso aparece na área Administração até você clicar em <strong>Ignorar</strong>.</p>
+    <form method="post" action="/admin/manutencao/ignorar">
+      <%- include('../partials/csrf') %>
+      <button class="botao"><span class="material-symbols-outlined">done</span>Ignorar por <%= cfg.dias %> dia(s)</button>
+    </form>
+  <% } else { %>
+    <p><span class="selo selo-ok"><span class="material-symbols-outlined">check_circle</span>Em dia</span> Você ignorou o lembrete em <%= fmtDataHora(ignoradaEm) %>. Ele volta em <strong><%= fmtData(proxima) %></strong>.</p>
+  <% } %>
+  <p class="dica">Cada administrador tem o próprio lembrete: ele aparece num modal logo depois de entrar no sistema e numa faixa no topo das telas de Administração, até o admin clicar em <em>Ignorar</em>. Depois, volta a cada <%= cfg.dias %> dia(s).</p>
+</section>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">list_alt</span> O que fazer</h2>
+  <%- include('../partials/manutencao-passos', { pasta: cfg.pasta }) %>
+  <p class="dica">Passo a passo completo, com o que fazer se der errado: <code>docs/OPERACAO-VM.md</code>, seção 2.</p>
+</section>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">settings</span> Configuração</h2>
+  <form method="post" action="/admin/manutencao/config">
+    <%- include('../partials/csrf') %>
+    <label class="check"><input type="checkbox" name="ativo" <%= cfg.ativo ? 'checked' : '' %>> Lembrar os administradores da manutenção</label>
+    <label>Intervalo do lembrete (dias)
+      <input type="number" name="dias" min="1" max="365" required value="<%= cfg.dias %>">
+    </label>
+    <label>Pasta do projeto no servidor (usada nos comandos acima)
+      <input name="pasta" required maxlength="200" value="<%= cfg.pasta %>" placeholder="/home/sistema/mais_system">
+    </label>
+    <button class="botao"><span class="material-symbols-outlined">save</span>Salvar</button>
+  </form>
+  <p class="dica">Vale para todos os administradores. Mudar o intervalo vale a partir do último <em>Ignorar</em> de cada um.</p>
+</section>
+<%- include('../partials/footer') %>

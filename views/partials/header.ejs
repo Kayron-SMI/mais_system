@@ -37,7 +37,7 @@
     itens.push({ href: '/painel/dashboards', icone: 'monitoring', rotulo: 'Dashboards', ativo: caminho.startsWith('/painel/dashboards') });
   }
   if (ehAdmin) {
-    // Administração: cadastros, saúde do servidor e backup
+    // Administração: cadastros, saúde do servidor, backup e manutenção
     itens.push({ href: '/admin/usuarios', icone: 'admin_panel_settings', rotulo: 'Administração', ativo: caminho.startsWith('/admin'),
       subs: [
         { href: '/admin/usuarios', icone: 'person', rotulo: 'Usuários', ativo: caminho.startsWith('/admin/usuarios') },
@@ -47,6 +47,7 @@
         { href: '/admin/andamentos', icone: 'timeline', rotulo: 'Tipos de andamento', ativo: caminho.startsWith('/admin/andamentos') },
         { href: '/admin/servidor', icone: 'dns', rotulo: 'Servidor', ativo: caminho.startsWith('/admin/servidor') },
         { href: '/admin/backup', icone: 'backup', rotulo: 'Backup', ativo: caminho.startsWith('/admin/backup') },
+        { href: '/admin/manutencao', icone: 'build', rotulo: 'Manutenção', ativo: caminho.startsWith('/admin/manutencao') },
       ] });
   }
   itens.push({ href: '/notificacoes', icone: 'notifications', rotulo: 'Notificações', ativo: caminho.startsWith('/notificacoes'), qtd: notifQtdTopo });
@@ -154,3 +155,4 @@
     <span><%= flash.msg %></span>
   </div>
 <% } %>
+<% if (usuario) { %><%- include('manutencao-aviso') %><% } %>

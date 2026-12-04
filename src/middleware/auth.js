@@ -7,7 +7,7 @@ async function carregarUsuario(req, res, next) {
   if (!req.session.usuarioId) return next();
   const { rows } = await db.query(
     `SELECT u.id, u.nome, u.email, u.cpf, u.perfil, u.ativo, u.setor_id, s.nome AS setor_nome,
-            u.equipe_id, e.nome AS equipe_nome, u.tema
+            u.equipe_id, e.nome AS equipe_nome, u.tema, u.manutencao_ignorada_em
        FROM usuarios u
        LEFT JOIN setores s ON s.id = u.setor_id
        LEFT JOIN equipes e ON e.id = u.equipe_id AND e.ativo

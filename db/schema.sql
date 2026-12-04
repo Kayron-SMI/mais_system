@@ -382,3 +382,12 @@ ALTER TABLE eventos DROP CONSTRAINT IF EXISTS eventos_tipo_check;
 ALTER TABLE eventos ADD CONSTRAINT eventos_tipo_check CHECK (tipo IN (
   'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao',
   'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
+
+-- v1.41.0: lembrete de manutenção periódica para os administradores (Administração > Manutenção)
+CREATE TABLE IF NOT EXISTS configuracoes (
+  chave         TEXT PRIMARY KEY,
+  valor         TEXT NOT NULL,
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Último "Ignorar" do lembrete por este admin (vazio = o aviso aparece)
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS manutencao_ignorada_em TIMESTAMPTZ;

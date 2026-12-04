@@ -1,4 +1,4 @@
-// Administração: cadastros (usuários, equipes, setores, categorias, tipos de andamento), servidor e backup.
+// Administração: cadastros (usuários, equipes, setores, categorias, tipos de andamento), servidor, backup e manutenção.
 // O admin gerencia os usuários de TODAS as equipes (cria, redefine senha, define quem atende),
 // mas só vê as demandas da própria equipe.
 const fs = require('fs');
@@ -15,6 +15,7 @@ const voalle = require('../services/voalle');
 const voalleFluxo = require('../services/voalle-fluxo');
 const saude = require('../services/saude');
 const backup = require('../services/backup');
+const manutencao = require('../services/manutencao');
 const { PERFIS, inteiro, texto, cpfValido } = require('../helpers');
 
 const router = express.Router();
@@ -499,6 +500,29 @@ router.post('/backup/restaurar', (req, res) => {
       limpar();
     }
   });
+});
+
+// ---------- Manutenção (lembrete periódico aos administradores, com as instruções) ----------
+
+router.get('/manutencao', async (req, res) => {
+  const cfg = await manutencao.config();
+  const ignoradaEm = req.usuario.manutencao_ignorada_em ? new Date(req.usuario.manutencao_ignorada_em) : null;
+  const proxima = ignoradaEm ? new Date(ignoradaEm.getTime() + cfg.dias * 24 * 60 * 60 * 1000) : null;
+  res.render('admin/manutencao', { titulo: 'Manutenção', cfg, ignoradaEm, proxima, pendente: cfg.ativo && (!proxima || proxima <= new Date()) });
+});
+
+router.post('/manutencao/config', async (req, res) => {
+  const erro = await manutencao.salvar({ ativo: req.body.ativo === 'on', dias: req.body.dias, pasta: req.body.pasta });
+  voltar(req, res, '/admin/manutencao', erro ? 'erro' : 'ok', erro || 'Lembrete de manutenção salvo.');
+});
+
+// Ignorar: o aviso some para este admin e volta depois do intervalo configurado
+router.post('/manutencao/ignorar', async (req, res) => {
+  await manutencao.ignorar(req.usuario.id);
+  const cfg = await manutencao.config();
+  const destino = texto(req.body.voltar);
+  voltar(req, res, destino.startsWith('/') && !destino.startsWith('//') ? destino : '/admin/manutencao', 'ok',
+    `Lembrete de manutenção ignorado. Ele volta em ${cfg.dias} dia(s).`);
 });
 
 // A lixeira de demandas fica no Painel da equipe (/painel/excluidas); mantém o endereço antigo funcionando
