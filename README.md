@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **04/12/2026** · Versão **1.39.1**
+> Última atualização: **04/12/2026** · Versão **1.40.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -142,6 +142,7 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 
 - **Cada tela é independente:** a tela mostra só o conteúdo dela, sem abas ou atalhos para as outras telas do mesmo grupo. Para trocar de tela, use o menu lateral.
 - O nome da equipe aparece no submenu, no topo e no título de cada tela (ex.: *Kanban – Sistemas (T.I)*), e não no menu, para deixar o menu limpo.
+- O **rodapé do menu** mostra a **versão** do sistema (ex.: *v1.40.0*, do `package.json`), para conferir depois de atualizar ([docs/OPERACAO-VM.md](docs/OPERACAO-VM.md), seção 2).
 - O botão ao lado da marca **recolhe o menu** (fica só com os ícones; os nomes aparecem ao passar o mouse). A escolha fica guardada no navegador.
 - **No celular** (tela até 960px), o menu vira uma **gaveta** aberta pelo botão ☰, com os submenus já abertos abaixo de cada item.
 - **Animação de carregamento:** ao enviar qualquer formulário (abrir demanda, comentar, triar...) aparece uma **barra animada no topo** da tela e um **indicador girando no botão** clicado, que também evita o clique duplo. Ao navegar por um link que demora mais de 150ms, a barra também aparece. Com *reduzir movimento* ligado no sistema, a barra e o indicador ficam parados.
@@ -1372,6 +1373,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 04/12/2026 | 1.40.0 | **Versão no menu:** o rodapé do menu lateral mostra a versão do sistema (`VERSAO_SISTEMA` em `helpers.js`, lida do `package.json`), para conferir depois de cada atualização. Rotina de atualização (OPERACAO-VM seção 2, INSTALACAO G.1) passa a conferir por ela. |
 | 04/12/2026 | 1.39.1 | Documentação: o log do backup diário (`/var/log/backup-mais-system.log`) só existe depois da primeira execução automática às 2h; como conferir se o agendador está ligado (`systemctl is-active cron`). [docs/INSTALACAO.md](docs/INSTALACAO.md) parte I.5 e [docs/OPERACAO-VM.md](docs/OPERACAO-VM.md) seção 6.2. |
 | 04/12/2026 | 1.39.0 | **Área Administração e backup em .zip:** o menu *Administração* reúne os cadastros, *Servidor* e a nova tela **Backup** (seção 3.8). *Baixar backup agora* gera um único **.zip** (manifesto + banco + imagens); *Restaurar de um arquivo* lê esse .zip, confere, guarda uma cópia do estado atual, restaura o banco numa transação só, troca as imagens e encerra as sessões. Novos `scripts/backup.js` e `scripts/restaurar.js`; o backup diário (`scripts/backup-vm.sh`) passa a gravar `backup-AAAA-MM-DD.zip` + `env-AAAA-MM-DD`. Imagem Docker com `postgresql17-client`, `zip` e `unzip`; novo volume `backups`. Página de erro não falha mais quando o erro acontece antes de carregar o usuário. |
 | 04/12/2026 | 1.38.2 | **Backup manual:** `scripts/baixar-backups.ps1` sempre baixa de novo os arquivos do dia, para trazer um backup gerado à mão no servidor (que substitui o do dia com o mesmo nome). Passo a passo de backup na hora em [docs/INSTALACAO.md](docs/INSTALACAO.md), parte I.6. |

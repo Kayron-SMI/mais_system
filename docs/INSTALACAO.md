@@ -455,7 +455,7 @@ Mais problemas do dia a dia (atualização, disco, e-mail, Voalle) em [OPERACAO-
    docker compose ps
    ```
    - A primeira linha é o backup de segurança (o mesmo `.zip` do backup diário, parte I.6).
-   - **Conferir:** o `app` aparece como `Up` e o sistema abre.
+   - **Conferir:** o `app` aparece como `Up`, o sistema abre e o **rodapé do menu lateral** mostra a versão nova (ex.: *v1.40.0*). PC e VM devem ficar na mesma versão: o sistema não restaura backup de versão mais nova que a dele.
    - Se der errado, volte a versão ([OPERACAO-VM.md, seção 5](OPERACAO-VM.md#5-voltar-para-uma-versão-anterior)).
 
 ### G.2 Testar com Voalle e e-mail de verdade no PC

@@ -74,7 +74,7 @@ Faça quando houver versão nova no GitHub (o histórico de alterações do READ
 sudo sh /opt/mais-system/scripts/backup-vm.sh
 ```
 
-A última linha diz `ok:` com o tamanho do banco e dos anexos e a pasta onde ficaram.
+A última linha diz `ok:` com o tamanho do backup (`.zip`) e a pasta onde ficou.
 
 **Passo 2 – Ver onde está e o que está vindo:**
 
@@ -125,7 +125,7 @@ grep '"version"' package.json                                          # versão
 docker compose logs --tail 30 app                                      # sem erro em vermelho
 ```
 
-Entre no sistema e abra uma demanda, para ter certeza de que a tela carrega.
+Entre no sistema e abra uma demanda, para ter certeza de que a tela carrega. A **versão aparece no rodapé do menu lateral** (ex.: *v1.40.0*): ela tem que ser a do último item do histórico do README. Se ainda mostrar a antiga, faltou o `--build` do passo 5.
 
 ### Se a atualização der errado
 

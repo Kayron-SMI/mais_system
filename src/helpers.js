@@ -134,7 +134,10 @@ function texto(valor) {
   return typeof valor === 'string' ? valor.trim() : '';
 }
 
+// Versão do sistema (package.json), mostrada no rodapé do menu lateral
+const VERSAO_SISTEMA = require('../package.json').version;
+
 module.exports = {
-  PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
+  VERSAO_SISTEMA, PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
   ehEquipe, podeAtender, cpfValido, fmtCpf, fmtData, fmtDataHora, hoje, prazoVencido, triagemFeita, inteiro, texto,
 };
