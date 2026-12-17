@@ -440,3 +440,30 @@ CREATE TABLE IF NOT EXISTS formulario_respostas (
   criada_em     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS formulario_respostas_form ON formulario_respostas (formulario_id, criada_em);
+
+-- Perfis de acesso (v1.43.0): cada perfil tem uma lista de funções (catálogo em src/helpers.js, GRUPOS_FUNCOES)
+-- e cada usuário recebe um perfil. Substitui o perfil fixo (solicitante/atendente/admin) e as funções por usuário.
+CREATE TABLE IF NOT EXISTS perfis_acesso (
+  id        SERIAL PRIMARY KEY,
+  nome      TEXT NOT NULL UNIQUE,
+  descricao TEXT,
+  funcoes   TEXT[] NOT NULL DEFAULT '{}',
+  chave     TEXT UNIQUE, -- perfis criados pela migração (solicitante/atendente/admin); NULL = criado na tela
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS perfil_id INT REFERENCES perfis_acesso(id);
+CREATE INDEX IF NOT EXISTS usuarios_perfil_idx ON usuarios (perfil_id);
+-- Perfis iniciais: na primeira vez, ou quando há usuários sem perfil de acesso (ex.: backup antigo restaurado)
+INSERT INTO perfis_acesso (chave, nome, descricao, funcoes)
+SELECT v.chave, v.nome, v.descricao, v.funcoes::TEXT[]
+  FROM (VALUES
+    ('solicitante', 'Solicitante', 'Abre e acompanha os próprios chamados.', '{organizacao}'),
+    ('atendente', 'Atendente', 'Atende as demandas da equipe.', '{atendimento,dashboards,organizacao}'),
+    ('admin', 'Administrador', 'Atende a equipe e administra todo o sistema.',
+     '{atendimento,dashboards,demandas.editar,demandas.excluir,organizacao,formularios,admin.usuarios,admin.perfis,admin.equipes,admin.setores,admin.categorias,admin.andamentos,admin.servidor,admin.backup,admin.manutencao}')
+  ) AS v(chave, nome, descricao, funcoes)
+ WHERE NOT EXISTS (SELECT 1 FROM perfis_acesso p WHERE p.chave = v.chave)
+   AND (NOT EXISTS (SELECT 1 FROM perfis_acesso)
+        OR EXISTS (SELECT 1 FROM usuarios u WHERE u.perfil_id IS NULL AND u.perfil = v.chave))
+ON CONFLICT DO NOTHING;
+UPDATE usuarios u SET perfil_id = p.id FROM perfis_acesso p WHERE u.perfil_id IS NULL AND p.chave = u.perfil;

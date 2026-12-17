@@ -1,7 +1,7 @@
 // Central de notificações: cada evento do histórico gera avisos para as pessoas certas.
 // Regras: nunca notifica o autor; eventos internos só chegam a membros da equipe da demanda.
 const db = require('../db');
-const { fmtData } = require('../helpers');
+const { fmtData, sqlTemFuncao } = require('../helpers');
 
 function resumo(texto, max = 160) {
   const t = String(texto || '').replace(/\s+/g, ' ').trim();
@@ -80,7 +80,7 @@ async function notificarEvento(executor, evento, { qtdImagens = 0 } = {}) {
   );
   if (!d) return;
   const { rows: m } = await ex.query(
-    "SELECT id FROM usuarios WHERE ativo AND perfil IN ('atendente', 'admin') AND equipe_id = $1", [d.equipe_id]
+    `SELECT id FROM usuarios WHERE ativo AND ${sqlTemFuncao('atendimento')} AND equipe_id = $1`, [d.equipe_id]
   );
   const membros = m.map((r) => r.id);
   const { rows: [a] } = await ex.query('SELECT nome FROM usuarios WHERE id = $1', [evento.autor_id]);

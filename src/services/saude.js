@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const db = require('../db');
+const { sqlTemFuncao } = require('../helpers');
 const email = require('./email');
 
 const GB = 1024 ** 3;
@@ -120,7 +121,7 @@ function avaliar(m, cresc, lim = limites()) {
 
 async function admins(ex = db) {
   const { rows } = await ex.query(
-    "SELECT id, email FROM usuarios WHERE ativo AND perfil = 'admin' AND excluido_em IS NULL"
+    `SELECT id, email FROM usuarios WHERE ativo AND ${sqlTemFuncao('admin.servidor')} AND excluido_em IS NULL`
   );
   return rows;
 }

@@ -30,9 +30,9 @@ const STATUS_INTEGRACAO = {
   falha: 'Falha no envio',
 };
 
-// Usuário de atendimento (atendente/admin) com equipe definida
+// Usuário de atendimento (função Atender demandas) com equipe definida
 function ehEquipe(usuario) {
-  return !!usuario && (usuario.perfil === 'atendente' || usuario.perfil === 'admin') && !!usuario.equipe_id;
+  return temFuncao(usuario, 'atendimento') && !!usuario.equipe_id;
 }
 
 // Pode atender a demanda: precisa ser da MESMA equipe da demanda
@@ -134,19 +134,71 @@ function texto(valor) {
   return typeof valor === 'string' ? valor.trim() : '';
 }
 
-// Funções liberadas por usuário (Administração > Usuários). Para criar uma nova: acrescente aqui e proteja
-// as rotas com exigirFuncao('chave') (src/middleware/auth.js). Quem não tem a função não vê o item no menu.
-const FUNCOES = {
-  formularios: { rotulo: 'Formulários', icone: 'assignment', descricao: 'Criar formulários com link público, ver as respostas e o resumo' },
-};
+// Funções do sistema, em grupos (subáreas). Quem libera é o PERFIL DE ACESSO (Administração > Perfis de acesso):
+// cada perfil tem uma lista de funções, e cada usuário recebe um perfil. Meus chamados, Notificações e Minha conta
+// são de todos. Para criar uma função nova: acrescente aqui, proteja as rotas com exigirFuncao('chave')
+// (src/middleware/auth.js) e mostre o item do menu só com temFuncao(usuario, 'chave').
+// requer: só vale junto com outra função (ex.: Dashboards precisa de Atender demandas).
+const GRUPOS_FUNCOES = [
+  { chave: 'atendimento', rotulo: 'Atendimento', icone: 'inbox', funcoes: [
+    { chave: 'atendimento', rotulo: 'Atender demandas da equipe', icone: 'support_agent', descricao: 'Lista, Kanban, triagem, andamentos e Voalle. O usuário precisa ter uma equipe.' },
+    { chave: 'dashboards', rotulo: 'Dashboards', icone: 'monitoring', descricao: 'Gráficos e indicadores da equipe.', requer: 'atendimento' },
+    { chave: 'demandas.editar', rotulo: 'Editar título e descrição', icone: 'edit_note', descricao: 'Enquanto a demanda não foi para a Voalle.', requer: 'atendimento' },
+    { chave: 'demandas.excluir', rotulo: 'Excluir demandas e cuidar da lixeira', icone: 'delete', descricao: 'Excluir, restaurar e apagar de vez as demandas da equipe.', requer: 'atendimento' },
+  ] },
+  { chave: 'ferramentas', rotulo: 'Ferramentas', icone: 'construction', funcoes: [
+    { chave: 'organizacao', rotulo: 'Organização pessoal', icone: 'dashboard_customize', descricao: 'Quadro pessoal de tarefas (privado de cada um).' },
+    { chave: 'formularios', rotulo: 'Formulários', icone: 'assignment', descricao: 'Criar formulários com link público, ver as respostas e o resumo.' },
+  ] },
+  { chave: 'admin', rotulo: 'Administração', icone: 'admin_panel_settings', funcoes: [
+    { chave: 'admin.usuarios', rotulo: 'Usuários', icone: 'person', descricao: 'Cadastrar, editar, desativar e excluir usuários.' },
+    { chave: 'admin.perfis', rotulo: 'Perfis de acesso', icone: 'badge', descricao: 'Criar perfis e escolher as funções de cada um.' },
+    { chave: 'admin.equipes', rotulo: 'Equipes', icone: 'groups', descricao: 'Equipes que atendem e a configuração da Voalle de cada uma.' },
+    { chave: 'admin.setores', rotulo: 'Setores', icone: 'apartment', descricao: 'Setores da empresa.' },
+    { chave: 'admin.categorias', rotulo: 'Categorias', icone: 'category', descricao: 'Categorias, subcategorias e itens das demandas.' },
+    { chave: 'admin.andamentos', rotulo: 'Tipos de andamento', icone: 'timeline', descricao: 'Status das demandas.' },
+    { chave: 'admin.servidor', rotulo: 'Servidor', icone: 'dns', descricao: 'Saúde do servidor; recebe os alertas por e-mail.' },
+    { chave: 'admin.backup', rotulo: 'Backup', icone: 'backup', descricao: 'Baixar e restaurar o backup completo.' },
+    { chave: 'admin.manutencao', rotulo: 'Manutenção', icone: 'build', descricao: 'Recebe o lembrete de manutenção e configura o intervalo.' },
+  ] },
+];
+const FUNCOES = {};
+GRUPOS_FUNCOES.forEach((g) => g.funcoes.forEach((f) => { FUNCOES[f.chave] = { ...f, grupo: g.chave }; }));
 function temFuncao(usuario, chave) {
   return !!usuario && Array.isArray(usuario.funcoes) && usuario.funcoes.includes(chave);
+}
+// Mantém só as funções do catálogo, sem repetir, e tira as que dependem de outra que não veio
+function normalizarFuncoes(lista) {
+  const set = new Set([].concat(lista || []).filter((f) => Object.prototype.hasOwnProperty.call(FUNCOES, f)));
+  return Object.keys(FUNCOES).filter((f) => set.has(f) && (!FUNCOES[f].requer || set.has(FUNCOES[f].requer)));
+}
+// Áreas da Administração (caminho /admin/<area>) e a função de cada uma, na ordem do menu
+const AREAS_ADMIN = [
+  ['usuarios', 'admin.usuarios'], ['perfis', 'admin.perfis'], ['equipes', 'admin.equipes'], ['setores', 'admin.setores'],
+  ['categorias', 'admin.categorias'], ['andamentos', 'admin.andamentos'], ['servidor', 'admin.servidor'],
+  ['backup', 'admin.backup'], ['manutencao', 'admin.manutencao'],
+];
+// Primeira área da Administração que o usuário pode abrir (null = nenhuma)
+function areaAdminInicial(usuario) {
+  const a = AREAS_ADMIN.find(([, f]) => temFuncao(usuario, f));
+  return a ? `/admin/${a[0]}` : null;
+}
+// Coluna antiga usuarios.perfil (solicitante/atendente/admin): continua preenchida a partir das funções do perfil
+// de acesso, só para compatibilidade (backups antigos, registros da lixeira). Nenhuma permissão usa essa coluna.
+function perfilLegado(funcoes) {
+  if ((funcoes || []).some((f) => f.startsWith('admin.'))) return 'admin';
+  return (funcoes || []).includes('atendimento') ? 'atendente' : 'solicitante';
+}
+// Trecho SQL: o usuário (tabela/alias informado) tem a função pelo perfil de acesso. A chave vem sempre do código.
+function sqlTemFuncao(chave, alias = 'usuarios') {
+  if (!FUNCOES[chave]) throw new Error(`Função desconhecida: ${chave}`);
+  return `EXISTS (SELECT 1 FROM perfis_acesso pa WHERE pa.id = ${alias}.perfil_id AND '${chave}' = ANY (pa.funcoes))`;
 }
 
 // Versão do sistema (package.json), mostrada no rodapé do menu lateral
 const VERSAO_SISTEMA = require('../package.json').version;
 
 module.exports = {
-  VERSAO_SISTEMA, FUNCOES, temFuncao, PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
+  VERSAO_SISTEMA, GRUPOS_FUNCOES, FUNCOES, temFuncao, normalizarFuncoes, AREAS_ADMIN, areaAdminInicial, perfilLegado, sqlTemFuncao, PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
   ehEquipe, podeAtender, cpfValido, fmtCpf, fmtData, fmtDataHora, hoje, prazoVencido, triagemFeita, inteiro, texto,
 };

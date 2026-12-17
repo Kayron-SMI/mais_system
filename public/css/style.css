@@ -962,12 +962,59 @@ textarea.org-m-titulo:hover { border-color: var(--divisor); }
   .carregando-botao::after { border-right-color: currentColor; opacity: .6; }
 }
 
-/* ---------- Funções liberadas (cadastro de usuários) ---------- */
-.funcoes-campo { grid-column: 1 / -1; margin: 0 0 var(--s-3); padding: var(--s-2) var(--s-4) var(--s-3); border: 1px solid var(--divisor); border-radius: var(--raio); }
-.funcoes-campo legend { padding: 0 var(--s-1); font-weight: 500; font-size: .85rem; color: var(--suave); }
-.funcoes-campo label.check { margin: var(--s-1) 0; }
-.funcoes-campo small { display: block; font-size: .75rem; color: var(--suave); }
-label.check.funcao-linha { margin: 0; white-space: nowrap; font-size: .85rem; }
+/* ---------- Usuários e perfis de acesso (Administração) ---------- */
+dialog.dialogo.dialogo-largo { width: min(720px, calc(100vw - 32px)); }
+.grade-dialogo { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); padding-top: var(--s-1); }
+.grade-dialogo .largura-total { grid-column: 1 / -1; }
+.lista-dica { margin: 0 0 var(--s-3); padding-left: var(--s-5); color: var(--suave); }
+.lista-dica li { margin-bottom: var(--s-1); }
+/* Áreas do modal (Dados, Acesso, Senha, Remover): mesmo visual das abas, com botões */
+.abas.abas-dialogo { margin-bottom: var(--s-4); }
+.abas button { display: inline-flex; align-items: center; gap: var(--s-1); min-height: 40px; padding: 0 var(--s-4); border: 0; border-bottom: 2px solid transparent; background: none; color: var(--suave); font: inherit; font-weight: 500; font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; cursor: pointer; transition: color var(--m-in) var(--ease), background-color var(--m-in) var(--ease); }
+.abas button .material-symbols-outlined { font-size: 1.15rem; }
+.abas button:hover { color: var(--texto); background: var(--hover); }
+.abas button.ativo { color: var(--primaria); border-color: var(--primaria); }
+.abas button.aba-perigo.ativo { color: var(--erro); border-color: var(--erro); }
+.abas button:focus-visible { outline: 2px solid var(--primaria); outline-offset: -2px; }
+.resumo-perfil { display: flex; gap: var(--s-2); align-items: flex-start; margin: 0 0 var(--s-3); padding: var(--s-3); border-radius: var(--raio); background: var(--primaria-clara); color: var(--texto); font-size: .88rem; }
+.resumo-perfil .material-symbols-outlined { color: var(--primaria); }
+/* Lista de usuários */
+.cartao-cabecalho h2 .contador { margin-left: var(--s-1); font-size: .85rem; font-weight: 400; color: var(--suave); }
+.busca-tabela { display: flex; align-items: center; gap: var(--s-1); margin: 0; flex: 0 1 300px; }
+.busca-tabela .material-symbols-outlined { color: var(--suave); }
+.busca-tabela input { margin: 0; }
+.tabela-usuarios td { vertical-align: middle; }
+.tabela-usuarios .nome-usuario { font-weight: 500; margin-right: var(--s-1); }
+.tabela-usuarios .selo { margin-right: var(--s-1); }
+.tabela .col-acao { width: 1%; text-align: right; white-space: nowrap; }
+/* Modal do perfil: funções por área */
+.grupo-funcoes { margin: 0 0 var(--s-3); padding: var(--s-2) var(--s-4) var(--s-3); border: 1px solid var(--divisor); border-radius: var(--raio); }
+.grupo-funcoes legend { padding: 0 var(--s-1); }
+.grupo-funcoes legend label.check { margin: 0; font-weight: 500; }
+.grupo-funcoes legend .material-symbols-outlined { color: var(--primaria); font-size: 1.2rem; }
+.lista-funcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s-1) var(--s-4); }
+label.check.funcao-opcao { align-items: flex-start; margin: 0; padding: var(--s-2) 0; }
+label.check.funcao-opcao > .material-symbols-outlined { color: var(--suave); font-size: 1.2rem; }
+label.check.funcao-opcao input { margin-top: 3px; }
+label.check.funcao-opcao strong { display: block; font-weight: 500; }
+label.check.funcao-opcao small { display: block; font-size: .78rem; color: var(--suave); }
+label.check.funcao-opcao.desabilitada { opacity: .55; }
+.dialogo-rodape-perigo { margin-top: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--divisor); }
+.dialogo-rodape-perigo form, .dialogo-rodape-perigo p { margin: 0; }
+.icone-dica { font-size: 1rem; vertical-align: -3px; margin-right: var(--s-1); }
+/* Tela Perfis de acesso */
+.grade-perfis { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--s-4); align-items: start; }
+.grade-perfis .cartao { margin: 0; }
+.perfil-uso { display: flex; gap: var(--s-2); align-items: flex-start; margin: 0 0 var(--s-3); font-size: .88rem; color: var(--suave); }
+.perfil-funcoes { margin: 0; }
+.perfil-funcoes dt { display: flex; align-items: center; gap: var(--s-1); margin: var(--s-2) 0 var(--s-1); font-weight: 500; font-size: .85rem; }
+.perfil-funcoes dt .material-symbols-outlined { font-size: 1.1rem; color: var(--primaria); }
+.perfil-funcoes dt small { font-weight: 400; color: var(--suave); }
+.perfil-funcoes dd, .lista-chips { display: flex; flex-wrap: wrap; gap: var(--s-1); margin: 0; }
+@media (pointer: coarse) {
+  .abas button { min-height: 44px; }
+  label.check.funcao-opcao { min-height: 44px; }
+}
 
 /* ---------- Formulários ---------- */
 .icone-texto { font-size: 1.05em; vertical-align: -3px; }

@@ -1,8 +1,8 @@
 <%- include('partials/header') %>
 <h1><span class="material-symbols-outlined">delete</span> <%= titulo %></h1>
-<% const ehAdmin = usuario.perfil === 'admin'; %>
+<% const ehAdmin = temFuncao(usuario, 'demandas.excluir'); /* pode restaurar e apagar */ %>
 <% if (!ehAdmin) { %>
-  <div class="aviso alerta"><span class="material-symbols-outlined">info</span><span>Você pode consultar as demandas excluídas da equipe. Restaurar, excluir definitivamente e remover registros são ações do administrador.</span></div>
+  <div class="aviso alerta"><span class="material-symbols-outlined">info</span><span>Você pode consultar as demandas excluídas da equipe. Restaurar, excluir definitivamente e remover registros precisam da função Excluir demandas no seu perfil de acesso.</span></div>
 <% } %>
 
 <section class="cartao">

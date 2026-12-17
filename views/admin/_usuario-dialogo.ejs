@@ -1,0 +1,108 @@
+<%#
+  Modal de um usuário (Administração > Usuários): criar (u = null) ou editar.
+  Áreas: Dados, Acesso (perfil de acesso, equipe, ativo), Senha e Remover (só na edição, e nunca a própria conta).
+  As funções vêm do perfil de acesso; o resumo abaixo do perfil mostra quais são.
+%>
+<%
+  const novo = !u;
+  const dlg = novo ? 'dlg-usuario-novo' : 'dlg-usuario-' + u.id;
+  const proprio = !novo && u.id === usuario.id;
+  const areas = [['dados', 'badge', 'Dados'], ['acesso', 'key', 'Acesso'], ['senha', 'password', 'Senha']];
+  if (!novo && !proprio) areas.push(['remover', 'person_remove', 'Remover']);
+  const perfilAtual = novo ? null : perfisAcesso.find(function (p) { return p.id === u.perfil_id; });
+%>
+<dialog class="dialogo dialogo-largo" id="<%= dlg %>" aria-labelledby="<%= dlg %>-titulo" data-dialogo-areas>
+  <div class="dialogo-corpo">
+    <h2 id="<%= dlg %>-titulo"><span class="material-symbols-outlined"><%= novo ? 'person_add' : 'manage_accounts' %></span><%= novo ? 'Novo usuário' : u.nome %></h2>
+    <div class="abas abas-dialogo" role="tablist" aria-label="Áreas do cadastro">
+      <% areas.forEach(function ([chave, icone, rotulo], i) { %>
+        <button type="button" role="tab" id="<%= dlg %>-aba-<%= chave %>" aria-controls="<%= dlg %>-<%= chave %>" aria-selected="<%= i === 0 ? 'true' : 'false' %>" tabindex="<%= i === 0 ? '0' : '-1' %>" class="<%= i === 0 ? 'ativo' : '' %><%= chave === 'remover' ? ' aba-perigo' : '' %>" data-aba="<%= chave %>"><span class="material-symbols-outlined"><%= icone %></span><%= rotulo %></button>
+      <% }) %>
+    </div>
+
+    <form method="post" action="/admin/usuarios<%= novo ? '' : '/' + u.id %>" data-envio-fetch data-form-areas>
+      <%- include('../partials/csrf') %>
+
+      <div role="tabpanel" id="<%= dlg %>-dados" aria-labelledby="<%= dlg %>-aba-dados" data-painel="dados" class="grade-form grade-dialogo">
+        <label>Nome <span class="obrigatorio">*</span>
+          <input name="nome" value="<%= novo ? '' : u.nome %>" required>
+        </label>
+        <label>E-mail <span class="obrigatorio">*</span>
+          <input name="email" type="email" value="<%= novo ? '' : u.email %>" required>
+        </label>
+        <label>CPF <span class="obrigatorio">*</span>
+          <input name="cpf" class="campo-cpf" value="<%= novo ? '' : fmtCpf(u.cpf) %>" placeholder="000.000.000-00" inputmode="numeric" maxlength="14" pattern="\d{3}\.?\d{3}\.?\d{3}-?\d{2}" title="CPF com 11 dígitos" autocomplete="off" required>
+          <small><% if (!novo && u.voalle_pessoa_id) { %>Na Voalle: pessoa #<%= u.voalle_pessoa_id %>, encontrada pelo CPF.<% } else { %>Identifica a pessoa na Voalle.<% } %></small>
+        </label>
+        <label>Setor
+          <select name="setor_id">
+            <option value="">Sem setor</option>
+            <% setores.forEach(function (s) { if (!s.ativo && (novo || u.setor_id !== s.id)) return; %><option value="<%= s.id %>" <%= !novo && u.setor_id === s.id ? 'selected' : '' %>><%= s.nome %></option><% }) %>
+          </select>
+        </label>
+      </div>
+
+      <div role="tabpanel" id="<%= dlg %>-acesso" aria-labelledby="<%= dlg %>-aba-acesso" data-painel="acesso" class="grade-form grade-dialogo" hidden>
+        <label>Perfil de acesso <span class="obrigatorio">*</span>
+          <select name="perfil_id" required data-perfil-acesso>
+            <% if (novo || !perfilAtual) { %><option value="">Escolha…</option><% } %>
+            <% perfisAcesso.forEach(function (p) {
+                 const nomes = p.funcoes.map(function (f) { return FUNCOES[f].rotulo; }); %>
+              <option value="<%= p.id %>" <%= perfilAtual && perfilAtual.id === p.id ? 'selected' : '' %> data-atende="<%= p.funcoes.includes('atendimento') ? '1' : '' %>" data-funcoes="<%= nomes.length ? nomes.join(' · ') : 'Nenhuma função além de Meus chamados, Notificações e Minha conta.' %>"><%= p.nome %></option>
+            <% }) %>
+          </select>
+          <small>As funções vêm do perfil. Para mudar o que um perfil libera, use <a href="/admin/perfis">Perfis de acesso</a>.</small>
+        </label>
+        <label data-campo-equipe>Equipe que atende
+          <select name="equipe_id">
+            <option value="">–</option>
+            <% equipes.forEach(function (e) { if (!e.ativo && (novo || u.equipe_id !== e.id)) return; %><option value="<%= e.id %>" <%= !novo && u.equipe_id === e.id ? 'selected' : '' %>><%= e.nome %></option><% }) %>
+          </select>
+          <small>Obrigatória quando o perfil atende demandas.</small>
+        </label>
+        <div class="resumo-perfil largura-total" data-resumo-perfil aria-live="polite">
+          <span class="material-symbols-outlined">verified_user</span>
+          <span><strong>Funções deste perfil:</strong> <span data-resumo-texto><%= perfilAtual ? (perfilAtual.funcoes.map(function (f) { return FUNCOES[f].rotulo; }).join(' · ') || 'Nenhuma função além de Meus chamados, Notificações e Minha conta.') : 'escolha um perfil.' %></span></span>
+        </div>
+        <% if (!novo) { %>
+        <label class="check largura-total">
+          <input name="ativo" type="checkbox" <%= u.ativo ? 'checked' : '' %> <%= proprio ? 'disabled' : '' %>>
+          Ativo (pode entrar no sistema)
+        </label>
+        <% if (proprio) { %><input type="hidden" name="ativo" value="on"><p class="dica largura-total">Esta é a sua conta: você não pode desativá-la nem trocar para um perfil sem a função Usuários.</p><% } %>
+        <% } %>
+      </div>
+
+      <div role="tabpanel" id="<%= dlg %>-senha" aria-labelledby="<%= dlg %>-aba-senha" data-painel="senha" class="grade-form grade-dialogo" hidden>
+        <label class="largura-total"><%= novo ? 'Senha inicial' : 'Nova senha' %><% if (novo) { %> <span class="obrigatorio">*</span><% } %>
+          <input name="senha" type="password" minlength="8" autocomplete="new-password" <%= novo ? 'required' : '' %> placeholder="<%= novo ? '' : 'Deixe em branco para manter a atual' %>">
+          <small>Mínimo de 8 caracteres.<%= novo ? '' : ' A pessoa pode trocar depois em Minha conta.' %></small>
+        </label>
+      </div>
+
+      <div class="dialogo-acoes" data-acoes-form>
+        <button class="botao"><span class="material-symbols-outlined"><%= novo ? 'person_add' : 'save' %></span><%= novo ? 'Criar usuário' : 'Salvar' %></button>
+        <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+      </div>
+    </form>
+
+    <% if (!novo && !proprio) { %>
+    <div role="tabpanel" id="<%= dlg %>-remover" aria-labelledby="<%= dlg %>-aba-remover" data-painel="remover" hidden>
+      <p>Excluir move <strong><%= u.nome %></strong> para a lixeira de usuários:</p>
+      <ul class="lista-dica">
+        <li>perde o acesso na hora, e o e-mail e o CPF ficam livres;</li>
+        <li>as demandas em que é o responsável voltam para "Sem atendente";</li>
+        <li>dá para restaurar depois, no fim da tela de usuários.</li>
+      </ul>
+      <p class="dica">Só quer bloquear o acesso por um tempo? Desmarque <strong>Ativo</strong> na área Acesso.</p>
+      <form method="post" action="/admin/usuarios/<%= u.id %>/excluir" data-confirmar="<%= 'Excluir o usuário ' + u.nome + '? Ele vai para a lixeira de usuários.' %>">
+        <%- include('../partials/csrf') %>
+        <div class="dialogo-acoes">
+          <button class="botao perigo"><span class="material-symbols-outlined">person_remove</span>Excluir usuário</button>
+          <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+        </div>
+      </form>
+    </div>
+    <% } %>
+  </div>
+</dialog>

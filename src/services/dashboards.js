@@ -6,7 +6,7 @@
 //   sem prazo = não tem prazo.
 // Filtros: agrupamento (semanal/mensal/anual), período (de/até), status, situação de entrega e atendente (responsável).
 const db = require('../db');
-const { hoje, diasAvisoPrazo } = require('../helpers');
+const { hoje, diasAvisoPrazo, sqlTemFuncao } = require('../helpers');
 
 const TZ = 'America/Sao_Paulo';
 const AGRUPAMENTOS = {
@@ -100,7 +100,7 @@ async function metricas(equipeId, filtrosBrutos = {}) {
   // Atendentes da equipe + quem já foi responsável por demandas dela (mesmo que tenha saído da equipe)
   const { rows: atendentes } = await db.query(
     `SELECT u.id, u.nome FROM usuarios u
-      WHERE (u.equipe_id = $1 AND u.perfil IN ('atendente', 'admin') AND u.excluido_em IS NULL)
+      WHERE (u.equipe_id = $1 AND ${sqlTemFuncao('atendimento', 'u')} AND u.excluido_em IS NULL)
          OR u.id IN (SELECT responsavel_id FROM demandas WHERE equipe_id = $1 AND excluida_em IS NULL AND responsavel_id IS NOT NULL)
       ORDER BY u.nome`,
     [equipeId]

@@ -1,5 +1,6 @@
 // Consultas de demandas e cadastros auxiliares usados em várias telas
 const db = require('../db');
+const { sqlTemFuncao } = require('../helpers');
 
 const SELECT_DEMANDA = `
   SELECT d.*,
@@ -147,11 +148,11 @@ async function salvarOrdemKanban(equipeId, usuarioId, ids) {
   return rowCount;
 }
 
-// Membros (atendentes e admins ativos) de uma equipe
+// Membros (ativos, com a função Atender demandas) de uma equipe
 async function listarEquipe(equipeId) {
   const { rows } = await db.query(
     `SELECT id, nome, perfil, email FROM usuarios
-      WHERE ativo AND perfil IN ('atendente', 'admin') AND equipe_id = $1 ORDER BY nome`,
+      WHERE ativo AND ${sqlTemFuncao('atendimento')} AND equipe_id = $1 ORDER BY nome`,
     [equipeId]
   );
   return rows;

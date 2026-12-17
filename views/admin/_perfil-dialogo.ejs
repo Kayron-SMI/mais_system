@@ -1,0 +1,65 @@
+<%#
+  Modal de um perfil de acesso (Administração > Perfis de acesso): criar (p = null) ou editar.
+  As funções aparecem por área (helpers.GRUPOS_FUNCOES); a caixa da área marca ou desmarca todas.
+  Função com "requer" (ex.: Dashboards) só fica disponível com a função de que depende.
+%>
+<%
+  const novo = !p;
+  const dlg = novo ? 'dlg-perfil-novo' : 'dlg-perfil-' + p.id;
+  const meu = !novo && p.id === usuario.perfil_id;
+  const emUso = novo ? 0 : p.qtd_usuarios + p.qtd_lixeira;
+%>
+<dialog class="dialogo dialogo-largo" id="<%= dlg %>" aria-labelledby="<%= dlg %>-titulo">
+  <div class="dialogo-corpo">
+    <h2 id="<%= dlg %>-titulo"><span class="material-symbols-outlined">badge</span><%= novo ? 'Novo perfil de acesso' : p.nome %></h2>
+    <form method="post" action="/admin/perfis<%= novo ? '' : '/' + p.id %>" data-envio-fetch>
+      <%- include('../partials/csrf') %>
+      <div class="grade-form grade-dialogo">
+        <label>Nome <span class="obrigatorio">*</span>
+          <input name="nome" value="<%= novo ? '' : p.nome %>" maxlength="80" required>
+        </label>
+        <label>Descrição
+          <input name="descricao" value="<%= novo ? '' : (p.descricao || '') %>" maxlength="300" placeholder="Para quem é este perfil">
+        </label>
+      </div>
+      <% if (meu) { %><p class="dica"><span class="material-symbols-outlined icone-dica">info</span>Este é o seu perfil: a função <strong>Perfis de acesso</strong> não pode sair, senão você perde o acesso a esta tela.</p><% } %>
+      <p class="dica">Todo mundo tem <strong>Meus chamados</strong>, <strong>Notificações</strong> e <strong>Minha conta</strong>. Marque o que mais este perfil pode fazer:</p>
+      <% grupos.forEach(function (g) { %>
+        <fieldset class="grupo-funcoes" data-grupo-funcoes>
+          <legend>
+            <label class="check"><input type="checkbox" data-marcar-grupo aria-label="Marcar todas as funções de <%= g.rotulo %>"><span class="material-symbols-outlined"><%= g.icone %></span><%= g.rotulo %></label>
+          </legend>
+          <div class="lista-funcoes">
+            <% g.funcoes.forEach(function (f) {
+                 const marcada = !novo && p.funcoes.includes(f.chave);
+                 const travada = meu && f.chave === 'admin.perfis'; %>
+              <label class="check funcao-opcao">
+                <input type="checkbox" name="funcoes" value="<%= f.chave %>" <%= marcada || travada ? 'checked' : '' %> <%= travada ? 'disabled' : '' %> <%- f.requer ? 'data-requer="' + f.requer + '"' : '' %>>
+                <% if (travada) { %><input type="hidden" name="funcoes" value="<%= f.chave %>"><% } %>
+                <span class="material-symbols-outlined"><%= f.icone %></span>
+                <span><strong><%= f.rotulo %></strong><small><%= f.descricao %><%= f.requer ? ' Precisa de ' + FUNCOES[f.requer].rotulo + '.' : '' %></small></span>
+              </label>
+            <% }) %>
+          </div>
+        </fieldset>
+      <% }) %>
+      <% if (!novo && p.qtd_usuarios) { %><p class="dica">A mudança vale na hora para os <%= p.qtd_usuarios %> usuário(s) deste perfil.</p><% } %>
+      <div class="dialogo-acoes">
+        <button class="botao"><span class="material-symbols-outlined"><%= novo ? 'add' : 'save' %></span><%= novo ? 'Criar perfil' : 'Salvar' %></button>
+        <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+      </div>
+    </form>
+    <% if (!novo) { %>
+    <div class="dialogo-rodape-perigo">
+      <% if (emUso) { %>
+        <p class="dica">Para excluir este perfil, mude antes o perfil dos <%= emUso %> usuário(s) que o usam<%= p.qtd_lixeira ? ' (contando os da lixeira de usuários)' : '' %>.</p>
+      <% } else { %>
+        <form method="post" action="/admin/perfis/<%= p.id %>/excluir" data-confirmar="<%= 'Excluir o perfil de acesso ' + p.nome + '?' %>">
+          <%- include('../partials/csrf') %>
+          <button class="botao-texto perigo"><span class="material-symbols-outlined">delete</span>Excluir perfil</button>
+        </form>
+      <% } %>
+    </div>
+    <% } %>
+  </div>
+</dialog>

@@ -69,10 +69,10 @@ app.use(async (req, res, next) => {
   next();
 });
 
-// Lembrete de manutenção (só admin): faixa na área Administração e, logo depois de entrar, o modal com as instruções
+// Lembrete de manutenção (função Manutenção): faixa na área Administração e, logo depois de entrar, o modal com as instruções
 app.use(async (req, res, next) => {
   res.locals.manutencao = null;
-  if (req.usuario && req.usuario.perfil === 'admin' && req.method === 'GET') {
+  if (req.usuario && helpers.temFuncao(req.usuario, 'admin.manutencao') && req.method === 'GET') {
     const sit = await manutencao.situacao(req.usuario);
     // Só a navegação de página (Accept: text/html) consome o aviso do login; fetch e imagens não
     const pagina = (req.headers.accept || '').includes('text/html');
@@ -88,7 +88,7 @@ app.use('/painel', exigirLogin, require('./routes/painel'));
 app.use('/voalle', exigirLogin, require('./routes/voalle'));
 app.use('/admin', exigirLogin, require('./routes/admin'));
 app.use('/notificacoes', exigirLogin, require('./routes/notificacoes'));
-app.use('/organizacao', exigirLogin, require('./routes/organizacao'));
+app.use('/organizacao', exigirLogin, exigirFuncao('organizacao'), require('./routes/organizacao'));
 app.use('/anexos', exigirLogin, require('./routes/anexos'));
 app.use('/formularios', exigirLogin, exigirFuncao('formularios'), require('./routes/formularios'));
 // Formulário público (link /f/<token>): sem login, a menos que o formulário exija

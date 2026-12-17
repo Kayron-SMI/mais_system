@@ -1,7 +1,7 @@
 // E-mails automáticos. Sem SMTP_HOST configurado, os e-mails são apenas exibidos no console.
 const nodemailer = require('nodemailer');
 const db = require('../db');
-const { fmtData } = require('../helpers');
+const { fmtData, sqlTemFuncao } = require('../helpers');
 
 let transporte = null;
 function obterTransporte() {
@@ -58,7 +58,7 @@ async function enviar({ para, assunto, html }) {
 // E-mails dos membros ativos da equipe que atende a demanda
 async function emailsEquipe(equipeId) {
   const { rows } = await db.query(
-    "SELECT email FROM usuarios WHERE ativo AND perfil IN ('atendente', 'admin') AND equipe_id = $1",
+    `SELECT email FROM usuarios WHERE ativo AND ${sqlTemFuncao('atendimento')} AND equipe_id = $1`,
     [equipeId]
   );
   return rows.map((r) => r.email);

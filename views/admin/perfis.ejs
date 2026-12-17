@@ -1,0 +1,42 @@
+<%- include('../partials/header') %>
+<div class="titulo-acao">
+  <h1><span class="material-symbols-outlined">badge</span> Perfis de acesso</h1>
+  <button type="button" class="botao" data-abrir-dialogo="dlg-perfil-novo"><span class="material-symbols-outlined">add</span>Novo perfil</button>
+</div>
+<p class="dica">Cada perfil é um conjunto de funções. Quem está no perfil usa <strong>só</strong> essas funções (além de Meus chamados, Notificações e Minha conta). O perfil de cada pessoa é escolhido em <a href="/admin/usuarios">Usuários</a>. Mudar as funções de um perfil vale na hora para todos os usuários dele.</p>
+
+<div class="grade-perfis">
+<% perfisAcesso.forEach(function (p) { %>
+  <article class="cartao perfil-cartao">
+    <div class="cartao-cabecalho">
+      <h2><%= p.nome %><% if (p.id === usuario.perfil_id) { %> <span class="selo">Seu perfil</span><% } %></h2>
+      <button type="button" class="icone-botao escuro" data-abrir-dialogo="dlg-perfil-<%= p.id %>" title="Editar <%= p.nome %>" aria-label="Editar o perfil <%= p.nome %>"><span class="material-symbols-outlined">edit</span></button>
+    </div>
+    <% if (p.descricao) { %><p class="dica"><%= p.descricao %></p><% } %>
+    <p class="perfil-uso">
+      <span class="material-symbols-outlined">group</span>
+      <% if (!p.qtd_usuarios) { %>Nenhum usuário<% } else { %>
+        <span><strong><%= p.qtd_usuarios %> usuário(s)</strong><% if (p.nomes_usuarios.length) { %>: <%= p.nomes_usuarios.slice(0, 6).join(', ') %><%= p.nomes_usuarios.length > 6 ? ' e mais ' + (p.nomes_usuarios.length - 6) : '' %><% } %></span>
+      <% } %>
+    </p>
+    <% const temAlguma = grupos.some(function (g) { return g.funcoes.some(function (f) { return p.funcoes.includes(f.chave); }); }); %>
+    <% if (!temAlguma) { %>
+      <p class="vazio">Só Meus chamados, Notificações e Minha conta.</p>
+    <% } else { %>
+    <dl class="perfil-funcoes">
+      <% grupos.forEach(function (g) {
+           const dele = g.funcoes.filter(function (f) { return p.funcoes.includes(f.chave); });
+           if (!dele.length) return; %>
+        <dt><span class="material-symbols-outlined"><%= g.icone %></span><%= g.rotulo %><% if (dele.length === g.funcoes.length) { %> <small>(todas)</small><% } %></dt>
+        <dd><% dele.forEach(function (f) { %><span class="chip"><%= f.rotulo %></span><% }) %></dd>
+      <% }) %>
+    </dl>
+    <% } %>
+  </article>
+<% }) %>
+</div>
+
+<%- include('_perfil-dialogo', { p: null }) %>
+<% perfisAcesso.forEach(function (p) { %><%- include('_perfil-dialogo', { p: p }) %><% }) %>
+<script src="/js/cadastros.js"></script>
+<%- include('../partials/footer') %>

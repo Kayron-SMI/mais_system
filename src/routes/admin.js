@@ -1,6 +1,6 @@
-// Administração: cadastros (usuários, equipes, setores, categorias, tipos de andamento), servidor, backup e manutenção.
-// O admin gerencia os usuários de TODAS as equipes (cria, redefine senha, define quem atende),
-// mas só vê as demandas da própria equipe.
+// Administração: cadastros (usuários, perfis de acesso, equipes, setores, categorias, tipos de andamento), servidor,
+// backup e manutenção. Cada área exige a sua função (helpers.AREAS_ADMIN), liberada pelo perfil de acesso.
+// Quem administra usuários gerencia os de TODAS as equipes, mas só vê as demandas da própria equipe.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -9,17 +9,24 @@ const multer = require('multer');
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
-const { exigirAdmin } = require('../middleware/auth');
+const { negar } = require('../middleware/auth');
 const { registrarEvento } = require('../services/eventos');
 const voalle = require('../services/voalle');
 const voalleFluxo = require('../services/voalle-fluxo');
 const saude = require('../services/saude');
 const backup = require('../services/backup');
 const manutencao = require('../services/manutencao');
-const { PERFIS, FUNCOES, inteiro, texto, cpfValido } = require('../helpers');
+const perfis = require('../services/perfis');
+const { PERFIS, GRUPOS_FUNCOES, AREAS_ADMIN, temFuncao, areaAdminInicial, perfilLegado, inteiro, texto, cpfValido } = require('../helpers');
 
 const router = express.Router();
-router.use(exigirAdmin);
+// Cada área (/admin/<area>) exige a sua função. /admin/excluidas só redireciona (o painel confere o acesso).
+const FUNCAO_DA_AREA = Object.fromEntries(AREAS_ADMIN);
+router.use((req, res, next) => {
+  const area = req.path.split('/')[1] || '';
+  if (area === '' || area === 'excluidas') return next();
+  return temFuncao(req.usuario, FUNCAO_DA_AREA[area]) ? next() : negar(res);
+});
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -59,30 +66,35 @@ function validacao(msg) {
 
 const listarEquipes = async () => (await db.query('SELECT * FROM equipes ORDER BY nome')).rows;
 
-router.get('/', (req, res) => res.redirect('/admin/usuarios'));
+router.get('/', (req, res) => {
+  const destino = areaAdminInicial(req.usuario);
+  return destino ? res.redirect(destino) : negar(res);
+});
 
 // ---------- Usuários ----------
 
 router.get('/usuarios', async (req, res) => {
   const [{ rows: usuarios }, { rows: setores }, equipes] = await Promise.all([
-    db.query(`SELECT u.*, s.nome AS setor_nome, e.nome AS equipe_nome FROM usuarios u
+    db.query(`SELECT u.*, s.nome AS setor_nome, e.nome AS equipe_nome, p.nome AS perfil_nome FROM usuarios u
                 LEFT JOIN setores s ON s.id = u.setor_id LEFT JOIN equipes e ON e.id = u.equipe_id
+                LEFT JOIN perfis_acesso p ON p.id = u.perfil_id
                WHERE u.excluido_em IS NULL
-               ORDER BY u.ativo DESC, e.nome NULLS FIRST, u.nome`),
+               ORDER BY u.ativo DESC, u.nome`),
     db.query('SELECT * FROM setores ORDER BY nome'),
     listarEquipes(),
   ]);
   const semCpf = usuarios.filter((u) => u.ativo && !u.cpf);
   const { rows: lixeiraUsuarios } = await db.query(
-    `SELECT u.id, u.nome, u.email_original, u.perfil, u.excluido_em, e.nome AS equipe_nome, x.nome AS excluido_por_nome
+    `SELECT u.id, u.nome, u.email_original, COALESCE(p.nome, u.perfil) AS perfil, u.excluido_em, e.nome AS equipe_nome, x.nome AS excluido_por_nome
        FROM usuarios u LEFT JOIN equipes e ON e.id = u.equipe_id LEFT JOIN usuarios x ON x.id = u.excluido_por
+       LEFT JOIN perfis_acesso p ON p.id = u.perfil_id
       WHERE u.excluido_em IS NOT NULL AND u.apagado_em IS NULL ORDER BY u.excluido_em DESC`
   );
   const { rows: excluidos } = await db.query(
     `SELECT x.*, u.nome AS excluido_por_nome FROM usuarios_excluidos x LEFT JOIN usuarios u ON u.id = x.excluido_por
       ORDER BY x.excluido_em DESC LIMIT 50`
   );
-  res.render('admin/usuarios', { titulo: 'Cadastros – Usuários', usuarios, setores, equipes, perfis: PERFIS, funcoes: FUNCOES, semCpf, excluidos, lixeiraUsuarios });
+  res.render('admin/usuarios', { titulo: 'Cadastros – Usuários', usuarios, setores, equipes, perfisAcesso: await perfis.listar(), grupos: GRUPOS_FUNCOES, semCpf, excluidos, lixeiraUsuarios });
 });
 
 async function lerUsuario(body) {
@@ -90,23 +102,23 @@ async function lerUsuario(body) {
     nome: texto(body.nome),
     email: texto(body.email).toLowerCase(),
     cpf: texto(body.cpf).replace(/\D/g, ''),
-    perfil: texto(body.perfil),
+    perfilId: inteiro(body.perfil_id),
     setorId: inteiro(body.setor_id),
     equipeId: inteiro(body.equipe_id),
     senha: body.senha || '',
-    // Funções liberadas: só as do catálogo (helpers.FUNCOES)
-    funcoes: [].concat(body.funcoes || []).filter((f) => Object.prototype.hasOwnProperty.call(FUNCOES, f)),
   };
   if (!u.nome) throw validacao('Informe o nome.');
   if (!EMAIL_RE.test(u.email)) throw validacao('E-mail inválido.');
   if (!cpfValido(u.cpf)) throw validacao(`CPF inválido para ${u.nome}. O CPF é obrigatório: identifica a pessoa na Voalle.`);
-  if (!PERFIS[u.perfil]) throw validacao('Perfil inválido.');
-  if (u.perfil === 'solicitante') {
-    u.equipeId = null; // solicitante não atende nenhuma equipe
-  } else {
-    if (!u.equipeId) throw validacao('Atendentes e administradores precisam de uma equipe (ex.: Sistemas (T.I) ou Marketing).');
+  const perfil = u.perfilId ? await perfis.buscar(db, u.perfilId) : null;
+  if (!perfil) throw validacao('Escolha o perfil de acesso.');
+  u.perfil = perfil;
+  if (perfil.funcoes.includes('atendimento')) {
+    if (!u.equipeId) throw validacao(`O perfil ${perfil.nome} atende demandas: escolha a equipe que ${u.nome} atende (ex.: Sistemas (T.I) ou Marketing).`);
     const { rows } = await db.query('SELECT 1 FROM equipes WHERE id = $1', [u.equipeId]);
     if (!rows.length) throw validacao('Equipe inválida.');
+  } else {
+    u.equipeId = null; // perfil que não atende demandas não tem equipe
   }
   if (u.senha && u.senha.length < 8) throw validacao('A senha precisa ter pelo menos 8 caracteres.');
   return u;
@@ -116,8 +128,9 @@ router.post('/usuarios', (req, res) => salvar(req, res, '/admin/usuarios', 'Usu�
   const u = await lerUsuario(req.body);
   if (!u.senha) throw validacao('Informe a senha inicial.');
   await db.query(
-    'INSERT INTO usuarios (nome, email, cpf, perfil, setor_id, equipe_id, senha_hash, funcoes) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-    [u.nome, u.email, u.cpf, u.perfil, u.setorId, u.equipeId, await bcrypt.hash(u.senha, 10), u.funcoes]
+    `INSERT INTO usuarios (nome, email, cpf, perfil, perfil_id, setor_id, equipe_id, senha_hash)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [u.nome, u.email, u.cpf, perfilLegado(u.perfil.funcoes), u.perfil.id, u.setorId, u.equipeId, await bcrypt.hash(u.senha, 10)]
   );
 }));
 
@@ -125,24 +138,24 @@ router.post('/usuarios/:id', (req, res) => salvar(req, res, '/admin/usuarios', '
   const id = inteiro(req.params.id);
   const u = await lerUsuario(req.body);
   const ativo = req.body.ativo === 'on';
-  if (id === req.usuario.id && (!ativo || u.perfil !== 'admin')) {
-    throw validacao('Você não pode desativar nem tirar o perfil de administrador da sua própria conta.');
+  if (id === req.usuario.id) {
+    if (!ativo) throw validacao('Você não pode desativar a sua própria conta.');
+    if (!u.perfil.funcoes.includes('admin.usuarios')) {
+      throw validacao(`O perfil ${u.perfil.nome} não tem a função Usuários: você perderia o acesso a esta tela. Peça a outro administrador para mudar o seu perfil.`);
+    }
   }
-  // Mudou o CPF: o ID da pessoa na Voalle será buscado de novo no próximo envio
-  await db.query(
-    `UPDATE usuarios SET nome = $1, email = $2, perfil = $3, setor_id = $4, equipe_id = $5, ativo = $6,
-            voalle_pessoa_id = CASE WHEN cpf IS DISTINCT FROM $7 THEN NULL ELSE voalle_pessoa_id END,
-            cpf = $7
-      WHERE id = $8 AND excluido_em IS NULL`,
-    [u.nome, u.email, u.perfil, u.setorId, u.equipeId, ativo, u.cpf, id]
-  );
-  // As funções só mudam quando a linha da tela as enviou (marcador funcoes_enviadas)
-  if (req.body.funcoes_enviadas === '1') {
-    await db.query('UPDATE usuarios SET funcoes = $1 WHERE id = $2 AND excluido_em IS NULL', [u.funcoes, id]);
-  }
-  if (u.senha) {
-    await db.query('UPDATE usuarios SET senha_hash = $1 WHERE id = $2 AND excluido_em IS NULL', [await bcrypt.hash(u.senha, 10), id]);
-  }
+  const senhaHash = u.senha ? await bcrypt.hash(u.senha, 10) : null;
+  await db.transacao(async (client) => {
+    // Mudou o CPF: o ID da pessoa na Voalle será buscado de novo no próximo envio
+    await client.query(
+      `UPDATE usuarios SET nome = $1, email = $2, perfil = $3, perfil_id = $4, setor_id = $5, equipe_id = $6, ativo = $7,
+              voalle_pessoa_id = CASE WHEN cpf IS DISTINCT FROM $8 THEN NULL ELSE voalle_pessoa_id END,
+              cpf = $8, senha_hash = COALESCE($10, senha_hash)
+        WHERE id = $9 AND excluido_em IS NULL`,
+      [u.nome, u.email, perfilLegado(u.perfil.funcoes), u.perfil.id, u.setorId, u.equipeId, ativo, u.cpf, id, senhaHash]
+    );
+    await perfis.garantirAdministrador(client);
+  });
 }));
 
 // ---------- Lixeira de usuários ----------
@@ -153,7 +166,8 @@ router.post('/usuarios/:id', (req, res) => salvar(req, res, '/admin/usuarios', '
 
 async function usuarioNaLixeira(client, id) {
   const { rows: [u] } = await client.query(
-    `SELECT u.*, e.nome AS equipe_nome FROM usuarios u LEFT JOIN equipes e ON e.id = u.equipe_id
+    `SELECT u.*, e.nome AS equipe_nome, p.nome AS perfil_nome FROM usuarios u LEFT JOIN equipes e ON e.id = u.equipe_id
+       LEFT JOIN perfis_acesso p ON p.id = u.perfil_id
       WHERE u.id = $1 AND u.excluido_em IS NOT NULL AND u.apagado_em IS NULL FOR UPDATE OF u`,
     [id]
   );
@@ -164,31 +178,38 @@ router.post('/usuarios/:id/excluir', async (req, res) => {
   const id = inteiro(req.params.id);
   if (id === req.usuario.id) return voltar(req, res, '/admin/usuarios', 'erro', 'Você não pode excluir a sua própria conta.');
 
-  const resultado = await db.transacao(async (client) => {
-    const { rows: [u] } = await client.query(
-      'SELECT * FROM usuarios WHERE id = $1 AND excluido_em IS NULL FOR UPDATE', [id]
-    );
-    if (!u) return null;
-    // Demandas em que era o responsável voltam para "Sem atendente", com registro no histórico
-    const { rows: demandas } = await client.query(
-      'SELECT id, encerrada FROM demandas WHERE responsavel_id = $1 AND excluida_em IS NULL', [id]
-    );
-    await client.query('UPDATE demandas SET responsavel_id = NULL WHERE responsavel_id = $1', [id]);
-    for (const d of demandas) {
-      await registrarEvento(client, {
-        demandaId: d.id, autorId: null, tipo: 'apontamento', interno: true,
-        texto: `Responsável removido: ${u.nome} foi excluído do sistema. A demanda voltou para "Sem atendente".`,
-      });
-    }
-    await client.query('DELETE FROM notificacoes WHERE usuario_id = $1', [id]);
-    await client.query(
-      `UPDATE usuarios SET email_original = email, cpf_original = cpf, email = NULL, cpf = NULL,
-              ativo = FALSE, excluido_em = now(), excluido_por = $1
-        WHERE id = $2`,
-      [req.usuario.id, id]
-    );
-    return { u, emAberto: demandas.filter((d) => !d.encerrada).length };
-  });
+  let resultado;
+  try {
+    resultado = await db.transacao(async (client) => {
+      const { rows: [u] } = await client.query(
+        'SELECT * FROM usuarios WHERE id = $1 AND excluido_em IS NULL FOR UPDATE', [id]
+      );
+      if (!u) return null;
+      // Demandas em que era o responsável voltam para "Sem atendente", com registro no histórico
+      const { rows: demandas } = await client.query(
+        'SELECT id, encerrada FROM demandas WHERE responsavel_id = $1 AND excluida_em IS NULL', [id]
+      );
+      await client.query('UPDATE demandas SET responsavel_id = NULL WHERE responsavel_id = $1', [id]);
+      for (const d of demandas) {
+        await registrarEvento(client, {
+          demandaId: d.id, autorId: null, tipo: 'apontamento', interno: true,
+          texto: `Responsável removido: ${u.nome} foi excluído do sistema. A demanda voltou para "Sem atendente".`,
+        });
+      }
+      await client.query('DELETE FROM notificacoes WHERE usuario_id = $1', [id]);
+      await client.query(
+        `UPDATE usuarios SET email_original = email, cpf_original = cpf, email = NULL, cpf = NULL,
+                ativo = FALSE, excluido_em = now(), excluido_por = $1
+          WHERE id = $2`,
+        [req.usuario.id, id]
+      );
+      await perfis.garantirAdministrador(client);
+      return { u, emAberto: demandas.filter((d) => !d.encerrada).length };
+    });
+  } catch (err) {
+    if (err.erroValidacao) return voltar(req, res, '/admin/usuarios', 'erro', err.message);
+    throw err;
+  }
 
   if (!resultado) return voltar(req, res, '/admin/usuarios', 'erro', 'Usuário não encontrado.');
   let msg = `Usuário ${resultado.u.nome} movido para a lixeira: perdeu o acesso, e o e-mail e o CPF ficaram livres. Dá para restaurar no fim desta página.`;
@@ -256,7 +277,7 @@ router.post('/usuarios/:id/apagar', async (req, res) => {
     await client.query(
       `INSERT INTO usuarios_excluidos (usuario_id, nome, perfil, equipe_nome, modo, detalhes, excluido_por)
        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [temHistorico ? id : null, u.nome, u.perfil, u.equipe_nome, temHistorico ? 'historico_preservado' : 'apagado', JSON.stringify(c), req.usuario.id]
+      [temHistorico ? id : null, u.nome, u.perfil_nome || u.perfil, u.equipe_nome, temHistorico ? 'historico_preservado' : 'apagado', JSON.stringify(c), req.usuario.id]
     );
     return { u, temHistorico };
   });
@@ -265,6 +286,48 @@ router.post('/usuarios/:id/apagar', async (req, res) => {
     ? `${resultado.u.nome} excluído do histórico. Como tinha registros, só o nome ficou nas demandas.`
     : `${resultado.u.nome} excluído do histórico: o cadastro foi apagado por completo.`);
 });
+
+// ---------- Perfis de acesso ----------
+// Cada perfil é uma lista de funções (helpers.GRUPOS_FUNCOES). Mudar o perfil vale na hora para todos os usuários dele.
+
+router.get('/perfis', async (req, res) => {
+  res.render('admin/perfis', { titulo: 'Cadastros – Perfis de acesso', perfisAcesso: await perfis.listar(), grupos: GRUPOS_FUNCOES });
+});
+
+router.post('/perfis', (req, res) => salvar(req, res, '/admin/perfis', 'Perfil de acesso criado.', async () => {
+  const p = perfis.ler(req.body);
+  if (!p.nome) throw validacao('Informe o nome do perfil.');
+  await db.query('INSERT INTO perfis_acesso (nome, descricao, funcoes) VALUES ($1, $2, $3)', [p.nome, p.descricao, p.funcoes]);
+}));
+
+router.post('/perfis/:id', (req, res) => salvar(req, res, '/admin/perfis', 'Perfil de acesso atualizado. Vale na hora para todos os usuários dele.', async () => {
+  const id = inteiro(req.params.id);
+  const p = perfis.ler(req.body);
+  if (!p.nome) throw validacao('Informe o nome do perfil.');
+  if (id === req.usuario.perfil_id && !p.funcoes.includes('admin.perfis')) {
+    throw validacao('Este é o seu perfil: sem a função Perfis de acesso, você perderia o acesso a esta tela.');
+  }
+  await db.transacao(async (client) => {
+    const atual = await perfis.buscar(client, id);
+    if (!atual) throw validacao('Perfil não encontrado.');
+    // Perfil que deixa de atender demandas: os usuários dele ficam sem equipe
+    if (!p.funcoes.includes('atendimento')) await client.query('UPDATE usuarios SET equipe_id = NULL WHERE perfil_id = $1', [id]);
+    await client.query('UPDATE perfis_acesso SET nome = $1, descricao = $2, funcoes = $3 WHERE id = $4', [p.nome, p.descricao, p.funcoes, id]);
+    await perfis.atualizarLegado(client, id, p.funcoes);
+    await perfis.garantirAdministrador(client);
+  });
+}));
+
+router.post('/perfis/:id/excluir', (req, res) => salvar(req, res, '/admin/perfis', 'Perfil de acesso excluído.', async () => {
+  const id = inteiro(req.params.id);
+  const { rows: [r] } = await db.query('SELECT count(*)::int AS n FROM usuarios WHERE perfil_id = $1 AND apagado_em IS NULL', [id]);
+  if (r.n) throw validacao(`Este perfil ainda tem ${r.n} usuário(s), contando os da lixeira de usuários. Mude o perfil deles antes de excluir.`);
+  await db.transacao(async (client) => {
+    // Excluídos do histórico (só o nome ficou) não precisam de perfil
+    await client.query('UPDATE usuarios SET perfil_id = NULL WHERE perfil_id = $1 AND apagado_em IS NOT NULL', [id]);
+    await client.query('DELETE FROM perfis_acesso WHERE id = $1', [id]);
+  });
+}));
 
 // ---------- Equipes ----------
 

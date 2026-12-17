@@ -1,128 +1,56 @@
 <%- include('../partials/header') %>
-<h1><span class="material-symbols-outlined">person</span> Usuários</h1>
+<div class="titulo-acao">
+  <h1><span class="material-symbols-outlined">person</span> Usuários</h1>
+  <button type="button" class="botao" data-abrir-dialogo="dlg-usuario-novo"><span class="material-symbols-outlined">person_add</span>Novo usuário</button>
+</div>
 
 <% if (semCpf.length) { %>
   <div class="aviso alerta">
     <span class="material-symbols-outlined">badge</span>
-    <span><strong><%= semCpf.length %> usuário(s) ativo(s) sem CPF:</strong> <%= semCpf.map(function (u) { return u.nome; }).join(', ') %>. Sem CPF, a pessoa não é encontrada na Voalle e as demandas dela não podem ser enviadas. Preencha na lista abaixo e clique em Salvar.</span>
+    <span><strong><%= semCpf.length %> usuário(s) ativo(s) sem CPF:</strong> <%= semCpf.map(function (u) { return u.nome; }).join(', ') %>. Sem CPF, a pessoa não é encontrada na Voalle e as demandas dela não podem ser enviadas. Clique em <strong>Editar</strong> no usuário e preencha.</span>
   </div>
 <% } %>
 
 <section class="cartao">
-  <h2>Novo usuário</h2>
-  <p class="dica">
-    <strong>Solicitante</strong>: só abre e acompanha as próprias demandas (para qualquer equipe).
-    <strong>Atendente</strong>: atende a fila da equipe escolhida.
-    <strong>Administrador</strong>: atende a fila da equipe dele e gerencia os cadastros de todos.
-    O <strong>CPF</strong> é obrigatório: identifica a pessoa na Voalle (solicitante e responsável).
-  </p>
-  <form method="post" action="/admin/usuarios" class="grade-form" data-envio-fetch>
-    <%- include('../partials/csrf') %>
-    <label>Nome <span class="obrigatorio">*</span>
-      <input name="nome" required>
+  <div class="cartao-cabecalho">
+    <h2>Usuários <small class="contador"><%= usuarios.length %></small></h2>
+    <label class="busca-tabela">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" placeholder="Buscar por nome, e-mail ou setor" aria-label="Buscar usuário" data-filtro-tabela="tabela-usuarios">
     </label>
-    <label>CPF <span class="obrigatorio">*</span>
-      <input name="cpf" class="campo-cpf" placeholder="000.000.000-00" inputmode="numeric" maxlength="14" pattern="\d{3}\.?\d{3}\.?\d{3}-?\d{2}" title="CPF com 11 dígitos" autocomplete="off" required>
-      <small>Usado para encontrar a pessoa na Voalle.</small>
-    </label>
-    <label>E-mail <span class="obrigatorio">*</span>
-      <input name="email" type="email" required>
-    </label>
-    <label>Senha inicial <span class="obrigatorio">*</span>
-      <input name="senha" type="password" minlength="8" autocomplete="new-password" required>
-      <small>Mínimo de 8 caracteres.</small>
-    </label>
-    <label>Perfil <span class="obrigatorio">*</span>
-      <select name="perfil">
-        <% Object.entries(perfis).forEach(function ([v, r]) { %><option value="<%= v %>"><%= r %></option><% }) %>
-      </select>
-    </label>
-    <label>Equipe que atende
-      <select name="equipe_id">
-        <option value="">– (solicitante não tem)</option>
-        <% equipes.filter(function (e) { return e.ativo; }).forEach(function (e) { %><option value="<%= e.id %>"><%= e.nome %></option><% }) %>
-      </select>
-      <small>Obrigatória para atendente e administrador.</small>
-    </label>
-    <label>Setor
-      <select name="setor_id">
-        <option value="">Sem setor</option>
-        <% setores.filter(function (s) { return s.ativo; }).forEach(function (s) { %><option value="<%= s.id %>"><%= s.nome %></option><% }) %>
-      </select>
-    </label>
-    <fieldset class="funcoes-campo">
-      <legend>Funções liberadas</legend>
-      <% Object.entries(funcoes).forEach(function ([chave, f]) { %>
-        <label class="check"><input type="checkbox" name="funcoes" value="<%= chave %>"> <span class="material-symbols-outlined"><%= f.icone %></span><%= f.rotulo %></label>
-      <% }) %>
-      <small>Funções extras, além do que o perfil já dá. Só quem tem a função marcada vê o item no menu.</small>
-    </fieldset>
-    <div class="grade-form-acao">
-      <button class="botao"><span class="material-symbols-outlined">person_add</span>Criar usuário</button>
-    </div>
-  </form>
-</section>
-
-<section class="cartao">
-  <h2>Usuários</h2>
+  </div>
+  <p class="dica">O que cada pessoa pode fazer vem do <strong>perfil de acesso</strong> dela (Administração › Perfis de acesso). Clique em <strong>Editar</strong> para mudar os dados, o perfil, a senha ou remover o usuário.</p>
   <div class="tabela-rolagem">
-  <table class="tabela tabela-edicao">
-    <thead><tr><th>Nome</th><th>E-mail</th><th>CPF</th><th>Perfil</th><th>Equipe que atende</th><th>Setor</th><th>Nova senha</th><th>Funções</th><th>Ativo</th><th></th></tr></thead>
+  <table class="tabela tabela-usuarios" id="tabela-usuarios">
+    <thead><tr><th>Nome</th><th>E-mail</th><th>Setor</th><th class="col-acao"><span class="sr-only">Ações</span></th></tr></thead>
     <tbody>
-    <% usuarios.forEach(function (u) { const f = 'u' + u.id; %>
+    <% usuarios.forEach(function (u) { %>
       <tr class="<%= u.ativo ? '' : 'inativo' %>">
-        <td><input form="<%= f %>" name="nome" value="<%= u.nome %>" required></td>
-        <td><input form="<%= f %>" name="email" type="email" value="<%= u.email %>" required></td>
         <td>
-          <input form="<%= f %>" name="cpf" class="campo-cpf" value="<%= fmtCpf(u.cpf) %>" placeholder="000.000.000-00" inputmode="numeric" maxlength="14" autocomplete="off" style="width:9.5rem" required>
-          <% if (!u.cpf) { %><span class="selo selo-alerta">Sem CPF</span><% } else if (u.voalle_pessoa_id) { %><small title="ID da pessoa na Voalle, encontrado pelo CPF">Voalle #<%= u.voalle_pessoa_id %></small><% } %>
+          <span class="nome-usuario"><%= u.nome %></span>
+          <% if (!u.ativo) { %><span class="selo"><span class="material-symbols-outlined">block</span>Inativo</span><% } %>
+          <% if (!u.cpf) { %><span class="selo selo-alerta"><span class="material-symbols-outlined">badge</span>Sem CPF</span><% } %>
+          <% if (!u.perfil_nome) { %><span class="selo selo-alerta"><span class="material-symbols-outlined">key_off</span>Sem perfil</span><% } %>
         </td>
-        <td>
-          <select form="<%= f %>" name="perfil">
-            <% Object.entries(perfis).forEach(function ([v, r]) { %><option value="<%= v %>" <%= u.perfil === v ? 'selected' : '' %>><%= r %></option><% }) %>
-          </select>
-        </td>
-        <td>
-          <select form="<%= f %>" name="equipe_id">
-            <option value="">–</option>
-            <% equipes.forEach(function (e) { %><option value="<%= e.id %>" <%= u.equipe_id === e.id ? 'selected' : '' %>><%= e.nome %></option><% }) %>
-          </select>
-        </td>
-        <td>
-          <select form="<%= f %>" name="setor_id">
-            <option value="">–</option>
-            <% setores.forEach(function (s) { %><option value="<%= s.id %>" <%= u.setor_id === s.id ? 'selected' : '' %>><%= s.nome %></option><% }) %>
-          </select>
-        </td>
-        <td><input form="<%= f %>" name="senha" type="password" minlength="8" placeholder="manter"></td>
-        <td>
-          <input form="<%= f %>" type="hidden" name="funcoes_enviadas" value="1">
-          <% Object.entries(funcoes).forEach(function ([chave, fn]) { %>
-            <label class="check funcao-linha" title="<%= fn.descricao %>"><input form="<%= f %>" type="checkbox" name="funcoes" value="<%= chave %>" <%= (u.funcoes || []).includes(chave) ? 'checked' : '' %>> <%= fn.rotulo %></label>
-          <% }) %>
-        </td>
-        <td><input form="<%= f %>" name="ativo" type="checkbox" <%= u.ativo ? 'checked' : '' %>></td>
-        <td>
-          <div class="acoes-linha">
-            <form id="<%= f %>" method="post" action="/admin/usuarios/<%= u.id %>"><%- include('../partials/csrf') %><button class="botao secundario pequeno">Salvar</button></form>
-            <% if (u.id !== usuario.id) { %>
-            <form method="post" action="/admin/usuarios/<%= u.id %>/excluir" data-confirmar="<%= 'Excluir o usuário ' + u.nome + '?\n\nEle vai para a lixeira de usuários: perde o acesso na hora, e o e-mail e o CPF ficam livres. As demandas em que ele é o responsável voltam para Sem atendente.\n\nDá para restaurar depois, no fim desta página.' %>">
-              <%- include('../partials/csrf') %>
-              <button class="icone-botao escuro" title="Excluir usuário" aria-label="Excluir <%= u.nome %>"><span class="material-symbols-outlined">person_remove</span></button>
-            </form>
-            <% } %>
-          </div>
+        <td><%= u.email %></td>
+        <td><%= u.setor_nome || '–' %></td>
+        <td class="col-acao">
+          <button type="button" class="icone-botao escuro" data-abrir-dialogo="dlg-usuario-<%= u.id %>" title="Editar <%= u.nome %>" aria-label="Editar <%= u.nome %>"><span class="material-symbols-outlined">edit</span></button>
         </td>
       </tr>
     <% }) %>
     </tbody>
   </table>
   </div>
+  <p class="vazio" data-filtro-vazio="tabela-usuarios" hidden>Nenhum usuário encontrado.</p>
 </section>
+
+<%- include('_usuario-dialogo', { u: null }) %>
+<% usuarios.forEach(function (u) { %><%- include('_usuario-dialogo', { u: u }) %><% }) %>
 
 <section class="cartao" id="lixeira-usuarios">
   <h2><span class="material-symbols-outlined">delete</span> Lixeira de usuários</h2>
-  <p class="dica">Usuários excluídos que ainda podem voltar. Eles não entram no sistema e não aparecem em nenhuma lista. <strong>Restaurar</strong> devolve o acesso com o mesmo e-mail, CPF, senha, perfil e equipe. <strong>Excluir do histórico</strong> apaga de vez: se ele não tem nenhum registro, o cadastro some; se tem, só o nome fica no histórico das demandas.</p>
+  <p class="dica">Usuários excluídos que ainda podem voltar. Eles não entram no sistema e não aparecem em nenhuma lista. <strong>Restaurar</strong> devolve o acesso com o mesmo e-mail, CPF, senha, perfil de acesso e equipe. <strong>Excluir do histórico</strong> apaga de vez: se ele não tem nenhum registro, o cadastro some; se tem, só o nome fica no histórico das demandas.</p>
   <% if (!lixeiraUsuarios.length) { %>
     <p class="vazio">A lixeira de usuários está vazia.</p>
   <% } else { %>
@@ -188,4 +116,5 @@
 </section>
 <% } %>
 <script src="/js/cpf.js"></script>
+<script src="/js/cadastros.js"></script>
 <%- include('../partials/footer') %>

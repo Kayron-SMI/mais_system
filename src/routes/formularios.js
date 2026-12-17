@@ -6,7 +6,7 @@ const db = require('../db');
 const graficos = require('../services/graficos');
 const { validarImagens } = require('../services/anexos');
 const F = require('../services/formularios');
-const { inteiro, texto, FUNCOES } = require('../helpers');
+const { inteiro, texto, FUNCOES, sqlTemFuncao } = require('../helpers');
 
 const router = express.Router();
 router.use(express.json({ limit: '1mb' }));
@@ -91,7 +91,7 @@ router.get('/:id/configuracoes', acesso(), async (req, res) => {
     db.query(`SELECT u.id, u.nome, u.email FROM formulario_compartilhamentos c JOIN usuarios u ON u.id = c.usuario_id
                WHERE c.formulario_id = $1 ORDER BY u.nome`, [f.id]),
     db.query(`SELECT u.id, u.nome FROM usuarios u
-               WHERE u.ativo AND u.excluido_em IS NULL AND 'formularios' = ANY(u.funcoes) AND u.id <> $2
+               WHERE u.ativo AND u.excluido_em IS NULL AND ${sqlTemFuncao('formularios', 'u')} AND u.id <> $2
                  AND NOT EXISTS (SELECT 1 FROM formulario_compartilhamentos c WHERE c.formulario_id = $1 AND c.usuario_id = u.id)
                ORDER BY u.nome`, [f.id, f.dono_id]),
   ]);
@@ -110,7 +110,7 @@ router.post('/:id/configuracoes', acesso(), async (req, res) => {
 router.post('/:id/compartilhar', acesso({ dono: true }), async (req, res) => {
   const uid = inteiro(req.body.usuario_id);
   const { rows: [u] } = await db.query(
-    `SELECT id, nome FROM usuarios WHERE id = $1 AND ativo AND excluido_em IS NULL AND 'formularios' = ANY(funcoes) AND id <> $2`,
+    `SELECT id, nome FROM usuarios WHERE id = $1 AND ativo AND excluido_em IS NULL AND ${sqlTemFuncao('formularios')} AND id <> $2`,
     [uid, req.formulario.dono_id]
   );
   if (!u) return voltar(req, res, `/formularios/${req.formulario.id}/configuracoes`, 'erro', 'Escolha uma pessoa que tenha a função Formulários liberada.');

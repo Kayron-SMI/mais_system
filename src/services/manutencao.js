@@ -2,6 +2,7 @@
 // A configuração (ligado, intervalo, pasta do projeto) vale para todos; o "Ignorar" é de cada admin
 // (usuarios.manutencao_ignorada_em): o aviso volta quando passa o intervalo desde o último "Ignorar".
 const db = require('../db');
+const { temFuncao } = require('../helpers');
 
 const PADRAO = { ativo: true, dias: 30, pasta: '/home/sistema/mais_system' };
 const CHAVES = { ativo: 'manutencao_ativo', dias: 'manutencao_dias', pasta: 'manutencao_pasta' };
@@ -44,7 +45,7 @@ async function salvar({ ativo, dias, pasta }) {
 
 // Situação do lembrete para um usuário: null se não é admin ou se o lembrete está desligado
 async function situacao(usuario) {
-  if (!usuario || usuario.perfil !== 'admin') return null;
+  if (!temFuncao(usuario, 'admin.manutencao')) return null;
   const cfg = await config();
   if (!cfg.ativo) return null;
   const ignorada = usuario.manutencao_ignorada_em ? new Date(usuario.manutencao_ignorada_em) : null;

@@ -4,7 +4,7 @@
 const db = require('../db');
 const email = require('./email');
 const { buscarDemanda } = require('./demandas');
-const { fmtData, hoje, diasAvisoPrazo, diasParaPrazo } = require('../helpers');
+const { fmtData, hoje, diasAvisoPrazo, diasParaPrazo, sqlTemFuncao } = require('../helpers');
 
 // Vencidos há mais de 7 dias não geram aviso (evita uma enxurrada ao ligar o recurso)
 const DIAS_VENCIDO_MAX = 7;
@@ -24,7 +24,7 @@ async function destinatarios(ex, d) {
     if (rows.length) return rows;
   }
   const { rows } = await ex.query(
-    "SELECT id, email FROM usuarios WHERE ativo AND perfil IN ('atendente', 'admin') AND equipe_id = $1", [d.equipe_id]
+    `SELECT id, email FROM usuarios WHERE ativo AND ${sqlTemFuncao('atendimento')} AND equipe_id = $1`, [d.equipe_id]
   );
   return rows;
 }

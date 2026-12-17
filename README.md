@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **17/12/2026** · Versão **1.42.0**
+> Última atualização: **17/12/2026** · Versão **1.43.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -12,7 +12,8 @@ Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipe
 - todos têm uma **central de notificações** (sino no topo) com tudo o que aconteceu nas suas demandas, inclusive **avisos de prazo** perto do vencimento;
 - cada atendente organiza as demandas de que é responsável no seu **Kanban** individual, e a equipe acompanha as entregas em **Dashboards**;
 - cada pessoa tem a sua **Organização pessoal**: um quadro privado estilo Trello, com listas e cartões livres;
-- quem tem a função liberada cria **Formulários** (estilo Google Formulários), com link para responder sem login, respostas e resumo;
+- o que cada pessoa pode fazer vem do seu **perfil de acesso** (um conjunto de funções), criado e ajustado na Administração;
+- quem tem a função cria **Formulários** (estilo Google Formulários), com link para responder sem login, respostas e resumo;
 - a navegação é por um **menu lateral** com submenus;
 - o solicitante acompanha tudo até a conclusão e recebe avisos por e-mail;
 - **toda demanda abre um protocolo na Voalle automaticamente**, só com título e descrição. A triagem categoriza a solicitação (matriz da categoria), tudo o que acontece depois vira **relato**, e a conclusão **encerra** a solicitação na Voalle.
@@ -78,33 +79,45 @@ Comentários podem ser trocados a qualquer momento pelos dois lados, e cada come
 ### 2.1 Equipes
 - Cada **equipe de atendimento** (Sistemas (T.I), Marketing...) tem **fila, painel e e-mails próprios**.
 - Ao abrir uma demanda, **qualquer usuário** escolhe para qual equipe ela vai. A demanda entra **só** no painel dessa equipe.
-- **Uma equipe não vê as demandas da outra.** Isso vale também para o administrador: o admin da equipe Sistemas **não vê** as demandas do Marketing (nem pelo painel, nem pelo link direto).
+- **Uma equipe não vê as demandas da outra.** Isso vale também para quem tem todas as funções: o administrador da equipe Sistemas **não vê** as demandas do Marketing (nem pelo painel, nem pelo link direto).
 - Atendentes e administradores pertencem a **uma** equipe. Solicitantes não pertencem a nenhuma.
 - As equipes são cadastradas pelo admin em *Administração > Equipes*.
 
-### 2.2 Perfis
-| Ação | Solicitante | Atendente | Administrador |
-|---|:-:|:-:|:-:|
-| Entrar, ver e editar a própria senha (Minha conta) | ✔ | ✔ | ✔ |
-| Abrir demanda para **qualquer** equipe | ✔ | ✔ | ✔ |
-| Ver **as próprias** demandas | ✔ | ✔ | ✔ |
-| Ver as demandas **da própria equipe** (Demandas: lista, Kanban e Dashboards) | | ✔ | ✔ |
-| Comentar (visível para os dois lados) | ✔ (só nas suas) | ✔ (equipe) | ✔ (equipe) |
-| Apontamento interno, triagem, assumir, andamento, reabrir | | ✔ (equipe) | ✔ (equipe) |
-| Enviar para a Voalle e consultar status | | ✔ (equipe) | ✔ (equipe) |
-| Ver o número do protocolo Voalle | ✔ | ✔ | ✔ |
-| Administração: cadastros (usuários de **todas** as equipes, senhas, quem atende cada equipe, equipes, setores, categorias, andamentos), saúde do servidor, **backup** (baixar e restaurar) e o **lembrete de manutenção** | | | ✔ |
-| **Editar título e descrição** (só da própria equipe, antes de ir para a Voalle) | | | ✔ |
-| **Excluir demanda** (só da própria equipe, com motivo e confirmação) | | | ✔ |
-| **Excluir usuário** (vai para a lixeira de usuários; restaurar ou excluir do histórico) | | | ✔ |
-| Ver as **demandas excluídas** da própria equipe (Demandas > Excluídas) | | ✔ | ✔ |
-| **Formulários** (criar, ver respostas e resumo dos próprios e dos compartilhados) | ☐ | ☐ | ☐ |
-| Restaurar / excluir definitivamente demandas da lixeira | | | ✔ |
-| Ver demandas de **outra** equipe | | ✘ | ✘ |
+### 2.2 Perfis de acesso e funções
+O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um conjunto de **funções**. Os perfis são criados e editados em *Administração > Perfis de acesso* (seção 8), e cada usuário recebe um perfil no cadastro (*Administração > Usuários*). Quem está num perfil usa **só** as funções dele. Mudar as funções de um perfil vale na hora para todos os usuários dele.
 
-- "(equipe)" = só nas demandas da equipe a que o usuário pertence.
-- ☐ = **função liberada por usuário**, em qualquer perfil: o admin marca no cadastro (*Administração > Usuários*, coluna *Funções*). Sem a função marcada, a pessoa não vê o item no menu e as rotas respondem "Acesso negado" (seção 3.10).
-- O perfil mostra **nome e setor** no topo da tela (ex.: *Bruna – Comercial*), e a barra do topo mostra o **nome da equipe** (o menu lateral mostra só *Demandas*; seção 3.1).
+**Todos, em qualquer perfil:** entrar, *Minha conta* (trocar a senha), abrir chamado para **qualquer** equipe, *Meus chamados* (ver e comentar os próprios), ver o protocolo Voalle e *Notificações*.
+
+**Funções** (catálogo `GRUPOS_FUNCOES` em [src/helpers.js](src/helpers.js)), agrupadas por área:
+
+| Área | Função | O que libera |
+|---|---|---|
+| Atendimento | **Atender demandas da equipe** | *Demandas* da equipe (lista, Kanban, Excluídas para consulta), detalhe, comentário, apontamento interno, triagem, assumir, andamento, reabrir, Voalle e registrar atendimento próprio. **O usuário precisa de uma equipe.** Também define quem recebe os avisos da equipe (nova demanda, prazos). |
+| Atendimento | **Dashboards** | Gráficos da equipe. Precisa de *Atender demandas*. |
+| Atendimento | **Editar título e descrição** | Na própria equipe, antes de ir para a Voalle. Precisa de *Atender demandas*. |
+| Atendimento | **Excluir demandas e cuidar da lixeira** | Excluir (com motivo e confirmação), restaurar, excluir definitivamente e remover registros. Precisa de *Atender demandas*. |
+| Ferramentas | **Organização pessoal** | Quadro pessoal privado (seção 3.5). |
+| Ferramentas | **Formulários** | Seção 3.10. |
+| Administração | **Usuários** | Cadastro de usuários de **todas** as equipes, senhas, perfil de cada um e lixeira de usuários. |
+| Administração | **Perfis de acesso** | Criar perfis e escolher as funções de cada um. |
+| Administração | **Equipes**, **Setores**, **Categorias**, **Tipos de andamento** | O cadastro de mesmo nome (seção 8). |
+| Administração | **Servidor** | Tela de saúde do servidor; **recebe os alertas** por e-mail e notificação (seção 3.7). |
+| Administração | **Backup** | Baixar e restaurar o backup completo (seção 3.8). |
+| Administração | **Manutenção** | Recebe o **lembrete de manutenção** e configura o intervalo (seção 3.9). |
+
+**Perfis iniciais** (criados na atualização para a versão 1.43.0, a partir do perfil fixo de cada um; podem ser editados):
+
+| Perfil | Funções |
+|---|---|
+| **Solicitante** | Organização pessoal |
+| **Atendente** | Atender demandas, Dashboards e Organização pessoal |
+| **Administrador** | Todas |
+
+- **Nenhum perfil vê demandas de outra equipe**, nem com todas as funções: o atendimento é sempre da equipe do usuário.
+- Sem a função, o item **some do menu** e as rotas respondem "Acesso negado". A Administração mostra só as áreas liberadas; *Administração* abre a primeira delas.
+- **Proteções:** precisa sobrar pelo menos um usuário ativo com **Usuários** e **Perfis de acesso**. Ninguém tira *Perfis de acesso* do próprio perfil, troca a própria conta para um perfil sem *Usuários* ou desativa a própria conta.
+- A coluna antiga `usuarios.perfil` (solicitante/atendente/admin) continua preenchida a partir das funções, só para compatibilidade com backups antigos. Nenhuma permissão usa essa coluna.
+- O topo da tela mostra **nome e setor** (ex.: *Bruna – Comercial*), e a barra do topo mostra o **nome da equipe** (o menu lateral mostra só *Demandas*; seção 3.1).
 - Um usuário desativado, ou cuja equipe foi desativada, perde o acesso ao atendimento na próxima ação.
 - Quem tenta abrir uma demanda que não é sua nem da sua equipe recebe "Acesso negado".
 
@@ -114,20 +127,20 @@ Comentários podem ser trocados a qualquer momento pelos dois lados, e cada come
 
 | Tela | Endereço | Quem usa | O que faz |
 |---|---|---|---|
-| **Login** | `/login` | Todos | E-mail e senha. Depois de entrar, atendentes e admins vão para *Demandas* (lista da equipe), e solicitantes vão para Meus chamados. |
-| **Minha conta** | `/conta` | Todos | Mostra nome, e-mail, setor e perfil, e permite trocar a senha (mínimo de 8 caracteres). O **tema** (Claro, Escuro ou Automático) fica no ícone de sol/lua da barra superior, em todas as telas. |
-| **Abrir chamado** | `/demandas/nova` | Todos (pelo botão **Abrir chamado** em *Meus chamados*) | Quem pede **abre um chamado**; a equipe que recebe trata como **demanda**. Escolher a **equipe** (Sistemas (T.I), Marketing...) e informar **título** (até 200 caracteres) e **descrição**, com **imagens** opcionais (seção 5.2). Prazo, categoria e responsável são definidos pela equipe. **Atendentes e admins** também podem **registrar um atendimento próprio**: informam o **solicitante** (cadastrado ou de fora) e o **setor**, ficam como responsáveis e escolhem se vai para a Voalle (seção 4.1). |
+| **Login** | `/login` | Todos | E-mail e senha. Depois de entrar, quem atende demandas (função *Atender demandas*, com equipe) vai para *Demandas* (lista da equipe), e os demais vão para Meus chamados. |
+| **Minha conta** | `/conta` | Todos | Mostra nome, e-mail, setor, **perfil de acesso** e as funções dele, e permite trocar a senha (mínimo de 8 caracteres). O **tema** (Claro, Escuro ou Automático) fica no ícone de sol/lua da barra superior, em todas as telas. |
+| **Abrir chamado** | `/demandas/nova` | Todos (pelo botão **Abrir chamado** em *Meus chamados*) | Quem pede **abre um chamado**; a equipe que recebe trata como **demanda**. Escolher a **equipe** (Sistemas (T.I), Marketing...) e informar **título** (até 200 caracteres) e **descrição**, com **imagens** opcionais (seção 5.2). Prazo, categoria e responsável são definidos pela equipe. Quem atende demandas também pode **registrar um atendimento próprio**: informam o **solicitante** (cadastrado ou de fora) e o **setor**, ficam como responsáveis e escolhem se vai para a Voalle (seção 4.1). |
 | **Meus chamados** | `/demandas/minhas` | Todos | Tem o botão **Abrir chamado** (o único lugar para abrir). Lista os chamados do usuário, de todas as equipes, com equipe, status, responsável, prazo e protocolo Voalle. Filtros: todas, em aberto, encerradas e busca. |
-| **Demandas – equipe** (lista) | `/painel` | Atendente/Admin | **Só as demandas da equipe do usuário.** Filtros: **responsável** (todos, *Sem atendente*, cada membro da equipe), **status** (em aberto, prazo vencido, encerradas, todas ou um andamento específico) e **busca** (título, descrição, solicitante, nº `#123` ou protocolo), mais o **filtro por período** (botão **Período**, que abre um modal): **abertura**, **conclusão** e **prazo**, cada um com *De* e *Até* e um atalho (*Hoje*, *Últimos 7 dias*, *Últimos 30 dias*, *Este mês*, *Mês passado*, *Este ano*). Os períodos se somam; *Até* vazio = "a partir de"; datas invertidas são corrigidas e datas inválidas, ignoradas. As datas valem no fuso de São Paulo. O botão mostra quantos períodos estão ativos, e um resumo aparece acima da lista com **Limpar período** (mantém os outros filtros). Fechar o modal pelo X, Esc ou clique fora descarta o que não foi aplicado. Código: `lerPeriodo()` em [src/services/demandas.js](src/services/demandas.js) e [views/partials/filtro-periodo.ejs](views/partials/filtro-periodo.ejs). Com **Conclusão** preenchida, o status *Em aberto* (padrão) vira *Todas*, porque só as concluídas têm data de conclusão. Prazo vencido aparece em **vermelho** com o selo *Vencido*; prazo vencendo hoje ou nos próximos dias (`PRAZO_AVISO_DIAS`) aparece com a borda **laranja** e *Vence hoje* / *Vence em N dia(s)*. A coluna **Prioridade** mostra o nome e a cor (seção 3.2). Ordem: abertas primeiro, depois pelo prazo mais próximo. |
-| **Meu Kanban** | `/painel/kanban` | Atendente/Admin | Quadro **individual**: só as demandas em que o usuário é o **responsável**, em 3 colunas: **Não iniciadas**, **Em andamento** e **Finalizadas** (seção 3.3). Tem o mesmo **filtro por período** da lista. |
-| **Dashboards** | `/painel/dashboards` | Atendente/Admin | Métricas de entrega da equipe, com filtros de período, status, situação de entrega e atendente e gráficos de tendência (seção 3.4). |
+| **Demandas – equipe** (lista) | `/painel` | Função *Atender demandas* | **Só as demandas da equipe do usuário.** Filtros: **responsável** (todos, *Sem atendente*, cada membro da equipe), **status** (em aberto, prazo vencido, encerradas, todas ou um andamento específico) e **busca** (título, descrição, solicitante, nº `#123` ou protocolo), mais o **filtro por período** (botão **Período**, que abre um modal): **abertura**, **conclusão** e **prazo**, cada um com *De* e *Até* e um atalho (*Hoje*, *Últimos 7 dias*, *Últimos 30 dias*, *Este mês*, *Mês passado*, *Este ano*). Os períodos se somam; *Até* vazio = "a partir de"; datas invertidas são corrigidas e datas inválidas, ignoradas. As datas valem no fuso de São Paulo. O botão mostra quantos períodos estão ativos, e um resumo aparece acima da lista com **Limpar período** (mantém os outros filtros). Fechar o modal pelo X, Esc ou clique fora descarta o que não foi aplicado. Código: `lerPeriodo()` em [src/services/demandas.js](src/services/demandas.js) e [views/partials/filtro-periodo.ejs](views/partials/filtro-periodo.ejs). Com **Conclusão** preenchida, o status *Em aberto* (padrão) vira *Todas*, porque só as concluídas têm data de conclusão. Prazo vencido aparece em **vermelho** com o selo *Vencido*; prazo vencendo hoje ou nos próximos dias (`PRAZO_AVISO_DIAS`) aparece com a borda **laranja** e *Vence hoje* / *Vence em N dia(s)*. A coluna **Prioridade** mostra o nome e a cor (seção 3.2). Ordem: abertas primeiro, depois pelo prazo mais próximo. |
+| **Meu Kanban** | `/painel/kanban` | Função *Atender demandas* | Quadro **individual**: só as demandas em que o usuário é o **responsável**, em 3 colunas: **Não iniciadas**, **Em andamento** e **Finalizadas** (seção 3.3). Tem o mesmo **filtro por período** da lista. |
+| **Dashboards** | `/painel/dashboards` | Função *Dashboards* | Métricas de entrega da equipe, com filtros de período, status, situação de entrega e atendente e gráficos de tendência (seção 3.4). |
 | **Detalhe da demanda** | `/demandas/:id` | Dono e equipe destino | Equipe, descrição, dados, histórico completo (com as imagens) e comentários com imagens. Para a equipe também mostra o cartão **Ações** (Assumir, Novo andamento ou Reabrir, Triagem, Apontamento e Voalle) e o menu **⋯** no cartão *Dados*. No computador, a tela inteira cabe sem rolar a página. Detalhes na seção 3.6. |
-| **Organização pessoal** | `/organizacao` | Todos | Quadro **privado** estilo Trello: listas e cartões livres, arrastar entre listas, cores, etiquetas, datas, checklist, membros, comentários e itens arquivados (seção 3.5). |
+| **Organização pessoal** | `/organizacao` | Função *Organização pessoal* | Quadro **privado** estilo Trello: listas e cartões livres, arrastar entre listas, cores, etiquetas, datas, checklist, membros, comentários e itens arquivados (seção 3.5). |
 | **Notificações** | `/notificacoes` (e o sino no topo) | Todos | Lista de notificações com **Ir para a demanda**, marcar como lida, excluir, *Marcar todas como lidas*, *Excluir lidas* e *Excluir todas* (seção 5.3). |
-| **Demandas > Excluídas** | `/painel/excluidas` | Atendente/Admin | Lixeira e excluídas definitivamente da equipe. O atendente só consulta; o admin restaura, exclui definitivamente e remove registros (seção 4.6). |
-| **Formulários** | `/formularios` | Quem tem a função liberada | Formulários estilo Google Formulários: editor com arrastar, link público, respostas, resumo e configurações (seção 3.10). |
+| **Demandas > Excluídas** | `/painel/excluidas` | Função *Atender demandas* | Lixeira e excluídas definitivamente da equipe. Todos da equipe consultam; quem tem a função *Excluir demandas* restaura, exclui definitivamente e remove registros (seção 4.6). |
+| **Formulários** | `/formularios` | Função *Formulários* | Formulários estilo Google Formulários: editor com arrastar, link público, respostas, resumo e configurações (seção 3.10). |
 | **Responder formulário** | `/f/<código>` | Qualquer pessoa com o link (ou só quem tem login, se o formulário exigir) | Página do formulário, sem o menu do sistema (seção 3.10). |
-| **Administração** | `/admin/...` | Admin | Uma tela para cada submenu do menu lateral: **cadastros** (Usuários, com a lixeira de usuários; Equipes, com a abertura automática na Voalle; Setores; Categorias; Tipos de andamento, com a **etapa do Kanban**), **Servidor** (seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9). |
+| **Administração** | `/admin/...` | Cada submenu com a sua função | Uma tela para cada submenu do menu lateral: **cadastros** (Usuários, com a lixeira de usuários; **Perfis de acesso**; Equipes, com a abertura automática na Voalle; Setores; Categorias; Tipos de andamento, com a **etapa do Kanban**), **Servidor** (seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9). |
 
 ### 3.1 Menu lateral e navegação
 Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma barra fina no topo.
@@ -138,11 +151,11 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 | Item | Quem vê | Submenus |
 |---|---|---|
 | Meus chamados | Todos | – (o botão *Abrir chamado* fica dentro da tela) |
-| **Demandas** | Atendente/Admin | Lista da equipe, **Kanban**, Excluídas |
-| **Organização pessoal** | Todos | – (fica logo abaixo de *Demandas*; quem não tem *Demandas* vê logo abaixo de *Meus chamados*) |
-| **Dashboards** | Atendente/Admin | – (agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
-| **Formulários** | Quem tem a função liberada no cadastro | – (as abas Perguntas, Respostas, Resumo e Configurações ficam dentro de cada formulário) |
-| **Administração** | Admin | Usuários, Equipes, Setores, Categorias, Tipos de andamento, **Servidor** (saúde e alertas; seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9) |
+| **Demandas** | Função *Atender demandas* (com equipe) | Lista da equipe, **Kanban**, Excluídas |
+| **Organização pessoal** | Função *Organização pessoal* | – (fica logo abaixo de *Demandas*; quem não tem *Demandas* vê logo abaixo de *Meus chamados*) |
+| **Dashboards** | Função *Dashboards* | – (agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
+| **Formulários** | Função *Formulários* | – (as abas Perguntas, Respostas, Resumo e Configurações ficam dentro de cada formulário) |
+| **Administração** | Quem tem alguma função de Administração (só as áreas liberadas aparecem) | Usuários, **Perfis de acesso**, Equipes, Setores, Categorias, Tipos de andamento, **Servidor** (saúde e alertas; seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9) |
 | Notificações (com o nº de não lidas) | Todos | – |
 | Minha conta | Todos | – |
 
@@ -270,7 +283,7 @@ No celular (ou em janelas pequenas), a página volta a rolar normalmente, com as
 
 Os modais abrem no meio da tela, fecham com *Cancelar*, Esc ou clique fora, e mantêm o que foi digitado enquanto a página não recarrega.
 
-### 3.7 Servidor: saúde e alertas (só administrador)
+### 3.7 Servidor: saúde e alertas (função Servidor)
 Endereço: `/admin/servidor` (menu *Administração > Servidor*). Código: [src/services/saude.js](src/services/saude.js).
 
 O sistema vigia o próprio servidor e **avisa os administradores antes** de faltar espaço ou memória, para dar tempo de aumentar a VM.
@@ -295,7 +308,7 @@ O sistema vigia o próprio servidor e **avisa os administradores antes** de falt
 
 **Margem recomendada:** com a VM recomendada (40 GB, [docs/ESPECIFICACAO-VM.md](docs/ESPECIFICACAO-VM.md)), o primeiro aviso chega com ~8 GB livres e a previsão avisa com 2 meses de antecedência. Ao receber: aumente o disco da VM (ou libere espaço, ex.: `docker system prune` e backups antigos) e use **Verificar agora** para confirmar.
 
-### 3.8 Backup: baixar e restaurar (só administrador)
+### 3.8 Backup: baixar e restaurar (função Backup)
 Endereço: `/admin/backup` (menu *Administração > Backup*). Código: [src/services/backup.js](src/services/backup.js).
 
 **O backup é um único arquivo `.zip`** (`mais-system-backup-AAAA-MM-DD-HHmm.zip`), o mesmo na tela, no backup diário do servidor e na restauração:
@@ -325,7 +338,7 @@ Só uma geração ou restauração roda por vez. Restaurar não mexe na Voalle: 
 
 **Requisito:** as ferramentas do banco (`pg_dump`, `pg_restore`, `zip`, `unzip`) vêm na imagem Docker. Rodando com `npm run local`, a tela mostra *Indisponível neste modo*.
 
-### 3.9 Manutenção: lembrete periódico (só administrador)
+### 3.9 Manutenção: lembrete periódico (função Manutenção)
 Endereço: `/admin/manutencao` (menu *Administração > Manutenção*). Código: [src/services/manutencao.js](src/services/manutencao.js), [views/partials/manutencao-aviso.ejs](views/partials/manutencao-aviso.ejs) e [views/partials/manutencao-passos.ejs](views/partials/manutencao-passos.ejs).
 
 Lembra os administradores, de tempos em tempos, da manutenção do servidor, com as instruções na tela:
@@ -349,10 +362,10 @@ Os comandos já vêm com a **pasta do projeto no servidor** configurada.
 | Intervalo do lembrete | 30 dias (1 a 365) | Tempo entre um *Ignorar* e o próximo aviso. Mudar o intervalo vale a partir do último *Ignorar* de cada admin |
 | Pasta do projeto no servidor | `/home/sistema/mais_system` | Usada no `cd` dos comandos. Só aceita caminho do Linux sem espaços nem caracteres especiais |
 
-### 3.10 Formulários (função liberada por usuário)
+### 3.10 Formulários (função Formulários)
 Endereço: `/formularios` (menu *Formulários*). Código: [src/routes/formularios.js](src/routes/formularios.js), [src/routes/formulario-publico.js](src/routes/formulario-publico.js), [src/services/formularios.js](src/services/formularios.js) e [public/js/formulario-editor.js](public/js/formulario-editor.js).
 
-**Quem usa:** só quem tem a função **Formulários** marcada no cadastro (*Administração > Usuários*, coluna *Funções*), em qualquer perfil. Cada pessoa vê **só os formulários que criou** e os que foram **compartilhados com ela**. Nem o admin vê os formulários dos outros.
+**Quem usa:** só quem tem a função **Formulários** no perfil de acesso (*Administração > Perfis de acesso*). Cada pessoa vê **só os formulários que criou** e os que foram **compartilhados com ela**. Nem o admin vê os formulários dos outros.
 
 **Lista** (`/formularios`): todos os formulários da pessoa, com situação (*Aceitando*/*Encerrado*, *Login*/*Anônimo*), número de respostas, última resposta e atalhos (Editar, Respostas, Resumo, **Copiar link**). Botão **Novo formulário** cria um com uma pergunta de exemplo e abre o editor. Podem ser criados quantos formulários forem necessários.
 
@@ -375,7 +388,7 @@ Cada formulário tem quatro **abas** (partes do mesmo formulário, como no Googl
 - **Proteção contra envio em massa:** um campo escondido que só robôs preenchem (o envio é descartado) e no máximo 30 respostas por computador a cada 10 minutos em cada formulário.
 - O link funciona para **quem consegue acessar o servidor** do Mais System (hoje, a rede da empresa). Para pessoas de fora, o servidor precisaria ser publicado na internet.
 
-**Compartilhar:** o dono escolhe pessoas que também tenham a função liberada. Elas **editam as perguntas e veem as respostas**. Só o dono compartilha, gera link novo, exclui todas as respostas e exclui o formulário. Se a pessoa perder a função no cadastro, perde o acesso (o formulário e o link continuam funcionando).
+**Compartilhar:** o dono escolhe pessoas que também tenham a função *Formulários*. Elas **editam as perguntas e veem as respostas**. Só o dono compartilha, gera link novo, exclui todas as respostas e exclui o formulário. Se a pessoa perder a função no cadastro, perde o acesso (o formulário e o link continuam funcionando).
 
 **Mudar perguntas com respostas já recebidas:** pode. As respostas ficam guardadas pelo identificador da pergunta; uma pergunta excluída some do resumo e da planilha; uma opção renomeada aparece no resumo como *(opção antiga)* para as respostas que a usaram.
 
@@ -390,7 +403,7 @@ Cada formulário tem quatro **abas** (partes do mesmo formulário, como no Googl
 4. **Só os membros da equipe escolhida** recebem o e-mail **Nova demanda**.
 5. Na mesma hora, o sistema **abre o protocolo na Voalle** (seção 7.2), e a mensagem de confirmação já mostra o número. Se a Voalle falhar, a demanda é criada assim mesmo, e a equipe vê a falha no histórico e pode enviar pelo botão *Enviar para a Voalle*.
 
-**Atendimento registrado pelo atendente** (atendentes e admins): em *Abrir chamado*, a opção **Registrar um atendimento meu** serve para quando alguém pede algo direto ao atendente (telefone, corredor, WhatsApp).
+**Atendimento registrado pelo atendente** (função *Atender demandas*): em *Abrir chamado*, a opção **Registrar um atendimento meu** serve para quando alguém pede algo direto ao atendente (telefone, corredor, WhatsApp).
 - **Solicitante:** uma **pessoa cadastrada** (o setor do cadastro já vem preenchido e pode ser trocado), **Outra pessoa (não cadastrada no sistema)**, digitando o nome, ou **Sem solicitante (definir depois)**, quando ainda não se sabe quem vai ficar como solicitante.
 - **Setor do solicitante:** obrigatório (opcional em *Sem solicitante*); é o setor que vale na demanda, no e-mail, na Voalle e no dashboard *Por setor*.
 - A demanda fica na **equipe do atendente**, com **ele como responsável** (entra direto no *Meu Kanban* dele), status inicial *Recebida*. Categoria, prioridade e prazo são definidos depois, na triagem.
@@ -452,17 +465,17 @@ Escolhe o tipo de andamento, escreve uma mensagem ao solicitante e, se quiser, a
 ### 4.5 Reabertura (equipe)
 Só para demandas encerradas. Exige o **novo status** (um que não encerre; o padrão é *Em análise*) e o **motivo**. Limpa `concluida_em`, gera o evento **Reabertura** e envia e-mail ao solicitante. A solução anterior deixa de valer: a próxima conclusão é que vai para a descrição da Voalle.
 
-### 4.6 Exclusão e lixeira (excluir: só administrador)
+### 4.6 Exclusão e lixeira (função Excluir demandas)
 Código: [src/services/lixeira.js](src/services/lixeira.js).
 
-**1. Mover para a lixeira.** No detalhe da demanda, o admin da equipe abre o menu **⋯** do cartão *Dados* e escolhe **Excluir demanda**. No modal, informa o **motivo**, digita o **número da demanda** e confirma.
+**1. Mover para a lixeira.** No detalhe da demanda, quem tem a função *Excluir demandas* (da equipe) abre o menu **⋯** do cartão *Dados* e escolhe **Excluir demanda**. No modal, informa o **motivo**, digita o **número da demanda** e confirma.
 - A demanda **some de todas as telas** (painel, Meus chamados, link direto, imagens, Voalle).
 - **Voalle:** se a demanda tem uma solicitação **aberta** na Voalle, o sistema registra lá um relato *"DEMANDA EXCLUÍDA NO MAIS SYSTEM"* com o motivo e muda o status para **8 – Cancelamento** (`VOALLE_STATUS_CANCELAMENTO`, seção 12). O modal avisa antes. A mensagem final diz se a solicitação foi cancelada; o histórico interno guarda o resultado (*Cancelamento na Voalle*). Com `VOALLE_STATUS_CANCELAMENTO=0`, vai só o relato (o status não muda) e a mensagem avisa. Se a Voalle falhar, a demanda vai para a lixeira assim mesmo e a mensagem pede para cancelar por lá. Solicitação já **encerrada** na Voalle, ou demanda sem protocolo: nada é enviado.
 - O **histórico e as imagens continuam guardados**.
 - O solicitante recebe o e-mail **Demanda excluída** com o motivo.
 - As notificações ligadas a ela são apagadas, e o histórico registra a ida para a lixeira (apontamento interno).
 
-**2. Demandas > Excluídas.** A tela **Excluídas** (menu *Demandas › Excluídas*) tem duas partes, sempre só da **própria equipe**. **Atendentes e admins veem**; só o **admin** tem os botões de ação:
+**2. Demandas > Excluídas.** A tela **Excluídas** (menu *Demandas › Excluídas*) tem duas partes, sempre só da **própria equipe**. Todos da equipe com *Atender demandas* **veem**; só quem tem a função **Excluir demandas** tem os botões de ação:
 
 | Parte | O que mostra | Ações |
 |---|---|---|
@@ -768,32 +781,30 @@ Para **desativar** a integração, deixe `VOALLE_BASE_URL` vazio. O bloco Voalle
 
 ## 8. Cadastros
 
-Telas de cadastro do menu **Administração** (só admin), em `/admin/...`. O admin gerencia os cadastros de **todas** as equipes, mas só vê as demandas da própria.
+Telas de cadastro do menu **Administração**, em `/admin/...`. Cada tela exige a sua função (seção 2.2). Os cadastros valem para **todas** as equipes, mas cada um só vê as demandas da própria.
 
-- **Usuários:** criar e editar na própria linha:
-  - nome, e-mail;
-  - **CPF** (obrigatório e único, com validação dos dígitos; identifica a pessoa na Voalle);
-  - perfil;
-  - **equipe que atende** (obrigatória para atendente/admin; solicitante fica sem equipe);
-  - setor;
-  - senha (redefinir, ou deixar vazio para manter);
-  - **funções liberadas** (coluna *Funções*; hoje, **Formulários**): funções extras, além do que o perfil dá, marcadas por pessoa. Também aparecem no formulário de novo usuário. Para criar uma função nova no código: catálogo `FUNCOES` em [src/helpers.js](src/helpers.js) e `exigirFuncao('chave')` nas rotas.
+- **Usuários** (função *Usuários*): lista enxuta com **nome, e-mail e setor** (mais os selos *Inativo*, *Sem CPF* e *Sem perfil*) e uma **busca** (nome, e-mail ou setor). O botão **Novo usuário** e o ícone **Editar** de cada linha abrem um **modal** com as áreas:
+  - **Dados:** nome, e-mail, **CPF** (obrigatório e único, com validação dos dígitos; identifica a pessoa na Voalle, e mostra o ID Voalle já encontrado) e setor;
+  - **Acesso:** **perfil de acesso** (com o resumo das funções do perfil escolhido), **equipe que atende** (só aparece, e é obrigatória, quando o perfil tem *Atender demandas*; nos outros perfis a equipe fica vazia) e **Ativo**;
+  - **Senha:** senha inicial (obrigatória no novo) ou nova senha (vazio = manter);
+  - **Remover:** move o usuário para a lixeira de usuários (não aparece na própria conta).
 
-  O formulário de novo usuário tem rótulo em cada campo, com os obrigatórios marcados com `*` (Nome, **CPF**, E-mail, Senha inicial e Perfil). O CPF é formatado enquanto se digita (000.000.000-00). Se houver usuários ativos **sem CPF**, um aviso no topo da tela lista quem são. Se algum dado não passar na validação (CPF inválido, e-mail ou CPF já cadastrados, equipe faltando para atendente/admin, senha curta), a criação é **barrada** e a mensagem aparece logo acima do formulário, **sem apagar o que foi digitado** (nem a senha): basta corrigir e salvar de novo. Recarregar a página limpa o formulário. O envio é feito por `fetch` (`data-envio-fetch` em [public/js/app.js](public/js/app.js); o servidor responde JSON quando recebe o cabeçalho `x-resposta: json`).
+  As funções **não** são marcadas por pessoa: vêm do perfil. Para liberar ou tirar uma função de alguém, troque o perfil dele ou edite o perfil (em *Perfis de acesso*). Campo obrigatório vazio em outra área abre a área dele. O CPF é formatado enquanto se digita (000.000.000-00). Se houver usuários ativos **sem CPF**, um aviso no topo lista quem são. Se algum dado não passar na validação (CPF inválido, e-mail ou CPF já cadastrados, equipe faltando, senha curta), nada é gravado e a mensagem aparece no modal, **sem apagar o que foi digitado**. *Cancelar* (ou Esc) descarta o que não foi salvo. O envio é feito por `fetch` (`data-envio-fetch` em [public/js/app.js](public/js/app.js); o servidor responde JSON quando recebe o cabeçalho `x-resposta: json`). Modais e busca: [public/js/cadastros.js](public/js/cadastros.js).
 
-  **Excluir usuário** (ícone de pessoa riscada em cada linha, menos na própria conta, com confirmação): o usuário vai para a **Lixeira de usuários**, no fim da tela.
+  **Excluir usuário** (área *Remover* do modal, menos na própria conta, com confirmação): o usuário vai para a **Lixeira de usuários**, no fim da tela.
   - perde o acesso na hora (a sessão aberta cai na próxima ação) e some de todas as listas;
   - o **e-mail e o CPF ficam livres** para outro cadastro, e uma cópia fica guardada para a restauração;
   - as demandas em que ele era o **responsável** voltam para *Sem atendente*, com um apontamento interno registrando isso;
   - as demandas que ele abriu continuam existindo para a equipe, e as notificações dele são apagadas.
 
   Na **Lixeira de usuários**:
-  - **Restaurar** devolve o acesso com o mesmo e-mail, CPF, senha, perfil e equipe. Se o e-mail ou o CPF tiver sido usado por outra pessoa nesse meio-tempo, o sistema avisa e não restaura. As demandas que voltaram para *Sem atendente* não voltam sozinhas para ele.
+  - **Restaurar** devolve o acesso com o mesmo e-mail, CPF, senha, perfil de acesso e equipe. Se o e-mail ou o CPF tiver sido usado por outra pessoa nesse meio-tempo, o sistema avisa e não restaura. As demandas que voltaram para *Sem atendente* não voltam sozinhas para ele.
   - **Excluir do histórico** apaga de vez. Sem nenhum registro (nunca abriu demanda, não aparece no histórico nem nos logs da Voalle), o cadastro é removido por completo. Com histórico, só o **nome** fica, como "Fulano (excluído)", para o histórico das demandas continuar legível.
 
   Abaixo, **Usuários excluídos definitivamente** lista quem foi excluído do histórico, de qual modo, por quem e quando, com **Remover do histórico** em cada registro. Usuários excluídos antes da versão 1.10.0 já estão nessa lista, porque os dados deles foram apagados naquela época.
 
-  É aqui que o admin define quem atende o Marketing: perfil *Atendente* e equipe *Marketing*. A tabela mostra o ID Voalle já encontrado pelo CPF e marca **Sem CPF** quem ainda não tem. Desative em vez de excluir. O admin não pode desativar a própria conta nem tirar dela o perfil de administrador.
+  É aqui que se define quem atende o Marketing: um perfil com *Atender demandas* (ex.: *Atendente*) e a equipe *Marketing*. Desative em vez de excluir. Ninguém desativa a própria conta nem a troca para um perfil sem a função *Usuários*, e precisa sobrar pelo menos um usuário ativo com *Usuários* e *Perfis de acesso*.
+- **Perfis de acesso** (função *Perfis de acesso*): um cartão por perfil, com a descrição, quantos usuários estão nele (e os nomes) e as funções por área. **Novo perfil** e o ícone **Editar** abrem o modal com nome, descrição e as funções agrupadas por área (*Atendimento*, *Ferramentas*, *Administração*), cada uma com a explicação. A caixa da área marca ou desmarca todas as funções dela. Funções que dependem de outra (*Dashboards*, *Editar título e descrição*, *Excluir demandas* precisam de *Atender demandas*) só ficam disponíveis com ela. Salvar vale na hora para todos os usuários do perfil; um perfil que deixa de ter *Atender demandas* tira a equipe dos seus usuários. No seu próprio perfil, *Perfis de acesso* fica travada. **Excluir perfil** só aparece em perfil sem usuários (contando os da lixeira de usuários). Código: [src/services/perfis.js](src/services/perfis.js) e [views/admin/perfis.ejs](views/admin/perfis.ejs).
 - **Equipes:** criar, renomear e ativar/desativar. Mostra os atendentes ativos e as demandas abertas de cada uma. O admin não pode desativar a própria equipe. Logo abaixo, **Voalle – tipo e SLA da equipe** (opcional): com tipo e SLA, o protocolo abre pela abertura detalhada **com o título da demanda**; sem eles, abre pela simplificada, e a Voalle mostra o nome do tipo no lugar do título (seção 7.2).
 - **Setores:** criar, renomear e ativar/desativar. Mostra quantos usuários há em cada um. A coluna **Abertura automática na Voalle** (marcada por padrão, também no setor novo) define se as demandas de quem é do setor abrem a solicitação na Voalle na hora. Desmarcada, elas ficam **só no sistema** e o envio é manual (seção 7.2). Na *Nova demanda* (atendimento), esses setores aparecem como *(sem abertura automática na Voalle)*. Ao escolher um deles, o check *Enviar para a Voalle* é desmarcado e travado, com um aviso.
 - **Categorias:** até **3 níveis**: **categoria** principal (de **uma equipe** ou **de todas**), **subcategoria** e **item**. Subcategorias e itens herdam a equipe da categoria principal. Para criar, escolha em "Subcategoria de: ..." ou "Item de: Categoria › Subcategoria"; não existe 4º nível. Dá para renomear, trocar a equipe da principal (os filhos acompanham) e ativar/desativar. Itens inativos somem da triagem. Cada nível pode ter o **código da matriz da Voalle** e, opcionalmente, o **código do tipo de solicitação**, aplicados na triagem (seção 7.4). Os códigos vêm do ERP, porque a API não lista as matrizes.
@@ -890,9 +901,9 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │   ├── server.js              # Sobe o servidor
 │   ├── app.js                 # Express: sessão, CSRF, rotas, erros
 │   ├── db.js                  # Pool do PostgreSQL + transação
-│   ├── helpers.js             # Formatação de datas, rótulos, perfis, prioridade e situação do prazo
+│   ├── helpers.js             # Datas, rótulos, catálogo de funções (GRUPOS_FUNCOES), prioridade e situação do prazo
 │   ├── middleware/
-│   │   ├── auth.js            # Carrega o usuário; exigirLogin/Equipe/Admin
+│   │   ├── auth.js            # Carrega o usuário e as funções do perfil; exigirLogin/Equipe/Funcao
 │   │   └── csrf.js            # Token CSRF em todo POST
 │   ├── routes/
 │   │   ├── auth.js            # Login, logout, Minha conta
@@ -904,7 +915,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │   │   ├── formularios.js     # Formulários: lista, editor, respostas, resumo, configurações
 │   │   ├── formulario-publico.js # Link público /f/<código>: responder (anônimo ou com login)
 │   │   ├── anexos.js          # Entrega das imagens (com checagem de acesso)
-│   │   └── admin.js           # Administração: cadastros, Servidor e Backup
+│   │   └── admin.js           # Administração: cadastros (com perfis de acesso), Servidor, Backup e Manutenção
 │   └── services/
 │       ├── demandas.js        # Consultas de demandas, equipe, categorias
 │       ├── eventos.js         # Histórico (gera as notificações)
@@ -919,10 +930,11 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │       ├── graficos.js        # Gráficos em SVG (linhas e colunas)
 │       ├── organizacao.js     # Listas, cartões, etiquetas, checklist e comentários (sempre do próprio usuário)
 │       ├── formularios.js     # Tipos de pergunta, validação das respostas, acesso (dono/compartilhado) e resumo
+│       ├── perfis.js          # Perfis de acesso: lista, leitura e a regra "sempre sobra um administrador"
 │       ├── voalle.js          # Chamadas à API da Voalle
 │       └── voalle-fluxo.js    # Regras: CPF, descrição, responsável, relatos
 ├── views/                     # Telas EJS (partials/, admin/)
-├── public/                    # CSS (tema Material), JS do navegador (app.js: menu e carregamento; kanban.js; graficos.js; organizacao.js) e img/icone.png
+├── public/                    # CSS (tema Material), JS do navegador (app.js: menu e carregamento; kanban.js; graficos.js; organizacao.js; cadastros.js: modais de usuários e perfis) e img/icone.png
 ├── backups/                   # Cópias feitas antes de restaurar (fora do Git; no Docker é o volume "backups")
 └── uploads/                   # Imagens anexadas (fora do Git; no Docker é o volume "anexos")
 ```
@@ -935,7 +947,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 |---|---|---|
 | `equipes` | Equipes de atendimento (Sistemas (T.I), Marketing...) | `nome`, `ativo`, `voalle_tipo_id`, `voalle_sla_id`, `voalle_local_id` (tipo/SLA alternativos para a abertura na Voalle) |
 | `setores` | Setores da empresa | `nome`, `ativo`, `voalle_abertura_automatica` (padrão TRUE; FALSE = demandas do setor ficam só no sistema) |
-| `usuarios` | Pessoas que usam o sistema | `nome`, `email` (único), `senha_hash`, `cpf` (só dígitos, único), `excluido_em`/`excluido_por` (preenchido = na lixeira de usuários), `email_original`/`cpf_original` (cópia guardada enquanto está na lixeira), `apagado_em` (preenchido = excluído do histórico; só o nome ficou), `perfil` (`solicitante`/`atendente`/`admin`), `equipe_id` (equipe que atende; nulo para solicitante), `setor_id`, `voalle_pessoa_id` (achado pelo CPF), `ativo`, `tema` (`auto`/`claro`/`escuro`), `preferencias` (JSON com as escolhas de tela da pessoa; hoje, do Kanban: ordenação de cada coluna, busca e período), `manutencao_ignorada_em` (último *Ignorar* do lembrete de manutenção; só admin), `funcoes` (funções liberadas, ex.: `{formularios}`) |
+| `usuarios` | Pessoas que usam o sistema | `nome`, `email` (único), `senha_hash`, `cpf` (só dígitos, único), `perfil_id` (perfil de acesso; as permissões vêm dele), `perfil` (antigo: solicitante/atendente/admin, mantido a partir das funções só para compatibilidade), `excluido_em`/`excluido_por` (preenchido = na lixeira de usuários), `email_original`/`cpf_original` (cópia guardada enquanto está na lixeira), `apagado_em` (preenchido = excluído do histórico; só o nome ficou), `perfil` (`solicitante`/`atendente`/`admin`), `equipe_id` (equipe que atende; nulo para solicitante), `setor_id`, `voalle_pessoa_id` (achado pelo CPF), `ativo`, `tema` (`auto`/`claro`/`escuro`), `preferencias` (JSON com as escolhas de tela da pessoa; hoje, do Kanban: ordenação de cada coluna, busca e período), `manutencao_ignorada_em` (último *Ignorar* do lembrete de manutenção; só admin), `funcoes` (funções liberadas, ex.: `{formularios}`) |
 | `categorias` | Categorias, subcategorias **e itens** (3 níveis) | `nome`, `categoria_pai_id` (vazio = categoria; aponta para a categoria = subcategoria; aponta para a subcategoria = item), `voalle_matriz_codigo`, `voalle_tipo_codigo`, `equipe_id` (nulo = todas as equipes), `ativo`, `excluida_em` (excluída no cadastro: some das listas, o nome fica no histórico) |
 | `tipos_andamento` | Status possíveis | `nome`, `ordem`, `encerra`, `etapa` (coluna do Kanban: `nao_iniciada`/`andamento`/`finalizada`), `ativo` |
 | `demandas` | Os pedidos | `equipe_id` (equipe destino), `voalle_matriz_aplicada`, `voalle_encerrada_em`, `excluida_em` / `excluida_por` / `motivo_exclusao` (preenchidos = na lixeira), `titulo`, `descricao`, `solicitante_id`, `responsavel_id` (nulo = Sem atendente), `categoria_id`, `subcategoria_id`, `item_id` (3º nível), `peso` (1–5), `prazo`, `status_id`, `encerrada`, `triada_em`, `concluida_em`, `criada_em`, `atualizada_em`, `precisa_voalle`, `voalle_protocolo`, `voalle_enviado_em`, `voalle_assignment_id`, `voalle_status_integracao` (`pendente`/`enviado`/`falha`), `kanban_posicao` (ordem do card na coluna do Kanban; vazio = depois dos organizados), `aberta_por` (quem registrou), `solicitante_externo` (nome de quem pediu, quando não é usuário; aí `solicitante_id` é quem registrou), `solicitante_setor_id` (setor informado na abertura; vale no lugar do setor do cadastro), `sem_voalle` (só no sistema), `sem_solicitante` (solicitante ainda não definido; `solicitante_id` guarda só quem registrou) |
@@ -943,7 +955,8 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 | `voalle_logs` | Log da API Voalle | `demanda_id`, `usuario_id`, `operacao`, `metodo`, `url`, `requisicao`, `resposta`, `http_status`, `sucesso`, `erro`, `criado_em` |
 | `anexos` | Imagens de comentários, apontamentos e andamentos | `evento_id`, `demanda_id`, `arquivo` (nome aleatório no disco), `nome_original`, `mime`, `tamanho`, `legenda` (descrição da imagem), `ordem` |
 | `demandas_excluidas` | Registro das exclusões | `demanda_id`, `titulo`, `equipe_id`, `equipe_nome`, `solicitante_id`, `solicitante_nome`, `voalle_protocolo`, `motivo`, `resumo` (JSON), `excluida_por`, `excluida_em` |
-| `usuarios_excluidos` | Registro das exclusões de usuários | `usuario_id` (nulo se apagado por completo), `nome`, `perfil`, `equipe_nome`, `modo` (`apagado`/`historico_preservado`), `detalhes` (contagens), `excluido_por`, `excluido_em` |
+| `perfis_acesso` | Perfis de acesso (seção 2.2) | `nome` (único), `descricao`, `funcoes` (lista de chaves do catálogo), `chave` (`solicitante`/`atendente`/`admin` nos perfis criados pela atualização; vazio nos criados na tela) |
+| `usuarios_excluidos` | Registro das exclusões de usuários | `usuario_id` (nulo se apagado por completo), `nome`, `perfil` (nome do perfil de acesso), `equipe_nome`, `modo` (`apagado`/`historico_preservado`), `detalhes` (contagens), `excluido_por`, `excluido_em` |
 | `notificacoes` | Central de notificações | `usuario_id`, `demanda_id` (vazio nos alertas do servidor), `evento_id` (vazio nos avisos de prazo), `tipo` (tipo do evento ou `prazo_proximo`/`prazo_hoje`/`prazo_vencido`), `titulo`, `texto`, `lida`, `criada_em` |
 | `configuracoes` | Configurações gerais guardadas no banco (hoje, o lembrete de manutenção: `manutencao_ativo`, `manutencao_dias`, `manutencao_pasta`) | `chave`, `valor`, `atualizado_em` |
 | `saude_medicoes` | Uma medição do servidor por dia (tela *Servidor*, previsão) | `dia`, `disco_total`, `disco_livre`, `banco_bytes`, `anexos_bytes`, `mem_total`, `mem_livre`, `medido_em` |
@@ -1243,7 +1256,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 - Login: sessão regenerada ao entrar e limite de **10 tentativas erradas a cada 15 minutos por IP**.
 - Cookie de sessão `httpOnly`, `sameSite=lax` e `secure` opcional. Duração: 10 horas.
 - **CSRF:** todo formulário POST leva um token da sessão. Sem ele, a requisição é recusada.
-- Permissões checadas **no servidor** em cada rota (não só escondendo botões).
+- Permissões checadas **no servidor** em cada rota (não só escondendo botões), pelas funções do perfil de acesso, lidas do banco a cada requisição (mudar um perfil vale na hora). Sempre sobra pelo menos um usuário ativo capaz de administrar usuários e perfis.
 - Todo texto exibido é escapado pelo EJS (`<%= %>`), inclusive nos e-mails.
 - Consultas SQL sempre parametrizadas.
 - Imagens:
@@ -1276,29 +1289,32 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | POST | `/demandas/:id/assumir` | equipe destino | Assumir |
 | POST | `/demandas/:id/andamento` | equipe destino | Novo andamento (`integrar_voalle=1` ao concluir uma demanda sem protocolo: integra à Voalle antes de encerrar) |
 | POST | `/demandas/:id/reabrir` | equipe destino | Reabrir |
-| GET | `/painel` | atendente/admin | Painel **da equipe do usuário** (`?responsavel=todos\|sem\|<id>&status=abertas\|vencidas\|encerradas\|todas\|<id>&q=`) |
-| GET | `/painel/kanban` | atendente/admin | Kanban **individual**: demandas da equipe em que o usuário é o responsável. Período no endereço (ou `periodo_aplicado=1`, vazio = limpar) fica guardado; sem nada no endereço, vale o último guardado |
-| POST | `/painel/kanban/preferencias` | atendente/admin | Guarda a ordenação de uma coluna (`coluna`, `ordem`) e/ou a busca rápida (`busca`) do usuário; responde JSON |
-| POST | `/painel/kanban/ordem` | atendente/admin | Salva a ordem de uma coluna (`ids=1,2,3`; só demandas da equipe de que o usuário é o responsável; responde JSON) |
-| GET | `/painel/dashboards` | atendente/admin | Dashboards **da equipe do usuário** (`?agrupamento=semanal\|mensal\|anual&de=AAAA-MM-DD&ate=AAAA-MM-DD&status=todos\|abertas\|encerradas\|<id do andamento>&entrega=todas\|em_dia\|atrasada\|sem_prazo&responsavel=todos\|sem\|<id do usuário>`; `periodo=` antigo ainda funciona) |
+| GET | `/painel` | função *Atender demandas* | Painel **da equipe do usuário** (`?responsavel=todos\|sem\|<id>&status=abertas\|vencidas\|encerradas\|todas\|<id>&q=`) |
+| GET | `/painel/kanban` | função *Atender demandas* | Kanban **individual**: demandas da equipe em que o usuário é o responsável. Período no endereço (ou `periodo_aplicado=1`, vazio = limpar) fica guardado; sem nada no endereço, vale o último guardado |
+| POST | `/painel/kanban/preferencias` | função *Atender demandas* | Guarda a ordenação de uma coluna (`coluna`, `ordem`) e/ou a busca rápida (`busca`) do usuário; responde JSON |
+| POST | `/painel/kanban/ordem` | função *Atender demandas* | Salva a ordem de uma coluna (`ids=1,2,3`; só demandas da equipe de que o usuário é o responsável; responde JSON) |
+| GET | `/painel/dashboards` | função *Dashboards* | Dashboards **da equipe do usuário** (`?agrupamento=semanal\|mensal\|anual&de=AAAA-MM-DD&ate=AAAA-MM-DD&status=todos\|abertas\|encerradas\|<id do andamento>&entrega=todas\|em_dia\|atrasada\|sem_prazo&responsavel=todos\|sem\|<id do usuário>`; `periodo=` antigo ainda funciona) |
 | POST | `/voalle/demandas/:id/enviar` | equipe destino | Envio à Voalle com os dados da triagem (só depois da triagem; reenvio exige `confirmar_reenvio=on`). O GET antigo só redireciona para a demanda |
 | POST | `/voalle/demandas/:id/status` | equipe destino | Consulta de status |
-| GET/POST | `/admin/usuarios`, `/admin/usuarios/:id` | admin | Usuários |
-| GET/POST | `/admin/equipes`, `/admin/equipes/:id` | admin | Equipes |
-| GET/POST | `/admin/setores`, `/admin/setores/:id` | admin | Setores |
-| GET/POST | `/admin/categorias`, `/admin/categorias/:id` | admin | Categorias (`?verificar=1` mostra a situação dos códigos de matriz na Voalle) |
-| GET/POST | `/admin/andamentos`, `/admin/andamentos/:id` | admin | Tipos de andamento |
-| GET | `/admin/servidor` · POST `/admin/servidor/verificar` | admin | Saúde do servidor / medir agora |
-| GET | `/admin/manutencao` | admin | Lembrete de manutenção: situação, instruções e configuração (seção 3.9) |
-| POST | `/admin/manutencao/config` | admin | Salva `ativo=on`, `dias` (1–365) e `pasta` |
-| POST | `/admin/manutencao/ignorar` | admin | Ignora o lembrete por N dias, para quem clicou (`voltar` = tela de volta) |
-| GET | `/admin/backup` | admin | Tela de backup (seção 3.8) |
-| GET | `/admin/backup/baixar` | admin | Gera e baixa o backup .zip |
-| GET | `/admin/backup/copias/:nome` | admin | Baixa uma cópia feita antes de restaurar |
-| POST | `/admin/backup/restaurar` | admin | Restaura um .zip (multipart: `arquivo` + `confirmacao=RESTAURAR`; CSRF no cabeçalho `x-csrf-token`). Responde JSON; com sucesso, encerra todas as sessões e manda para `/login?restaurado=1` |
-| POST | `/demandas/:id/excluir` | admin da equipe destino | Move para a lixeira (`motivo` + `confirmacao` = nº da demanda) |
-| GET | `/painel/excluidas` | atendente/admin | Lixeira e excluídas definitivamente da equipe (`/admin/excluidas` redireciona para cá) |
-| GET | `/organizacao` | todos | Organização pessoal (cria as listas iniciais no primeiro acesso) |
+| GET | `/admin` | alguma função de Administração | Abre a primeira área liberada |
+| GET/POST | `/admin/usuarios`, `/admin/usuarios/:id` | função *Usuários* | Lista / cria (`nome`, `email`, `cpf`, `setor_id`, `perfil_id`, `equipe_id`, `senha`) / edita (+ `ativo=on`; `senha` vazia = manter) |
+| GET/POST | `/admin/perfis`, `/admin/perfis/:id` | função *Perfis de acesso* | Lista / cria / edita (`nome`, `descricao`, `funcoes` repetido) |
+| POST | `/admin/perfis/:id/excluir` | função *Perfis de acesso* | Exclui um perfil sem usuários |
+| GET/POST | `/admin/equipes`, `/admin/equipes/:id` | função *Equipes* | Equipes |
+| GET/POST | `/admin/setores`, `/admin/setores/:id` | função *Setores* | Setores |
+| GET/POST | `/admin/categorias`, `/admin/categorias/:id` | função *Categorias* | Categorias (`?verificar=1` mostra a situação dos códigos de matriz na Voalle) |
+| GET/POST | `/admin/andamentos`, `/admin/andamentos/:id` | função *Tipos de andamento* | Tipos de andamento |
+| GET | `/admin/servidor` · POST `/admin/servidor/verificar` | função *Servidor* | Saúde do servidor / medir agora |
+| GET | `/admin/manutencao` | função *Manutenção* | Lembrete de manutenção: situação, instruções e configuração (seção 3.9) |
+| POST | `/admin/manutencao/config` | função *Manutenção* | Salva `ativo=on`, `dias` (1–365) e `pasta` |
+| POST | `/admin/manutencao/ignorar` | função *Manutenção* | Ignora o lembrete por N dias, para quem clicou (`voltar` = tela de volta) |
+| GET | `/admin/backup` | função *Backup* | Tela de backup (seção 3.8) |
+| GET | `/admin/backup/baixar` | função *Backup* | Gera e baixa o backup .zip |
+| GET | `/admin/backup/copias/:nome` | função *Backup* | Baixa uma cópia feita antes de restaurar |
+| POST | `/admin/backup/restaurar` | função *Backup* | Restaura um .zip (multipart: `arquivo` + `confirmacao=RESTAURAR`; CSRF no cabeçalho `x-csrf-token`). Responde JSON; com sucesso, encerra todas as sessões e manda para `/login?restaurado=1` |
+| POST | `/demandas/:id/excluir` | função *Excluir demandas*, equipe destino | Move para a lixeira (`motivo` + `confirmacao` = nº da demanda) |
+| GET | `/painel/excluidas` | função *Atender demandas* | Lixeira e excluídas definitivamente da equipe (`/admin/excluidas` redireciona para cá) |
+| GET | `/organizacao` | função *Organização pessoal* | Organização pessoal (cria as listas iniciais no primeiro acesso) |
 | GET · POST | `/formularios` | função *Formulários* | Lista / cria um formulário novo |
 | GET | `/formularios/:id` · `/respostas` · `/resumo` · `/configuracoes` | função + dono ou compartilhado | Abas do formulário (`/respostas?resposta=<id>&pagina=N`) |
 | GET | `/formularios/:id/respostas.csv` | função + dono ou compartilhado | Planilha das respostas (CSV com `;` e BOM) |
@@ -1308,14 +1324,14 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | POST | `/formularios/:id/compartilhar` · `/compartilhar/:uid/remover` · `/novo-link` · `/respostas/excluir-todas` · `/excluir` | só o dono | Compartilhamento, link novo, excluir respostas e excluir o formulário |
 | GET · POST | `/f/:token` | público (ou logado, se exigir login) | Formulário para responder / envio da resposta |
 | GET | `/f/:token/enviado` · `/f/:token/img/:id` | público | Confirmação depois de enviar / imagens do formulário |
-| GET | `/organizacao/estado` · `/organizacao/arquivados` · `/organizacao/cartoes/:id` | todos (só os próprios itens) | JSON: quadro, itens arquivados e comentários/atividade de um cartão |
-| POST | `/organizacao/:acao` | todos (só os próprios itens) | Alterações em JSON, com CSRF no cabeçalho `x-csrf-token`. Ações: `lista-criar`, `lista-renomear`, `lista-cor`, `lista-ordem`, `lista-arquivar`, `lista-restaurar`, `lista-excluir`, `cartao-criar`, `cartao-titulo`, `cartao-descricao`, `cartao-cor`, `cartao-datas`, `cartao-concluir`, `cartao-mover`, `cartao-arquivar`, `cartao-restaurar`, `cartao-excluir`, `cartao-etiqueta`, `cartao-membro`, `check-criar`, `check-marcar`, `check-editar`, `check-excluir`, `comentario-criar`, `comentario-excluir`, `etiqueta-criar`, `etiqueta-editar`, `etiqueta-excluir`. Devolve o quadro atualizado; item de outra pessoa = 404 |
-| POST | `/painel/excluidas/:id/restaurar` · `/painel/excluidas/:id/apagar` | admin da equipe | Restaurar / excluir definitivamente |
-| POST | `/painel/excluidas/registro/:id/remover` | admin da equipe | Remove registro de exclusão definitiva |
-| POST | `/admin/usuarios/:id/restaurar` · `/admin/usuarios/:id/apagar` | admin | Restaurar da lixeira / excluir do histórico |
-| POST | `/admin/equipes/:id/voalle` | admin | Tipo/SLA da equipe na Voalle (abertura com título) |
-| POST | `/admin/usuarios/excluidos/:id/remover` | admin | Remove registro de usuário excluído |
-| POST | `/admin/usuarios/:id/excluir` | admin (não a própria conta) | Move o usuário para a lixeira de usuários |
+| GET | `/organizacao/estado` · `/organizacao/arquivados` · `/organizacao/cartoes/:id` | função *Organização pessoal* (só os próprios itens) | JSON: quadro, itens arquivados e comentários/atividade de um cartão |
+| POST | `/organizacao/:acao` | função *Organização pessoal* (só os próprios itens) | Alterações em JSON, com CSRF no cabeçalho `x-csrf-token`. Ações: `lista-criar`, `lista-renomear`, `lista-cor`, `lista-ordem`, `lista-arquivar`, `lista-restaurar`, `lista-excluir`, `cartao-criar`, `cartao-titulo`, `cartao-descricao`, `cartao-cor`, `cartao-datas`, `cartao-concluir`, `cartao-mover`, `cartao-arquivar`, `cartao-restaurar`, `cartao-excluir`, `cartao-etiqueta`, `cartao-membro`, `check-criar`, `check-marcar`, `check-editar`, `check-excluir`, `comentario-criar`, `comentario-excluir`, `etiqueta-criar`, `etiqueta-editar`, `etiqueta-excluir`. Devolve o quadro atualizado; item de outra pessoa = 404 |
+| POST | `/painel/excluidas/:id/restaurar` · `/painel/excluidas/:id/apagar` | função *Excluir demandas*, equipe | Restaurar / excluir definitivamente |
+| POST | `/painel/excluidas/registro/:id/remover` | função *Excluir demandas*, equipe | Remove registro de exclusão definitiva |
+| POST | `/admin/usuarios/:id/restaurar` · `/admin/usuarios/:id/apagar` | função *Usuários* | Restaurar da lixeira / excluir do histórico |
+| POST | `/admin/equipes/:id/voalle` | função *Equipes* | Tipo/SLA da equipe na Voalle (abertura com título) |
+| POST | `/admin/usuarios/excluidos/:id/remover` | função *Usuários* | Remove registro de usuário excluído |
+| POST | `/admin/usuarios/:id/excluir` | função *Usuários* (não a própria conta) | Move o usuário para a lixeira de usuários |
 | GET | `/notificacoes` (`?filtro=nao-lidas`) | logado | Central de notificações |
 | GET | `/notificacoes/contagem` | logado | Nº de não lidas (JSON, usado pelo sino) |
 | POST | `/notificacoes/:id/ir` | logado (dono) | Marca como lida e abre a demanda |
@@ -1436,7 +1452,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 - Indicadores ainda não incluídos nos dashboards: demandas enviadas à Voalle e exportação dos números para planilha.
 - Arrastar cards do Kanban no celular (hoje o arrastar é com mouse ou teclado; no celular a ordem continua visível e a ordenação pelo menu ⋮ funciona).
 
-Já entregues fora do roteiro original: Kanban da equipe, Dashboards (entregas por setor, pessoa, categoria, no prazo × atrasadas, tendência), avisos de prazo próximo/vencido e menu lateral (v1.15.0); filtros do dashboard por período, status e situação de entrega (v1.16.0) e por atendente (v1.17.0); Organização pessoal estilo Trello (v1.18.0); Kanban individual por responsável (v1.19.0); atendimento registrado pelo atendente, com opção de ficar só no sistema e integração ao concluir (v1.20.0); demanda sem solicitante e troca de solicitante com histórico e relato na Voalle (v1.21.0); ações da demanda em modais, menu ⋯ nos dados e tema claro/escuro escolhido por pessoa (v1.22.0); Kanban e demanda sem rolagem na página, com rolagem nas colunas e no histórico (v1.23.0); abertura automática na Voalle ligada/desligada por setor (v1.24.0); envio à Voalle pela triagem e cancelamento na Voalle ao excluir (v1.25.0); nome Mais System e Meus chamados / Abrir chamado (v1.26.0).
+Já entregues fora do roteiro original: Kanban da equipe, Dashboards (entregas por setor, pessoa, categoria, no prazo × atrasadas, tendência), avisos de prazo próximo/vencido e menu lateral (v1.15.0); filtros do dashboard por período, status e situação de entrega (v1.16.0) e por atendente (v1.17.0); Organização pessoal estilo Trello (v1.18.0); Kanban individual por responsável (v1.19.0); atendimento registrado pelo atendente, com opção de ficar só no sistema e integração ao concluir (v1.20.0); demanda sem solicitante e troca de solicitante com histórico e relato na Voalle (v1.21.0); ações da demanda em modais, menu ⋯ nos dados e tema claro/escuro escolhido por pessoa (v1.22.0); Kanban e demanda sem rolagem na página, com rolagem nas colunas e no histórico (v1.23.0); abertura automática na Voalle ligada/desligada por setor (v1.24.0); envio à Voalle pela triagem e cancelamento na Voalle ao excluir (v1.25.0); nome Mais System e Meus chamados / Abrir chamado (v1.26.0), perfis de acesso configuráveis (funções por perfil).
 
 ---
 
@@ -1457,6 +1473,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 17/12/2026 | 1.43.0 | **Perfis de acesso** e **cadastro de usuários em modal**. As permissões passam a vir de **perfis de acesso** (conjuntos de funções), criados e editados em *Administração > Perfis de acesso* (novo submenu). As funções ficam agrupadas por área (*Atendimento*, *Ferramentas*, *Administração*), e cada área da Administração virou uma função separada. Assim, dá para tirar uma área de um administrador, por exemplo. Cada usuário recebe um perfil. A atualização cria **Solicitante**, **Atendente** e **Administrador** (todas as funções) a partir do perfil fixo de cada um, e as funções por usuário da 1.42.0 deixam de valer (o Administrador já inclui *Formulários*). A tela **Usuários** ficou enxuta (nome, e-mail, setor e busca), e criar ou editar é feito num **modal** com as áreas *Dados*, *Acesso*, *Senha* e *Remover*. Proteções: sempre sobra um usuário com *Usuários* e *Perfis de acesso*; ninguém tira o próprio acesso. *Minha conta* mostra o perfil e as funções. Novos: tabela `perfis_acesso`, `usuarios.perfil_id`, [src/services/perfis.js](src/services/perfis.js), [views/admin/perfis.ejs](views/admin/perfis.ejs), [public/js/cadastros.js](public/js/cadastros.js). |
 | 17/12/2026 | 1.42.0 | **Formulários** (nova função, fora da Administração) e **funções liberadas por usuário**. No cadastro (*Administração > Usuários*), o admin marca por pessoa as funções extras (hoje, *Formulários*); sem a função, o item some do menu e as rotas negam o acesso. *Formulários* (seção 3.10): editor estilo Google Formulários (banner, 10 tipos de pergunta + título e imagem, arrastar pela alça ou setas, duplicar, salvamento automático), link público `/f/<código>` **anônimo** (sem login, sem guardar nome nem IP) ou **com login** (guarda quem respondeu; opção de uma resposta por pessoa), abas **Respostas** (tabela, detalhe, planilha CSV, excluir) e **Resumo** (indicadores, respostas por dia, barras por opção, médias), **Configurações** (aceitar respostas, mensagem final, link novo, compartilhar, duplicar, excluir). Cada pessoa vê só os próprios formulários e os compartilhados com ela. Banco: `usuarios.funcoes`, tabelas `formularios`, `formulario_imagens`, `formulario_compartilhamentos`, `formulario_respostas`. |
 | 07/12/2026 | 1.41.1 | Documentação: novo [docs/MODELO-NOVO-SISTEMA.md](docs/MODELO-NOVO-SISTEMA.md), roteiro para a IA criar sistemas novos (com outras funcionalidades) reaproveitando o padrão do Mais System: Docker, atualizador, backup em .zip e diário, área de Administração (Servidor, Backup, Manutenção), segurança, `npm run check`, README vivo, guias de instalação e operação e as lições aprendidas. |
 | 04/12/2026 | 1.41.0 | **Lembrete de manutenção para os administradores:** nova tela *Administração > Manutenção* (seção 3.9). Quando pendente, o admin vê um **modal com as instruções** logo depois de entrar e uma **faixa** nas telas de Administração até clicar em **Ignorar**; o aviso volta depois do intervalo configurável (padrão 30 dias). Configuração na própria tela: ligar/desligar, intervalo e pasta do projeto no servidor (usada nos comandos). Banco: tabela `configuracoes` e `usuarios.manutencao_ignorada_em`. |

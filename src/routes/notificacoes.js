@@ -2,7 +2,7 @@
 const express = require('express');
 const db = require('../db');
 const { listar, contarNaoLidas } = require('../services/notificacoes');
-const { inteiro, texto } = require('../helpers');
+const { inteiro, texto, temFuncao } = require('../helpers');
 
 const router = express.Router();
 
@@ -30,8 +30,8 @@ router.post('/:id/ir', async (req, res) => {
     [inteiro(req.params.id), req.usuario.id]
   );
   if (!rows[0]) return res.redirect('/notificacoes');
-  // Alertas do servidor não são de uma demanda: abrem a tela Servidor (só admin)
-  if (!rows[0].demanda_id) return res.redirect(String(rows[0].tipo).startsWith('servidor_') && req.usuario.perfil === 'admin' ? '/admin/servidor' : '/notificacoes');
+  // Alertas do servidor não são de uma demanda: abrem a tela Servidor (função Servidor)
+  if (!rows[0].demanda_id) return res.redirect(String(rows[0].tipo).startsWith('servidor_') && temFuncao(req.usuario, 'admin.servidor') ? '/admin/servidor' : '/notificacoes');
   res.redirect(`/demandas/${rows[0].demanda_id}`);
 });
 

@@ -7,8 +7,10 @@ async function carregarUsuario(req, res, next) {
   if (!req.session.usuarioId) return next();
   const { rows } = await db.query(
     `SELECT u.id, u.nome, u.email, u.cpf, u.perfil, u.ativo, u.setor_id, s.nome AS setor_nome,
-            u.equipe_id, e.nome AS equipe_nome, u.tema, u.manutencao_ignorada_em, u.funcoes
+            u.equipe_id, e.nome AS equipe_nome, u.tema, u.manutencao_ignorada_em,
+            u.perfil_id, p.nome AS perfil_nome, COALESCE(p.funcoes, '{}') AS funcoes
        FROM usuarios u
+       LEFT JOIN perfis_acesso p ON p.id = u.perfil_id
        LEFT JOIN setores s ON s.id = u.setor_id
        LEFT JOIN equipes e ON e.id = u.equipe_id AND e.ativo
       WHERE u.id = $1`,
@@ -38,12 +40,7 @@ function exigirEquipe(req, res, next) {
   next();
 }
 
-function exigirAdmin(req, res, next) {
-  if (!req.usuario || req.usuario.perfil !== 'admin') return negar(res);
-  next();
-}
-
-// Função liberada no cadastro do usuário (ex.: exigirFuncao('formularios'))
+// Função liberada pelo perfil de acesso do usuário (ex.: exigirFuncao('formularios'))
 function exigirFuncao(chave) {
   return (req, res, next) => (temFuncao(req.usuario, chave) ? next() : negar(res));
 }
@@ -52,4 +49,4 @@ function negar(res) {
   res.status(403).render('erro', { titulo: 'Acesso negado', mensagem: 'Você não tem permissão para acessar esta página.' });
 }
 
-module.exports = { carregarUsuario, exigirLogin, exigirEquipe, exigirAdmin, exigirFuncao, negar };
+module.exports = { carregarUsuario, exigirLogin, exigirEquipe, exigirFuncao, negar };

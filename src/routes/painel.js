@@ -1,7 +1,7 @@
 const express = require('express');
 const db = require('../db');
 const email = require('../services/email');
-const { exigirEquipe, exigirAdmin } = require('../middleware/auth');
+const { exigirEquipe, exigirFuncao } = require('../middleware/auth');
 const { listarDemandas, listarEquipe, listarTiposAndamento, listarKanban, salvarOrdemKanban, DIAS_FINALIZADAS, lerPeriodo, ROTULOS_PERIODO } = require('../services/demandas');
 const { metricas } = require('../services/dashboards');
 const graficos = require('../services/graficos');
@@ -94,7 +94,7 @@ router.post('/kanban/ordem', async (req, res) => {
 });
 
 // Dashboards da equipe: entregas, prazo e tendência (semanal, mensal ou anual)
-router.get('/dashboards', async (req, res) => {
+router.get('/dashboards', exigirFuncao('dashboards'), async (req, res) => {
   const equipeId = req.usuario.equipe_id;
   const q = {};
   for (const c of ['agrupamento', 'periodo', 'de', 'ate', 'status', 'entrega', 'responsavel']) q[c] = texto(req.query[c]);
@@ -111,7 +111,7 @@ router.get('/dashboards', async (req, res) => {
   });
 });
 
-// Excluídas da equipe: atendentes e admins VEEM; só o admin restaura, apaga de vez ou remove registros
+// Excluídas da equipe: a equipe VÊ; só quem tem a função Excluir demandas restaura, apaga de vez ou remove registros
 router.get('/excluidas', async (req, res) => {
   const equipeId = req.usuario.equipe_id;
   const [lixeira, { rows: excluidas }] = await Promise.all([
@@ -129,7 +129,7 @@ router.get('/excluidas', async (req, res) => {
 });
 
 // Restaura uma demanda da lixeira (volta exatamente como estava)
-router.post('/excluidas/:id/restaurar', exigirAdmin, async (req, res) => {
+router.post('/excluidas/:id/restaurar', exigirFuncao('demandas.excluir'), async (req, res) => {
   const d = await restaurar(inteiro(req.params.id), req.usuario);
   if (!d) return voltar(req, res, 'erro', 'Demanda não encontrada na lixeira da sua equipe.');
   email.demandaRestaurada(d, req.usuario).catch(console.error);
@@ -138,7 +138,7 @@ router.post('/excluidas/:id/restaurar', exigirAdmin, async (req, res) => {
 });
 
 // Apaga de vez uma demanda da lixeira (fica só o registro em "Excluídas definitivamente")
-router.post('/excluidas/:id/apagar', exigirAdmin, async (req, res) => {
+router.post('/excluidas/:id/apagar', exigirFuncao('demandas.excluir'), async (req, res) => {
   const d = await apagarDefinitivamente(inteiro(req.params.id), req.usuario);
   if (!d) return voltar(req, res, 'erro', 'Demanda não encontrada na lixeira da sua equipe.');
   let msg = `Demanda #${d.id} excluída definitivamente.`;
@@ -147,7 +147,7 @@ router.post('/excluidas/:id/apagar', exigirAdmin, async (req, res) => {
 });
 
 // Remove um registro do histórico de exclusões definitivas (só da equipe do admin)
-router.post('/excluidas/registro/:id/remover', exigirAdmin, async (req, res) => {
+router.post('/excluidas/registro/:id/remover', exigirFuncao('demandas.excluir'), async (req, res) => {
   const r = await db.query('DELETE FROM demandas_excluidas WHERE id = $1 AND equipe_id = $2', [inteiro(req.params.id), req.usuario.equipe_id]);
   voltar(req, res, r.rowCount ? 'ok' : 'erro', r.rowCount ? 'Registro removido do histórico.' : 'Registro não encontrado.');
 });

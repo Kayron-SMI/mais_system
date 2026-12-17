@@ -10,7 +10,7 @@ const {
 const { negar } = require('../middleware/auth');
 const { salvarAnexos, validarImagens } = require('../services/anexos');
 const { moverParaLixeira } = require('../services/lixeira');
-const { podeAtender, ehEquipe, fmtData, inteiro, texto, triagemFeita } = require('../helpers');
+const { podeAtender, ehEquipe, temFuncao, fmtData, inteiro, texto, triagemFeita } = require('../helpers');
 
 const router = express.Router();
 
@@ -315,12 +315,12 @@ router.post('/:id/triagem', async (req, res) => {
   voltarComMensagem(req, res, demanda.id, falha ? 'erro' : 'ok', comVoalle(msg, falha || (confirmacoes ? { ok: true, msg: confirmacoes } : null)));
 });
 
-// Editar título e descrição: só o administrador da equipe, e só enquanto a demanda não foi para a Voalle
+// Editar título e descrição: só quem tem a função (perfil de acesso), da equipe, e só enquanto a demanda não foi para a Voalle
 router.post('/:id/editar', async (req, res) => {
   const demanda = await carregar(req, res, { atender: true });
   if (!demanda) return;
   const erro = (msg) => voltarComMensagem(req, res, demanda.id, 'erro', msg);
-  if (req.usuario.perfil !== 'admin') return erro('Só o administrador pode editar o título e a descrição.');
+  if (!temFuncao(req.usuario, 'demandas.editar')) return erro('O seu perfil de acesso não permite editar o título e a descrição.');
   if (demanda.voalle_protocolo) {
     return erro(`A demanda já foi enviada à Voalle (protocolo ${demanda.voalle_protocolo}): o título e a descrição não podem mais ser editados.`);
   }
@@ -512,12 +512,12 @@ router.post('/:id/reabrir', async (req, res) => {
   voltarComMensagem(req, res, demanda.id, sync && !sync.ok ? 'erro' : 'ok', comVoalle('Demanda reaberta.', sync));
 });
 
-// Exclusão: só administrador e só da própria equipe (a separação entre equipes vale também aqui).
+// Exclusão: só com a função Excluir demandas e só da própria equipe (a separação entre equipes vale também aqui).
 // Move para a lixeira; dá para restaurar ou apagar de vez em Painel > Excluídas (services/lixeira.js).
 router.post('/:id/excluir', async (req, res) => {
   const demanda = await carregar(req, res, { atender: true });
   if (!demanda) return;
-  if (req.usuario.perfil !== 'admin') return negar(res);
+  if (!temFuncao(req.usuario, 'demandas.excluir')) return negar(res);
 
   const motivo = texto(req.body.motivo);
   if (!motivo) return voltarComMensagem(req, res, demanda.id, 'erro', 'Informe o motivo da exclusão.');

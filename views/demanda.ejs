@@ -4,9 +4,9 @@
    const perguntarIntegracao = equipeVe && voalleAtiva && !demanda.voalle_protocolo;
    // Menu "⋯" dos dados: alterar solicitante (quem já tem) e excluir (admin)
    const podeAlterarSol = equipeVe && !demanda.sem_solicitante;
-   const podeExcluir = equipeVe && usuario.perfil === 'admin';
+   const podeExcluir = equipeVe && temFuncao(usuario, 'demandas.excluir');
    // Editar título e descrição: admin da equipe, enquanto a demanda não foi para a Voalle
-   const podeEditar = equipeVe && usuario.perfil === 'admin' && !demanda.voalle_protocolo;
+   const podeEditar = equipeVe && temFuncao(usuario, 'demandas.editar') && !demanda.voalle_protocolo;
    const podeReenviar = equipeVe && voalleAtiva && !!demanda.voalle_protocolo;
    // Triagem salva no sistema, mas não concluída na Voalle (erro guardado): ao concluir, a tela avisa
    const triagemErro = equipeVe && !!demanda.triagem_voalle_erro; %>

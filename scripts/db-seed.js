@@ -86,7 +86,8 @@ const CATEGORIAS_EXEMPLO = [['Geral', 'Outros']];
       );
     }
 
-    // Administrador inicial: só é criado na PRIMEIRA instalação, quando ainda não existe nenhum admin.
+    // Administrador inicial: só é criado na PRIMEIRA instalação, quando ainda não existe nenhum admin
+    // (coluna usuarios.perfil, mantida a partir do perfil de acesso). Recebe o perfil de acesso Administrador.
     // Depois disso os administradores são gerenciados em Cadastros > Usuários (o .env não recria ninguém).
     const { rows: admins } = await client.query(
       "SELECT count(*)::int AS n FROM usuarios WHERE perfil = 'admin' AND excluido_em IS NULL"
@@ -100,8 +101,8 @@ const CATEGORIAS_EXEMPLO = [['Geral', 'Outros']];
       const { rows: equipe } = await client.query("SELECT id FROM equipes WHERE nome = 'Sistemas (T.I)'");
       const cpf = (process.env.ADMIN_CPF || '').replace(/\D/g, '') || null;
       await client.query(
-        `INSERT INTO usuarios (nome, email, senha_hash, perfil, setor_id, equipe_id, cpf)
-         VALUES ($1, $2, $3, 'admin', $4, $5, $6) ON CONFLICT (email) DO NOTHING`,
+        `INSERT INTO usuarios (nome, email, senha_hash, perfil, perfil_id, setor_id, equipe_id, cpf)
+         VALUES ($1, $2, $3, 'admin', (SELECT id FROM perfis_acesso WHERE chave = 'admin'), $4, $5, $6) ON CONFLICT (email) DO NOTHING`,
         [process.env.ADMIN_NOME || 'Administrador', email, await bcrypt.hash(senha, 10), setor[0] ? setor[0].id : null, equipe[0] ? equipe[0].id : null, cpf]
       );
       msgAdmin = `Administrador inicial criado: ${email}`;
