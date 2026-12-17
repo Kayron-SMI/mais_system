@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **17/12/2026** · Versão **1.59.1**
+> Última atualização: **17/12/2026** · Versão **1.59.2**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -1557,6 +1557,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 17/12/2026 | 1.59.2 | **Correção visual:** rádio e caixa de marcar não recebem mais o anel de foco dos campos de texto (o rádio ficava deformado ao ser marcado, ex.: *Tipo de abertura* em Abrir chamado) nem são espremidos ao lado de textos longos; no foco pelo teclado ficam com o anel de 2px. |
 | 17/12/2026 | 1.59.1 | **Menu lateral:** *Dashboards* passou para logo abaixo de *Demandas da equipe* (antes de *Organização pessoal*). |
 | 17/12/2026 | 1.59.0 | **Filtros na hora, lista no estilo Voalle e notificações ao vivo.** Não existe mais botão *Filtrar* (nem *Aplicar* no período): toda escolha de filtro aplica na hora; nas listas e nos Dashboards o resultado é trocado sem recarregar a página. *Demandas da equipe* ganha a barra **Pesquisar** + **Filtros** (modal com equipe, responsável, status e período) + **Atualizar**, as **etiquetas** dos filtros ativos com X e *Limpar filtros*, e a tabela nova (Nº/protocolo, Solicitação, Solicitante, **Responsável / Equipe** com a equipe atual da demanda, Prazo, Status, Ações), também em *Meus chamados*. **Notificações novas** aparecem sozinhas (aviso no canto com *Abrir*, contador, título da aba e menu do sino) sem recarregar a página nem mexer no que está sendo digitado. Menu lateral um pouco mais largo e sem cortar nomes (*Demandas da equipe* aparece inteiro). |
 | 17/12/2026 | 1.58.0 | **Transferência, Demandas da equipe e supervisor integrante.** Nova opção **Transferência** no *Novo andamento*: leva a demanda para outra equipe que recebe chamados e/ou para uma pessoa que atende nela, com motivo obrigatório; pode quem atende e o **supervisor** da equipe que recebeu (botão *Transferir demanda* no cartão *Acompanhamento*). Categoria de outra equipe é limpa (a equipe nova refaz a triagem); evento e notificações novos; relato *TRANSFERÊNCIA* na Voalle. O menu *Demandas* passa a se chamar **Demandas da equipe**; a tela *Todas as demandas* e o submenu dela saíram: quem tem *Ver todas as demandas* usa *Demandas da equipe*, com todos os filtros e o filtro **Equipe** com *Todas as equipes*, e quem tem *Dashboards de todas as equipes* usa o item **Dashboards** (endereços antigos redirecionam). Quem **supervisiona** uma equipe passa a ser **integrante** dela automaticamente (a atualização inclui os supervisores atuais) e não pode ser tirado dos integrantes enquanto supervisiona. |

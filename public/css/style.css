@@ -319,7 +319,10 @@ input:hover, select:hover, textarea:hover { border-color: var(--texto); }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primaria); box-shadow: 0 0 0 3px var(--primaria-clara), 0 0 0 1px var(--primaria); transition-duration: 140ms; }
 :focus-visible { outline: 2px solid var(--primaria); outline-offset: 2px; }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; }
-input[type=checkbox], input[type=radio] { width: 18px; height: 18px; display: inline-block; margin: 0; accent-color: var(--primaria); }
+input[type=checkbox], input[type=radio] { flex: none; width: 18px; height: 18px; display: inline-block; margin: 0; accent-color: var(--primaria); }
+/* Caixa e rádio não usam o anel dos campos de texto (deformava o rádio ao marcar): só o anel de 2px no foco pelo teclado */
+input[type=checkbox]:focus, input[type=radio]:focus { border-color: initial; box-shadow: none; }
+input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2px solid var(--primaria); outline-offset: 2px; }
 input[readonly], textarea[readonly] { background: var(--superficie-2); }
 textarea { resize: vertical; }
 fieldset { border: 1px solid var(--divisor); border-radius: var(--raio); margin: 0 0 1rem; padding: .9rem 1rem; }
