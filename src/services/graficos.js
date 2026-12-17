@@ -73,7 +73,7 @@ function barraTopo(x, y, w, h, r = 4) {
 }
 
 // Colunas empilhadas: series de baixo para cima
-function colunas(dados, series, titulo) {
+function colunas(dados, series, titulo, unidade = 'entregue(s)') {
   const totais = dados.map((d) => series.reduce((a, s) => a + d[s.chave], 0));
   const { topo, passo } = escala(Math.max(0, ...totais));
   const rotulos = dados.map((d) => d.rotulo);
@@ -95,7 +95,7 @@ function colunas(dados, series, titulo) {
       base = top;
     });
   });
-  const tips = dados.map((d, i) => `${d.rotulo} · ${totais[i]} entregue(s)|${series.map((s) => `${s.classe}:${s.nome}: ${d[s.chave]}`).join('|')}`);
+  const tips = dados.map((d, i) => `${d.rotulo} · ${totais[i]} ${unidade}|${series.map((s) => `${s.classe}:${s.nome}: ${d[s.chave]}`).join('|')}`);
   return `${svg}${faixasHover(rotulos, f.faixa, f.cx, tips)}</svg>`;
 }
 

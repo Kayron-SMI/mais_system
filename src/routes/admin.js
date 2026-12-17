@@ -16,7 +16,7 @@ const voalleFluxo = require('../services/voalle-fluxo');
 const saude = require('../services/saude');
 const backup = require('../services/backup');
 const manutencao = require('../services/manutencao');
-const { PERFIS, inteiro, texto, cpfValido } = require('../helpers');
+const { PERFIS, FUNCOES, inteiro, texto, cpfValido } = require('../helpers');
 
 const router = express.Router();
 router.use(exigirAdmin);
@@ -82,7 +82,7 @@ router.get('/usuarios', async (req, res) => {
     `SELECT x.*, u.nome AS excluido_por_nome FROM usuarios_excluidos x LEFT JOIN usuarios u ON u.id = x.excluido_por
       ORDER BY x.excluido_em DESC LIMIT 50`
   );
-  res.render('admin/usuarios', { titulo: 'Cadastros – Usuários', usuarios, setores, equipes, perfis: PERFIS, semCpf, excluidos, lixeiraUsuarios });
+  res.render('admin/usuarios', { titulo: 'Cadastros – Usuários', usuarios, setores, equipes, perfis: PERFIS, funcoes: FUNCOES, semCpf, excluidos, lixeiraUsuarios });
 });
 
 async function lerUsuario(body) {
@@ -94,6 +94,8 @@ async function lerUsuario(body) {
     setorId: inteiro(body.setor_id),
     equipeId: inteiro(body.equipe_id),
     senha: body.senha || '',
+    // Funções liberadas: só as do catálogo (helpers.FUNCOES)
+    funcoes: [].concat(body.funcoes || []).filter((f) => Object.prototype.hasOwnProperty.call(FUNCOES, f)),
   };
   if (!u.nome) throw validacao('Informe o nome.');
   if (!EMAIL_RE.test(u.email)) throw validacao('E-mail inválido.');
@@ -114,8 +116,8 @@ router.post('/usuarios', (req, res) => salvar(req, res, '/admin/usuarios', 'Usu�
   const u = await lerUsuario(req.body);
   if (!u.senha) throw validacao('Informe a senha inicial.');
   await db.query(
-    'INSERT INTO usuarios (nome, email, cpf, perfil, setor_id, equipe_id, senha_hash) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-    [u.nome, u.email, u.cpf, u.perfil, u.setorId, u.equipeId, await bcrypt.hash(u.senha, 10)]
+    'INSERT INTO usuarios (nome, email, cpf, perfil, setor_id, equipe_id, senha_hash, funcoes) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+    [u.nome, u.email, u.cpf, u.perfil, u.setorId, u.equipeId, await bcrypt.hash(u.senha, 10), u.funcoes]
   );
 }));
 
@@ -134,6 +136,10 @@ router.post('/usuarios/:id', (req, res) => salvar(req, res, '/admin/usuarios', '
       WHERE id = $8 AND excluido_em IS NULL`,
     [u.nome, u.email, u.perfil, u.setorId, u.equipeId, ativo, u.cpf, id]
   );
+  // As funções só mudam quando a linha da tela as enviou (marcador funcoes_enviadas)
+  if (req.body.funcoes_enviadas === '1') {
+    await db.query('UPDATE usuarios SET funcoes = $1 WHERE id = $2 AND excluido_em IS NULL', [u.funcoes, id]);
+  }
   if (u.senha) {
     await db.query('UPDATE usuarios SET senha_hash = $1 WHERE id = $2 AND excluido_em IS NULL', [await bcrypt.hash(u.senha, 10), id]);
   }

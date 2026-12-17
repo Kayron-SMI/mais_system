@@ -6,7 +6,7 @@ const PgSession = require('connect-pg-simple')(session);
 const { pool } = require('./db');
 const helpers = require('./helpers');
 const voalle = require('./services/voalle');
-const { carregarUsuario, exigirLogin } = require('./middleware/auth');
+const { carregarUsuario, exigirLogin, exigirFuncao } = require('./middleware/auth');
 const csrf = require('./middleware/csrf');
 const { receberImagens } = require('./services/anexos');
 const { contarNaoLidas, listar: listarNotificacoes } = require('./services/notificacoes');
@@ -90,6 +90,9 @@ app.use('/admin', exigirLogin, require('./routes/admin'));
 app.use('/notificacoes', exigirLogin, require('./routes/notificacoes'));
 app.use('/organizacao', exigirLogin, require('./routes/organizacao'));
 app.use('/anexos', exigirLogin, require('./routes/anexos'));
+app.use('/formularios', exigirLogin, exigirFuncao('formularios'), require('./routes/formularios'));
+// Formulário público (link /f/<token>): sem login, a menos que o formulário exija
+app.use('/f', require('./routes/formulario-publico'));
 
 app.get('/', exigirLogin, (req, res) => {
   res.redirect(helpers.ehEquipe(req.usuario) ? '/painel' : '/demandas/minhas');

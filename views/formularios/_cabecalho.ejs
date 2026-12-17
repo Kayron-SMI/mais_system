@@ -1,0 +1,24 @@
+<%# Cabeçalho das telas de um formulário: título, situação, link público e as abas do próprio formulário %>
+<div class="form-cabecalho">
+  <a class="botao-texto" href="/formularios"><span class="material-symbols-outlined">arrow_back</span>Formulários</a>
+  <div class="titulo-acao">
+    <h1><span class="material-symbols-outlined">assignment</span> <span data-titulo-cabecalho><%= f.titulo %></span></h1>
+    <div class="form-cabecalho-acoes">
+      <% if (f.aceitando) { %>
+        <span class="selo selo-ok"><span class="material-symbols-outlined">check_circle</span>Aceitando respostas</span>
+      <% } else { %>
+        <span class="selo selo-atencao"><span class="material-symbols-outlined">block</span>Não aceita respostas</span>
+      <% } %>
+      <span class="selo"><span class="material-symbols-outlined"><%= f.exige_login ? 'lock' : 'public' %></span><%= f.exige_login ? 'Exige login' : 'Anônimo, sem login' %></span>
+      <button type="button" class="botao secundario" data-copiar="<%= link %>"><span class="material-symbols-outlined">link</span>Copiar link</button>
+      <a class="botao secundario" href="<%= link %>" target="_blank" rel="noopener"><span class="material-symbols-outlined">open_in_new</span>Abrir</a>
+    </div>
+  </div>
+  <% if (!f.sou_dono) { %><p class="dica">Compartilhado com você por <strong><%= f.dono_nome %></strong>.</p><% } %>
+  <nav class="abas" aria-label="Partes do formulário">
+    <a href="/formularios/<%= f.id %>" class="<%= aba === 'perguntas' ? 'ativo' : '' %>" <%- aba === 'perguntas' ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined">edit_note</span>Perguntas</a>
+    <a href="/formularios/<%= f.id %>/respostas" class="<%= aba === 'respostas' ? 'ativo' : '' %>" <%- aba === 'respostas' ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined">inbox</span>Respostas <span class="chip"><%= qtdRespostas %></span></a>
+    <a href="/formularios/<%= f.id %>/resumo" class="<%= aba === 'resumo' ? 'ativo' : '' %>" <%- aba === 'resumo' ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined">monitoring</span>Resumo</a>
+    <a href="/formularios/<%= f.id %>/configuracoes" class="<%= aba === 'configuracoes' ? 'ativo' : '' %>" <%- aba === 'configuracoes' ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined">settings</span>Configurações</a>
+  </nav>
+</div>

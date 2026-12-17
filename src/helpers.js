@@ -134,10 +134,19 @@ function texto(valor) {
   return typeof valor === 'string' ? valor.trim() : '';
 }
 
+// Funções liberadas por usuário (Administração > Usuários). Para criar uma nova: acrescente aqui e proteja
+// as rotas com exigirFuncao('chave') (src/middleware/auth.js). Quem não tem a função não vê o item no menu.
+const FUNCOES = {
+  formularios: { rotulo: 'Formulários', icone: 'assignment', descricao: 'Criar formulários com link público, ver as respostas e o resumo' },
+};
+function temFuncao(usuario, chave) {
+  return !!usuario && Array.isArray(usuario.funcoes) && usuario.funcoes.includes(chave);
+}
+
 // Versão do sistema (package.json), mostrada no rodapé do menu lateral
 const VERSAO_SISTEMA = require('../package.json').version;
 
 module.exports = {
-  VERSAO_SISTEMA, PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
+  VERSAO_SISTEMA, FUNCOES, temFuncao, PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
   ehEquipe, podeAtender, cpfValido, fmtCpf, fmtData, fmtDataHora, hoje, prazoVencido, triagemFeita, inteiro, texto,
 };

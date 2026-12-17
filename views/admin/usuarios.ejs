@@ -50,6 +50,13 @@
         <% setores.filter(function (s) { return s.ativo; }).forEach(function (s) { %><option value="<%= s.id %>"><%= s.nome %></option><% }) %>
       </select>
     </label>
+    <fieldset class="funcoes-campo">
+      <legend>Funções liberadas</legend>
+      <% Object.entries(funcoes).forEach(function ([chave, f]) { %>
+        <label class="check"><input type="checkbox" name="funcoes" value="<%= chave %>"> <span class="material-symbols-outlined"><%= f.icone %></span><%= f.rotulo %></label>
+      <% }) %>
+      <small>Funções extras, além do que o perfil já dá. Só quem tem a função marcada vê o item no menu.</small>
+    </fieldset>
     <div class="grade-form-acao">
       <button class="botao"><span class="material-symbols-outlined">person_add</span>Criar usuário</button>
     </div>
@@ -60,7 +67,7 @@
   <h2>Usuários</h2>
   <div class="tabela-rolagem">
   <table class="tabela tabela-edicao">
-    <thead><tr><th>Nome</th><th>E-mail</th><th>CPF</th><th>Perfil</th><th>Equipe que atende</th><th>Setor</th><th>Nova senha</th><th>Ativo</th><th></th></tr></thead>
+    <thead><tr><th>Nome</th><th>E-mail</th><th>CPF</th><th>Perfil</th><th>Equipe que atende</th><th>Setor</th><th>Nova senha</th><th>Funções</th><th>Ativo</th><th></th></tr></thead>
     <tbody>
     <% usuarios.forEach(function (u) { const f = 'u' + u.id; %>
       <tr class="<%= u.ativo ? '' : 'inativo' %>">
@@ -88,6 +95,12 @@
           </select>
         </td>
         <td><input form="<%= f %>" name="senha" type="password" minlength="8" placeholder="manter"></td>
+        <td>
+          <input form="<%= f %>" type="hidden" name="funcoes_enviadas" value="1">
+          <% Object.entries(funcoes).forEach(function ([chave, fn]) { %>
+            <label class="check funcao-linha" title="<%= fn.descricao %>"><input form="<%= f %>" type="checkbox" name="funcoes" value="<%= chave %>" <%= (u.funcoes || []).includes(chave) ? 'checked' : '' %>> <%= fn.rotulo %></label>
+          <% }) %>
+        </td>
         <td><input form="<%= f %>" name="ativo" type="checkbox" <%= u.ativo ? 'checked' : '' %>></td>
         <td>
           <div class="acoes-linha">

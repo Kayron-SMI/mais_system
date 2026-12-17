@@ -1,0 +1,116 @@
+<%- include('partials/header') %>
+<%
+  const v = function (id) { return valores['c_' + id]; };
+  const marcado = function (id, opcao) { return [].concat(v(id) || []).map(String).includes(String(opcao)); };
+  const img = function (id) { return '/f/' + f.token + '/img/' + id; };
+%>
+<% if (situacao === 'inexistente') { %>
+  <section class="cartao form-publico-aviso">
+    <span class="material-symbols-outlined">link_off</span>
+    <h1>Formulário não encontrado</h1>
+    <p>O link pode estar errado ou ter sido trocado. Peça o link novo a quem enviou.</p>
+  </section>
+<% } else { %>
+  <% if (f.banner_id) { %><img class="form-banner form-banner-publico" src="<%= img(f.banner_id) %>" alt=""><% } %>
+  <section class="cartao form-publico-topo">
+    <h1><%= f.titulo %></h1>
+    <% if (f.descricao) { %><p class="form-texto"><%= f.descricao %></p><% } %>
+    <% if (situacao === 'aberto') { %>
+      <p class="dica">
+        <% if (f.exige_login && respondente) { %>
+          <span class="material-symbols-outlined icone-texto">person</span> Respondendo como <strong><%= respondente.nome %></strong> (<%= respondente.email %>). Quem criou o formulário vê o seu nome.
+        <% } else { %>
+          <span class="material-symbols-outlined icone-texto">visibility_off</span> Resposta anônima: o sistema não guarda o seu nome nem o seu login.
+        <% } %>
+        <% if (f.campos.some(function (c) { return c.obrigatorio; })) { %><br><span class="obrigatorio">*</span> Indica uma pergunta obrigatória.<% } %>
+      </p>
+    <% } %>
+  </section>
+
+  <% if (situacao === 'encerrado') { %>
+    <section class="cartao form-publico-aviso">
+      <span class="material-symbols-outlined">block</span>
+      <h2>Este formulário não está aceitando respostas</h2>
+      <p>Fale com quem enviou o link se achar que é um engano.</p>
+    </section>
+  <% } else if (situacao === 'respondido') { %>
+    <section class="cartao form-publico-aviso">
+      <span class="material-symbols-outlined">task_alt</span>
+      <h2>Você já respondeu este formulário</h2>
+      <p>Este formulário aceita uma resposta por pessoa.</p>
+    </section>
+  <% } else if (situacao === 'enviado') { %>
+    <section class="cartao form-publico-aviso ok">
+      <span class="material-symbols-outlined">check_circle</span>
+      <h2>Resposta enviada</h2>
+      <p class="form-texto"><%= f.mensagem_final || 'Obrigado por responder!' %></p>
+      <% if (locals.podeOutra) { %><a class="botao secundario" href="/f/<%= f.token %>"><span class="material-symbols-outlined">add</span>Enviar outra resposta</a><% } %>
+    </section>
+  <% } else { %>
+    <form method="post" action="/f/<%= f.token %>" class="form-publico" novalidate>
+      <%- include('partials/csrf') %>
+      <% if (locals.erroGeral) { %><div class="aviso erro" role="alert"><span class="material-symbols-outlined">error</span><span><%= erroGeral %></span></div><% } %>
+      <div class="campo-isca" aria-hidden="true"><label>Não preencha este campo <input name="site" tabindex="-1" autocomplete="off"></label></div>
+      <% f.campos.forEach(function (c) { const erro = erros[c.id]; const nome = 'c_' + c.id; const idErro = 'erro-' + c.id; %>
+        <% if (c.tipo === 'secao') { %>
+          <section class="cartao form-secao">
+            <% if (c.titulo) { %><h2><%= c.titulo %></h2><% } %>
+            <% if (c.descricao) { %><p class="form-texto"><%= c.descricao %></p><% } %>
+          </section>
+        <% } else if (c.tipo === 'imagem') { %>
+          <% if (c.imagemId) { %>
+          <figure class="cartao form-figura">
+            <% if (c.titulo) { %><figcaption><strong><%= c.titulo %></strong><% if (c.descricao) { %><br><span class="form-texto"><%= c.descricao %></span><% } %></figcaption><% } %>
+            <img class="form-imagem" src="<%= img(c.imagemId) %>" alt="<%= c.titulo || c.descricao || 'Imagem do formulário' %>">
+          </figure>
+          <% } %>
+        <% } else { %>
+          <fieldset class="cartao form-pergunta<%= erro ? ' com-erro' : '' %>" <%- erro ? 'aria-describedby="' + idErro + '"' : '' %>>
+            <legend><%= c.titulo || 'Pergunta sem título' %><% if (c.obrigatorio) { %> <span class="obrigatorio" aria-label="obrigatória">*</span><% } %></legend>
+            <% if (c.descricao) { %><p class="form-texto dica"><%= c.descricao %></p><% } %>
+            <% if (c.tipo === 'curta') { %>
+              <input name="<%= nome %>" value="<%= v(c.id) || '' %>" maxlength="500" aria-label="<%= c.titulo %>" <%= c.obrigatorio ? 'required' : '' %>>
+            <% } else if (c.tipo === 'paragrafo') { %>
+              <textarea name="<%= nome %>" rows="4" maxlength="5000" aria-label="<%= c.titulo %>" <%= c.obrigatorio ? 'required' : '' %>><%= v(c.id) || '' %></textarea>
+            <% } else if (c.tipo === 'numero') { %>
+              <input name="<%= nome %>" value="<%= v(c.id) || '' %>" inputmode="decimal" aria-label="<%= c.titulo %>" <%= c.obrigatorio ? 'required' : '' %>>
+            <% } else if (c.tipo === 'email') { %>
+              <input type="email" name="<%= nome %>" value="<%= v(c.id) || '' %>" maxlength="200" autocomplete="email" aria-label="<%= c.titulo %>" <%= c.obrigatorio ? 'required' : '' %>>
+            <% } else if (c.tipo === 'data') { %>
+              <input type="date" name="<%= nome %>" value="<%= v(c.id) || '' %>" aria-label="<%= c.titulo %>" <%= c.obrigatorio ? 'required' : '' %>>
+            <% } else if (c.tipo === 'hora') { %>
+              <input type="time" name="<%= nome %>" value="<%= v(c.id) || '' %>" aria-label="<%= c.titulo %>" <%= c.obrigatorio ? 'required' : '' %>>
+            <% } else if (c.tipo === 'lista') { %>
+              <select name="<%= nome %>" aria-label="<%= c.titulo %>" <%= c.obrigatorio ? 'required' : '' %>>
+                <option value="">Escolha</option>
+                <% c.opcoes.forEach(function (o) { %><option <%= v(c.id) === o ? 'selected' : '' %>><%= o %></option><% }) %>
+              </select>
+            <% } else if (c.tipo === 'multipla' || c.tipo === 'caixas') { %>
+              <div class="form-opcoes">
+                <% c.opcoes.forEach(function (o) { %>
+                  <label class="check"><input type="<%= c.tipo === 'multipla' ? 'radio' : 'checkbox' %>" name="<%= nome %>" value="<%= o %>" <%= marcado(c.id, o) ? 'checked' : '' %>> <%= o %></label>
+                <% }) %>
+              </div>
+            <% } else if (c.tipo === 'escala') { %>
+              <div class="form-escala">
+                <% if (c.rotuloMin) { %><span class="form-escala-rotulo"><%= c.rotuloMin %></span><% } %>
+                <div class="form-escala-valores">
+                  <% for (let n = c.min; n <= c.max; n++) { %>
+                    <label><span><%= n %></span><input type="radio" name="<%= nome %>" value="<%= n %>" <%= String(v(c.id)) === String(n) ? 'checked' : '' %> aria-label="<%= n %><%= n === c.min && c.rotuloMin ? ' – ' + c.rotuloMin : '' %><%= n === c.max && c.rotuloMax ? ' – ' + c.rotuloMax : '' %>"></label>
+                  <% } %>
+                </div>
+                <% if (c.rotuloMax) { %><span class="form-escala-rotulo"><%= c.rotuloMax %></span><% } %>
+              </div>
+            <% } %>
+            <% if (erro) { %><p class="form-erro" id="<%= idErro %>"><span class="material-symbols-outlined">error</span><%= erro %></p><% } %>
+          </fieldset>
+        <% } %>
+      <% }) %>
+      <div class="form-enviar">
+        <button class="botao"><span class="material-symbols-outlined">send</span>Enviar</button>
+      </div>
+    </form>
+  <% } %>
+<% } %>
+<p class="form-rodape dica">Mais System · Mais Internet</p>
+<%- include('partials/footer') %>

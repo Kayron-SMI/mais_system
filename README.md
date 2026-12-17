@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **07/12/2026** · Versão **1.41.1**
+> Última atualização: **17/12/2026** · Versão **1.42.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -12,6 +12,7 @@ Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipe
 - todos têm uma **central de notificações** (sino no topo) com tudo o que aconteceu nas suas demandas, inclusive **avisos de prazo** perto do vencimento;
 - cada atendente organiza as demandas de que é responsável no seu **Kanban** individual, e a equipe acompanha as entregas em **Dashboards**;
 - cada pessoa tem a sua **Organização pessoal**: um quadro privado estilo Trello, com listas e cartões livres;
+- quem tem a função liberada cria **Formulários** (estilo Google Formulários), com link para responder sem login, respostas e resumo;
 - a navegação é por um **menu lateral** com submenus;
 - o solicitante acompanha tudo até a conclusão e recebe avisos por e-mail;
 - **toda demanda abre um protocolo na Voalle automaticamente**, só com título e descrição. A triagem categoriza a solicitação (matriz da categoria), tudo o que acontece depois vira **relato**, e a conclusão **encerra** a solicitação na Voalle.
@@ -97,10 +98,12 @@ Comentários podem ser trocados a qualquer momento pelos dois lados, e cada come
 | **Excluir demanda** (só da própria equipe, com motivo e confirmação) | | | ✔ |
 | **Excluir usuário** (vai para a lixeira de usuários; restaurar ou excluir do histórico) | | | ✔ |
 | Ver as **demandas excluídas** da própria equipe (Demandas > Excluídas) | | ✔ | ✔ |
+| **Formulários** (criar, ver respostas e resumo dos próprios e dos compartilhados) | ☐ | ☐ | ☐ |
 | Restaurar / excluir definitivamente demandas da lixeira | | | ✔ |
 | Ver demandas de **outra** equipe | | ✘ | ✘ |
 
 - "(equipe)" = só nas demandas da equipe a que o usuário pertence.
+- ☐ = **função liberada por usuário**, em qualquer perfil: o admin marca no cadastro (*Administração > Usuários*, coluna *Funções*). Sem a função marcada, a pessoa não vê o item no menu e as rotas respondem "Acesso negado" (seção 3.10).
 - O perfil mostra **nome e setor** no topo da tela (ex.: *Bruna – Comercial*), e a barra do topo mostra o **nome da equipe** (o menu lateral mostra só *Demandas*; seção 3.1).
 - Um usuário desativado, ou cuja equipe foi desativada, perde o acesso ao atendimento na próxima ação.
 - Quem tenta abrir uma demanda que não é sua nem da sua equipe recebe "Acesso negado".
@@ -122,6 +125,8 @@ Comentários podem ser trocados a qualquer momento pelos dois lados, e cada come
 | **Organização pessoal** | `/organizacao` | Todos | Quadro **privado** estilo Trello: listas e cartões livres, arrastar entre listas, cores, etiquetas, datas, checklist, membros, comentários e itens arquivados (seção 3.5). |
 | **Notificações** | `/notificacoes` (e o sino no topo) | Todos | Lista de notificações com **Ir para a demanda**, marcar como lida, excluir, *Marcar todas como lidas*, *Excluir lidas* e *Excluir todas* (seção 5.3). |
 | **Demandas > Excluídas** | `/painel/excluidas` | Atendente/Admin | Lixeira e excluídas definitivamente da equipe. O atendente só consulta; o admin restaura, exclui definitivamente e remove registros (seção 4.6). |
+| **Formulários** | `/formularios` | Quem tem a função liberada | Formulários estilo Google Formulários: editor com arrastar, link público, respostas, resumo e configurações (seção 3.10). |
+| **Responder formulário** | `/f/<código>` | Qualquer pessoa com o link (ou só quem tem login, se o formulário exigir) | Página do formulário, sem o menu do sistema (seção 3.10). |
 | **Administração** | `/admin/...` | Admin | Uma tela para cada submenu do menu lateral: **cadastros** (Usuários, com a lixeira de usuários; Equipes, com a abertura automática na Voalle; Setores; Categorias; Tipos de andamento, com a **etapa do Kanban**), **Servidor** (seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9). |
 
 ### 3.1 Menu lateral e navegação
@@ -136,6 +141,7 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 | **Demandas** | Atendente/Admin | Lista da equipe, **Kanban**, Excluídas |
 | **Organização pessoal** | Todos | – (fica logo abaixo de *Demandas*; quem não tem *Demandas* vê logo abaixo de *Meus chamados*) |
 | **Dashboards** | Atendente/Admin | – (agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
+| **Formulários** | Quem tem a função liberada no cadastro | – (as abas Perguntas, Respostas, Resumo e Configurações ficam dentro de cada formulário) |
 | **Administração** | Admin | Usuários, Equipes, Setores, Categorias, Tipos de andamento, **Servidor** (saúde e alertas; seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9) |
 | Notificações (com o nº de não lidas) | Todos | – |
 | Minha conta | Todos | – |
@@ -342,6 +348,36 @@ Os comandos já vêm com a **pasta do projeto no servidor** configurada.
 | Lembrar os administradores | ligado | Desligado, ninguém recebe o lembrete |
 | Intervalo do lembrete | 30 dias (1 a 365) | Tempo entre um *Ignorar* e o próximo aviso. Mudar o intervalo vale a partir do último *Ignorar* de cada admin |
 | Pasta do projeto no servidor | `/home/sistema/mais_system` | Usada no `cd` dos comandos. Só aceita caminho do Linux sem espaços nem caracteres especiais |
+
+### 3.10 Formulários (função liberada por usuário)
+Endereço: `/formularios` (menu *Formulários*). Código: [src/routes/formularios.js](src/routes/formularios.js), [src/routes/formulario-publico.js](src/routes/formulario-publico.js), [src/services/formularios.js](src/services/formularios.js) e [public/js/formulario-editor.js](public/js/formulario-editor.js).
+
+**Quem usa:** só quem tem a função **Formulários** marcada no cadastro (*Administração > Usuários*, coluna *Funções*), em qualquer perfil. Cada pessoa vê **só os formulários que criou** e os que foram **compartilhados com ela**. Nem o admin vê os formulários dos outros.
+
+**Lista** (`/formularios`): todos os formulários da pessoa, com situação (*Aceitando*/*Encerrado*, *Login*/*Anônimo*), número de respostas, última resposta e atalhos (Editar, Respostas, Resumo, **Copiar link**). Botão **Novo formulário** cria um com uma pergunta de exemplo e abre o editor. Podem ser criados quantos formulários forem necessários.
+
+Cada formulário tem quatro **abas** (partes do mesmo formulário, como no Google Formulários), com **Copiar link** e **Abrir** sempre no topo:
+
+| Aba | O que tem |
+|---|---|
+| **Perguntas** | Editor: **banner** (imagem larga no topo), título, descrição e as perguntas. Cada pergunta tem título, descrição opcional, tipo, **Obrigatória**, mover para cima/baixo, **Duplicar** e **Excluir**. A ordem muda **arrastando pela alça** ⠿ ou com as **setas do teclado** na alça. Tudo é **salvo sozinho** (o status mostra *Salvando…* / *Salvo às HH:MM*; se a rede falhar, tenta de novo a cada 5 s e avisa antes de sair da página) |
+| **Respostas** | Tabela das respostas (50 por página), **Ver** (todas as respostas de uma pessoa), excluir uma resposta, **Baixar planilha** (CSV para o Excel) e **Excluir todas** (só o dono) |
+| **Resumo** | Indicadores (total, últimos 7 dias, primeira e última resposta), gráfico de **respostas por dia** (30 dias) e um cartão por pergunta: barras com quantidade e % por opção (múltipla escolha, caixas, lista e escala, com média na escala), média/menor/maior (número) e as últimas 10 respostas (texto, e-mail, data, hora). Todo gráfico tem **Ver tabela** |
+| **Configurações** | Aceitando respostas; **Exigir login**; **Uma resposta por pessoa** (só com login); mensagem depois de enviar; link do formulário com **Gerar link novo** (o antigo para de funcionar); **Compartilhar** com outras pessoas que tenham a função; **Duplicar** (sem as respostas); **Excluir** (com respostas e imagens) |
+
+**Tipos de pergunta:** resposta curta (até 500 caracteres), parágrafo (até 5.000), múltipla escolha, caixas de seleção, lista suspensa (até 50 opções), escala linear (0 ou 1 até 2–10, com rótulos nas pontas), número (aceita vírgula), e-mail, data e hora. Também há dois blocos sem resposta: **Título e descrição** (separa seções) e **Imagem**. Imagens (banner e blocos): JPG, PNG, GIF ou WEBP, até `UPLOAD_MAX_MB` (padrão 8 MB), conferidas pelo conteúdo real do arquivo; ficam na pasta das imagens anexadas e entram no backup.
+
+**O link** (`/f/<código>`, botão *Copiar link*) abre o formulário **sem o menu do sistema**, mesmo para quem está logado:
+- **Sem "Exigir login"** (padrão): qualquer pessoa com o link responde, de forma **totalmente anônima**. O sistema **não guarda nome, login nem IP**.
+- **Com "Exigir login":** quem não está logado vai para o login e volta ao formulário. A resposta guarda **quem respondeu** (aparece nas Respostas e na planilha). Com **Uma resposta por pessoa**, quem já respondeu vê "Você já respondeu".
+- Formulário com *Aceitando respostas* desmarcado mostra "não está aceitando respostas".
+- **Validação no servidor:** obrigatórias, opções que existem, faixa da escala, número, e-mail, data e hora. Em erro, a página volta com o que foi digitado e a mensagem em cada pergunta.
+- **Proteção contra envio em massa:** um campo escondido que só robôs preenchem (o envio é descartado) e no máximo 30 respostas por computador a cada 10 minutos em cada formulário.
+- O link funciona para **quem consegue acessar o servidor** do Mais System (hoje, a rede da empresa). Para pessoas de fora, o servidor precisaria ser publicado na internet.
+
+**Compartilhar:** o dono escolhe pessoas que também tenham a função liberada. Elas **editam as perguntas e veem as respostas**. Só o dono compartilha, gera link novo, exclui todas as respostas e exclui o formulário. Se a pessoa perder a função no cadastro, perde o acesso (o formulário e o link continuam funcionando).
+
+**Mudar perguntas com respostas já recebidas:** pode. As respostas ficam guardadas pelo identificador da pergunta; uma pergunta excluída some do resumo e da planilha; uma opção renomeada aparece no resumo como *(opção antiga)* para as respostas que a usaram.
 
 ---
 
@@ -740,7 +776,8 @@ Telas de cadastro do menu **Administração** (só admin), em `/admin/...`. O ad
   - perfil;
   - **equipe que atende** (obrigatória para atendente/admin; solicitante fica sem equipe);
   - setor;
-  - senha (redefinir, ou deixar vazio para manter).
+  - senha (redefinir, ou deixar vazio para manter);
+  - **funções liberadas** (coluna *Funções*; hoje, **Formulários**): funções extras, além do que o perfil dá, marcadas por pessoa. Também aparecem no formulário de novo usuário. Para criar uma função nova no código: catálogo `FUNCOES` em [src/helpers.js](src/helpers.js) e `exigirFuncao('chave')` nas rotas.
 
   O formulário de novo usuário tem rótulo em cada campo, com os obrigatórios marcados com `*` (Nome, **CPF**, E-mail, Senha inicial e Perfil). O CPF é formatado enquanto se digita (000.000.000-00). Se houver usuários ativos **sem CPF**, um aviso no topo da tela lista quem são. Se algum dado não passar na validação (CPF inválido, e-mail ou CPF já cadastrados, equipe faltando para atendente/admin, senha curta), a criação é **barrada** e a mensagem aparece logo acima do formulário, **sem apagar o que foi digitado** (nem a senha): basta corrigir e salvar de novo. Recarregar a página limpa o formulário. O envio é feito por `fetch` (`data-envio-fetch` em [public/js/app.js](public/js/app.js); o servidor responde JSON quando recebe o cabeçalho `x-resposta: json`).
 
@@ -864,6 +901,8 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │   │   ├── voalle.js          # Envio à Voalle (pela triagem) e consulta de status
 │   │   ├── notificacoes.js    # Central de notificações
 │   │   ├── organizacao.js     # Organização pessoal (quadro privado estilo Trello)
+│   │   ├── formularios.js     # Formulários: lista, editor, respostas, resumo, configurações
+│   │   ├── formulario-publico.js # Link público /f/<código>: responder (anônimo ou com login)
 │   │   ├── anexos.js          # Entrega das imagens (com checagem de acesso)
 │   │   └── admin.js           # Administração: cadastros, Servidor e Backup
 │   └── services/
@@ -879,6 +918,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │       ├── dashboards.js      # Métricas dos dashboards
 │       ├── graficos.js        # Gráficos em SVG (linhas e colunas)
 │       ├── organizacao.js     # Listas, cartões, etiquetas, checklist e comentários (sempre do próprio usuário)
+│       ├── formularios.js     # Tipos de pergunta, validação das respostas, acesso (dono/compartilhado) e resumo
 │       ├── voalle.js          # Chamadas à API da Voalle
 │       └── voalle-fluxo.js    # Regras: CPF, descrição, responsável, relatos
 ├── views/                     # Telas EJS (partials/, admin/)
@@ -895,7 +935,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 |---|---|---|
 | `equipes` | Equipes de atendimento (Sistemas (T.I), Marketing...) | `nome`, `ativo`, `voalle_tipo_id`, `voalle_sla_id`, `voalle_local_id` (tipo/SLA alternativos para a abertura na Voalle) |
 | `setores` | Setores da empresa | `nome`, `ativo`, `voalle_abertura_automatica` (padrão TRUE; FALSE = demandas do setor ficam só no sistema) |
-| `usuarios` | Pessoas que usam o sistema | `nome`, `email` (único), `senha_hash`, `cpf` (só dígitos, único), `excluido_em`/`excluido_por` (preenchido = na lixeira de usuários), `email_original`/`cpf_original` (cópia guardada enquanto está na lixeira), `apagado_em` (preenchido = excluído do histórico; só o nome ficou), `perfil` (`solicitante`/`atendente`/`admin`), `equipe_id` (equipe que atende; nulo para solicitante), `setor_id`, `voalle_pessoa_id` (achado pelo CPF), `ativo`, `tema` (`auto`/`claro`/`escuro`), `preferencias` (JSON com as escolhas de tela da pessoa; hoje, do Kanban: ordenação de cada coluna, busca e período), `manutencao_ignorada_em` (último *Ignorar* do lembrete de manutenção; só admin) |
+| `usuarios` | Pessoas que usam o sistema | `nome`, `email` (único), `senha_hash`, `cpf` (só dígitos, único), `excluido_em`/`excluido_por` (preenchido = na lixeira de usuários), `email_original`/`cpf_original` (cópia guardada enquanto está na lixeira), `apagado_em` (preenchido = excluído do histórico; só o nome ficou), `perfil` (`solicitante`/`atendente`/`admin`), `equipe_id` (equipe que atende; nulo para solicitante), `setor_id`, `voalle_pessoa_id` (achado pelo CPF), `ativo`, `tema` (`auto`/`claro`/`escuro`), `preferencias` (JSON com as escolhas de tela da pessoa; hoje, do Kanban: ordenação de cada coluna, busca e período), `manutencao_ignorada_em` (último *Ignorar* do lembrete de manutenção; só admin), `funcoes` (funções liberadas, ex.: `{formularios}`) |
 | `categorias` | Categorias, subcategorias **e itens** (3 níveis) | `nome`, `categoria_pai_id` (vazio = categoria; aponta para a categoria = subcategoria; aponta para a subcategoria = item), `voalle_matriz_codigo`, `voalle_tipo_codigo`, `equipe_id` (nulo = todas as equipes), `ativo`, `excluida_em` (excluída no cadastro: some das listas, o nome fica no histórico) |
 | `tipos_andamento` | Status possíveis | `nome`, `ordem`, `encerra`, `etapa` (coluna do Kanban: `nao_iniciada`/`andamento`/`finalizada`), `ativo` |
 | `demandas` | Os pedidos | `equipe_id` (equipe destino), `voalle_matriz_aplicada`, `voalle_encerrada_em`, `excluida_em` / `excluida_por` / `motivo_exclusao` (preenchidos = na lixeira), `titulo`, `descricao`, `solicitante_id`, `responsavel_id` (nulo = Sem atendente), `categoria_id`, `subcategoria_id`, `item_id` (3º nível), `peso` (1–5), `prazo`, `status_id`, `encerrada`, `triada_em`, `concluida_em`, `criada_em`, `atualizada_em`, `precisa_voalle`, `voalle_protocolo`, `voalle_enviado_em`, `voalle_assignment_id`, `voalle_status_integracao` (`pendente`/`enviado`/`falha`), `kanban_posicao` (ordem do card na coluna do Kanban; vazio = depois dos organizados), `aberta_por` (quem registrou), `solicitante_externo` (nome de quem pediu, quando não é usuário; aí `solicitante_id` é quem registrou), `solicitante_setor_id` (setor informado na abertura; vale no lugar do setor do cadastro), `sem_voalle` (só no sistema), `sem_solicitante` (solicitante ainda não definido; `solicitante_id` guarda só quem registrou) |
@@ -915,6 +955,10 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 | `org_cartao_membros` | Pessoas marcadas no cartão (só informativo) | `cartao_id`, `usuario_id` |
 | `org_checklist` | Itens da checklist do cartão | `cartao_id`, `texto`, `feito`, `posicao` |
 | `org_atividades` | Comentários e atividade automática do cartão | `cartao_id`, `usuario_id`, `tipo` (`comentario`/`atividade`), `texto` |
+| `formularios` | Formulários (seção 3.10) | `dono_id`, `titulo`, `descricao`, `token` (código do link público, único), `campos` (JSON com as perguntas: `id`, `tipo`, `titulo`, `descricao`, `obrigatorio`, `opcoes`, `min`/`max`/`rotuloMin`/`rotuloMax`, `imagemId`), `exige_login`, `uma_resposta`, `aceitando`, `mensagem_final`, `banner_id` |
+| `formulario_imagens` | Banner e blocos de imagem (arquivo no `UPLOAD_DIR`) | `formulario_id`, `arquivo`, `mime`, `tamanho` |
+| `formulario_compartilhamentos` | Com quem o dono compartilhou | `formulario_id`, `usuario_id` |
+| `formulario_respostas` | Respostas | `formulario_id`, `usuario_id` (só com *Exigir login*; anônimo = vazio), `respostas` (JSON: id da pergunta → valor ou lista), `criada_em` |
 | `session` | Sessões de login | (gerida pelo `connect-pg-simple`) |
 
 Tipos de evento aceitos: `abertura`, `triagem`, `assumir`, `andamento`, `comentario`, `apontamento`, `reabertura`, `voalle_envio`, `voalle_falha`, `voalle_status`, `voalle_sync`.
@@ -1207,6 +1251,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
   - gravadas com nome aleatório;
   - entregues com checagem de acesso e cabeçalhos `nosniff` e `Content-Security-Policy`.
 - Notificações: cada usuário só vê, abre e apaga as próprias.
+- **Formulários:** cada pessoa só abre os próprios e os compartilhados com ela (checado em toda rota). O link público usa um código aleatório (`/f/<código>`), pode ser trocado, e as respostas anônimas não guardam usuário nem IP. Envio público com CSRF, campo isca contra robôs e limite por computador. A planilha neutraliza células que começam com `=`, `+`, `-` ou `@` (para o Excel não executar fórmula).
 - Credenciais só no `.env`. Os logs da Voalle mascaram senhas e tokens.
 
 ---
@@ -1254,6 +1299,15 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | POST | `/demandas/:id/excluir` | admin da equipe destino | Move para a lixeira (`motivo` + `confirmacao` = nº da demanda) |
 | GET | `/painel/excluidas` | atendente/admin | Lixeira e excluídas definitivamente da equipe (`/admin/excluidas` redireciona para cá) |
 | GET | `/organizacao` | todos | Organização pessoal (cria as listas iniciais no primeiro acesso) |
+| GET · POST | `/formularios` | função *Formulários* | Lista / cria um formulário novo |
+| GET | `/formularios/:id` · `/respostas` · `/resumo` · `/configuracoes` | função + dono ou compartilhado | Abas do formulário (`/respostas?resposta=<id>&pagina=N`) |
+| GET | `/formularios/:id/respostas.csv` | função + dono ou compartilhado | Planilha das respostas (CSV com `;` e BOM) |
+| POST | `/formularios/:id/salvar` | função + dono ou compartilhado | Salvamento automático do editor (JSON: `titulo`, `descricao`, `campos`; CSRF no cabeçalho) |
+| POST | `/formularios/:id/imagem` · `/banner/remover` | função + dono ou compartilhado | Envia imagem (multipart `imagens`; `banner=1` vira o banner) / tira o banner. Responde JSON |
+| POST | `/formularios/:id/configuracoes` · `/duplicar` · `/respostas/:rid/excluir` | função + dono ou compartilhado | Configurações / cópia / excluir uma resposta |
+| POST | `/formularios/:id/compartilhar` · `/compartilhar/:uid/remover` · `/novo-link` · `/respostas/excluir-todas` · `/excluir` | só o dono | Compartilhamento, link novo, excluir respostas e excluir o formulário |
+| GET · POST | `/f/:token` | público (ou logado, se exigir login) | Formulário para responder / envio da resposta |
+| GET | `/f/:token/enviado` · `/f/:token/img/:id` | público | Confirmação depois de enviar / imagens do formulário |
 | GET | `/organizacao/estado` · `/organizacao/arquivados` · `/organizacao/cartoes/:id` | todos (só os próprios itens) | JSON: quadro, itens arquivados e comentários/atividade de um cartão |
 | POST | `/organizacao/:acao` | todos (só os próprios itens) | Alterações em JSON, com CSRF no cabeçalho `x-csrf-token`. Ações: `lista-criar`, `lista-renomear`, `lista-cor`, `lista-ordem`, `lista-arquivar`, `lista-restaurar`, `lista-excluir`, `cartao-criar`, `cartao-titulo`, `cartao-descricao`, `cartao-cor`, `cartao-datas`, `cartao-concluir`, `cartao-mover`, `cartao-arquivar`, `cartao-restaurar`, `cartao-excluir`, `cartao-etiqueta`, `cartao-membro`, `check-criar`, `check-marcar`, `check-editar`, `check-excluir`, `comentario-criar`, `comentario-excluir`, `etiqueta-criar`, `etiqueta-editar`, `etiqueta-excluir`. Devolve o quadro atualizado; item de outra pessoa = 404 |
 | POST | `/painel/excluidas/:id/restaurar` · `/painel/excluidas/:id/apagar` | admin da equipe | Restaurar / excluir definitivamente |
@@ -1403,6 +1457,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 17/12/2026 | 1.42.0 | **Formulários** (nova função, fora da Administração) e **funções liberadas por usuário**. No cadastro (*Administração > Usuários*), o admin marca por pessoa as funções extras (hoje, *Formulários*); sem a função, o item some do menu e as rotas negam o acesso. *Formulários* (seção 3.10): editor estilo Google Formulários (banner, 10 tipos de pergunta + título e imagem, arrastar pela alça ou setas, duplicar, salvamento automático), link público `/f/<código>` **anônimo** (sem login, sem guardar nome nem IP) ou **com login** (guarda quem respondeu; opção de uma resposta por pessoa), abas **Respostas** (tabela, detalhe, planilha CSV, excluir) e **Resumo** (indicadores, respostas por dia, barras por opção, médias), **Configurações** (aceitar respostas, mensagem final, link novo, compartilhar, duplicar, excluir). Cada pessoa vê só os próprios formulários e os compartilhados com ela. Banco: `usuarios.funcoes`, tabelas `formularios`, `formulario_imagens`, `formulario_compartilhamentos`, `formulario_respostas`. |
 | 07/12/2026 | 1.41.1 | Documentação: novo [docs/MODELO-NOVO-SISTEMA.md](docs/MODELO-NOVO-SISTEMA.md), roteiro para a IA criar sistemas novos (com outras funcionalidades) reaproveitando o padrão do Mais System: Docker, atualizador, backup em .zip e diário, área de Administração (Servidor, Backup, Manutenção), segurança, `npm run check`, README vivo, guias de instalação e operação e as lições aprendidas. |
 | 04/12/2026 | 1.41.0 | **Lembrete de manutenção para os administradores:** nova tela *Administração > Manutenção* (seção 3.9). Quando pendente, o admin vê um **modal com as instruções** logo depois de entrar e uma **faixa** nas telas de Administração até clicar em **Ignorar**; o aviso volta depois do intervalo configurável (padrão 30 dias). Configuração na própria tela: ligar/desligar, intervalo e pasta do projeto no servidor (usada nos comandos). Banco: tabela `configuracoes` e `usuarios.manutencao_ignorada_em`. |
 | 04/12/2026 | 1.40.0 | **Versão no menu:** o rodapé do menu lateral mostra a versão do sistema (`VERSAO_SISTEMA` em `helpers.js`, lida do `package.json`), para conferir depois de cada atualização. Rotina de atualização (OPERACAO-VM seção 2, INSTALACAO G.1) passa a conferir por ela. |

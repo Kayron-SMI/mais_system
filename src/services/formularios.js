@@ -1,0 +1,280 @@
+// Formulários (função liberada por usuário): definição das perguntas, validação das respostas, acesso e resumo.
+// Regras: cada formulário tem um dono; só o dono e as pessoas com quem ele compartilhou (que também tenham
+// a função) veem e editam. Nem o admin vê os formulários de outra pessoa. O link público é /f/<token>.
+const fs = require('fs');
+const crypto = require('crypto');
+const db = require('../db');
+const { caminhoArquivo } = require('./anexos');
+
+const TIPOS = {
+  curta: { rotulo: 'Resposta curta', icone: 'short_text', resposta: true },
+  paragrafo: { rotulo: 'Parágrafo', icone: 'notes', resposta: true },
+  multipla: { rotulo: 'Múltipla escolha', icone: 'radio_button_checked', resposta: true, opcoes: true },
+  caixas: { rotulo: 'Caixas de seleção', icone: 'check_box', resposta: true, opcoes: true },
+  lista: { rotulo: 'Lista suspensa', icone: 'arrow_drop_down_circle', resposta: true, opcoes: true },
+  escala: { rotulo: 'Escala linear', icone: 'linear_scale', resposta: true },
+  numero: { rotulo: 'Número', icone: 'pin', resposta: true },
+  email: { rotulo: 'E-mail', icone: 'alternate_email', resposta: true },
+  data: { rotulo: 'Data', icone: 'event', resposta: true },
+  hora: { rotulo: 'Hora', icone: 'schedule', resposta: true },
+  secao: { rotulo: 'Título e descrição', icone: 'title', resposta: false },
+  imagem: { rotulo: 'Imagem', icone: 'image', resposta: false },
+};
+
+const LIMITES = { campos: 200, opcoes: 50, titulo: 300, descricao: 2000, opcao: 200, curta: 500, paragrafo: 5000 };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const novoToken = () => crypto.randomBytes(12).toString('base64url');
+const novoIdCampo = () => 'c' + crypto.randomBytes(5).toString('hex');
+const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+// Limpa a lista de perguntas recebida do editor. imagensValidas: ids de formulario_imagens deste formulário
+function normalizarCampos(lista, imagensValidas) {
+  const vistos = new Set();
+  const campos = [];
+  for (const bruto of Array.isArray(lista) ? lista.slice(0, LIMITES.campos) : []) {
+    if (!bruto || !TIPOS[bruto.tipo]) continue;
+    let id = /^c[0-9a-f]{10}$/.test(bruto.id) && !vistos.has(bruto.id) ? bruto.id : novoIdCampo();
+    while (vistos.has(id)) id = novoIdCampo();
+    vistos.add(id);
+    const c = { id, tipo: bruto.tipo, titulo: str(bruto.titulo, LIMITES.titulo), descricao: str(bruto.descricao, LIMITES.descricao) };
+    if (TIPOS[c.tipo].resposta) c.obrigatorio = bruto.obrigatorio === true;
+    if (TIPOS[c.tipo].opcoes) {
+      const opcoes = [];
+      for (const o of Array.isArray(bruto.opcoes) ? bruto.opcoes : []) {
+        const t = str(o, LIMITES.opcao);
+        if (t && !opcoes.includes(t)) opcoes.push(t);
+        if (opcoes.length >= LIMITES.opcoes) break;
+      }
+      c.opcoes = opcoes.length ? opcoes : ['Opção 1'];
+    }
+    if (c.tipo === 'escala') {
+      const min = bruto.min === 0 || bruto.min === '0' ? 0 : 1;
+      const max = Math.min(10, Math.max(2, parseInt(bruto.max, 10) || 5));
+      Object.assign(c, { min, max, rotuloMin: str(bruto.rotuloMin, 60), rotuloMax: str(bruto.rotuloMax, 60) });
+    }
+    if (c.tipo === 'imagem') {
+      const img = parseInt(bruto.imagemId, 10);
+      c.imagemId = imagensValidas.includes(img) ? img : null;
+    }
+    campos.push(c);
+  }
+  return campos;
+}
+
+// Lê e valida as respostas enviadas (body do formulário público, campos c_<id>).
+// Devolve { respostas, erros } — erros: { idDoCampo: 'mensagem' }
+function lerRespostas(campos, body) {
+  const respostas = {};
+  const erros = {};
+  for (const c of campos) {
+    if (!TIPOS[c.tipo] || !TIPOS[c.tipo].resposta) continue;
+    const bruto = body[`c_${c.id}`];
+    let valor;
+    if (c.tipo === 'caixas') {
+      valor = [].concat(bruto || []).map((v) => String(v)).filter((v) => c.opcoes.includes(v));
+      valor = [...new Set(valor)];
+      if (!valor.length) valor = null;
+    } else {
+      valor = typeof bruto === 'string' ? bruto.trim() : Array.isArray(bruto) ? String(bruto[0] || '').trim() : '';
+      if (!valor) valor = null;
+    }
+    if (valor === null) {
+      if (c.obrigatorio) erros[c.id] = 'Esta pergunta é obrigatória.';
+      continue;
+    }
+    let erro = null;
+    switch (c.tipo) {
+      case 'curta': if (valor.length > LIMITES.curta) erro = `Use no máximo ${LIMITES.curta} caracteres.`; break;
+      case 'paragrafo': if (valor.length > LIMITES.paragrafo) erro = `Use no máximo ${LIMITES.paragrafo} caracteres.`; break;
+      case 'multipla': case 'lista': if (!c.opcoes.includes(valor)) erro = 'Escolha uma das opções.'; break;
+      case 'escala': {
+        const n = Number(valor);
+        if (!Number.isInteger(n) || n < c.min || n > c.max) erro = `Escolha um valor de ${c.min} a ${c.max}.`;
+        else valor = n;
+        break;
+      }
+      case 'numero': {
+        const n = Number(valor.replace(',', '.'));
+        if (!/^-?\d+([.,]\d+)?$/.test(valor) || !Number.isFinite(n)) erro = 'Informe um número (ex.: 10 ou 2,5).';
+        else valor = n;
+        break;
+      }
+      case 'email': if (!EMAIL_RE.test(valor) || valor.length > 200) erro = 'Informe um e-mail válido.'; break;
+      case 'data': if (!/^\d{4}-\d{2}-\d{2}$/.test(valor) || Number.isNaN(Date.parse(valor))) erro = 'Informe uma data válida.'; break;
+      case 'hora': if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(valor)) erro = 'Informe uma hora válida.'; break;
+      default: break;
+    }
+    if (erro) erros[c.id] = erro;
+    else respostas[c.id] = valor;
+  }
+  return { respostas, erros };
+}
+
+// Formulário que o usuário pode abrir (dono ou compartilhado). Devolve null se não puder.
+async function carregar(usuario, id) {
+  const { rows: [f] } = await db.query(
+    `SELECT f.*, d.nome AS dono_nome, (f.dono_id = $2) AS sou_dono
+       FROM formularios f JOIN usuarios d ON d.id = f.dono_id
+      WHERE f.id = $1
+        AND (f.dono_id = $2 OR EXISTS (SELECT 1 FROM formulario_compartilhamentos c WHERE c.formulario_id = f.id AND c.usuario_id = $2))`,
+    [id, usuario.id]
+  );
+  return f || null;
+}
+
+async function listar(usuario) {
+  const { rows } = await db.query(
+    `SELECT f.id, f.titulo, f.token, f.aceitando, f.exige_login, f.atualizado_em, f.dono_id, d.nome AS dono_nome,
+            (f.dono_id = $1) AS sou_dono,
+            (SELECT COUNT(*) FROM formulario_respostas r WHERE r.formulario_id = f.id)::int AS qtd_respostas,
+            (SELECT MAX(criada_em) FROM formulario_respostas r WHERE r.formulario_id = f.id) AS ultima_resposta
+       FROM formularios f JOIN usuarios d ON d.id = f.dono_id
+      WHERE f.dono_id = $1 OR EXISTS (SELECT 1 FROM formulario_compartilhamentos c WHERE c.formulario_id = f.id AND c.usuario_id = $1)
+      ORDER BY f.atualizado_em DESC`,
+    [usuario.id]
+  );
+  return rows;
+}
+
+async function criar(usuario) {
+  const campos = [{ id: novoIdCampo(), tipo: 'multipla', titulo: 'Pergunta sem título', descricao: '', obrigatorio: false, opcoes: ['Opção 1'] }];
+  const { rows: [f] } = await db.query(
+    `INSERT INTO formularios (dono_id, titulo, token, campos) VALUES ($1, 'Formulário sem título', $2, $3) RETURNING id`,
+    [usuario.id, novoToken(), JSON.stringify(campos)]
+  );
+  return f.id;
+}
+
+async function idsImagens(formularioId) {
+  const { rows } = await db.query('SELECT id FROM formulario_imagens WHERE formulario_id = $1', [formularioId]);
+  return rows.map((r) => r.id);
+}
+
+// Apaga imagens que não estão mais em uso (nem banner nem bloco). Só as com mais de 1 hora, para não
+// apagar uma imagem recém-enviada cujo bloco ainda não foi salvo.
+async function limparImagens(formularioId) {
+  const { rows: [f] } = await db.query('SELECT campos, banner_id FROM formularios WHERE id = $1', [formularioId]);
+  if (!f) return;
+  const usadas = new Set(f.campos.filter((c) => c.tipo === 'imagem' && c.imagemId).map((c) => c.imagemId));
+  if (f.banner_id) usadas.add(f.banner_id);
+  const { rows } = await db.query(
+    `SELECT id, arquivo FROM formulario_imagens WHERE formulario_id = $1 AND criado_em < now() - interval '1 hour'`, [formularioId]
+  );
+  for (const img of rows.filter((r) => !usadas.has(r.id))) {
+    await db.query('DELETE FROM formulario_imagens WHERE id = $1', [img.id]);
+    fs.unlink(caminhoArquivo(img.arquivo), () => {});
+  }
+}
+
+async function salvarDefinicao(formularioId, dados) {
+  const titulo = str(dados.titulo, LIMITES.titulo) || 'Formulário sem título';
+  const campos = normalizarCampos(dados.campos, await idsImagens(formularioId));
+  await db.query(
+    'UPDATE formularios SET titulo = $1, descricao = $2, campos = $3, atualizado_em = now() WHERE id = $4',
+    [titulo, str(dados.descricao, LIMITES.descricao), JSON.stringify(campos), formularioId]
+  );
+  await limparImagens(formularioId);
+  return campos;
+}
+
+// Grava uma imagem já validada (arquivo do multer) e devolve o id
+async function gravarImagem(formularioId, arquivo) {
+  const { rows: [img] } = await db.query(
+    'INSERT INTO formulario_imagens (formulario_id, arquivo, mime, tamanho) VALUES ($1, $2, $3, $4) RETURNING id',
+    [formularioId, require('path').basename(arquivo.path), arquivo.mimetype, arquivo.size]
+  );
+  arquivo.aproveitado = true;
+  return img.id;
+}
+
+async function excluir(formularioId) {
+  const { rows } = await db.query('SELECT arquivo FROM formulario_imagens WHERE formulario_id = $1', [formularioId]);
+  await db.query('DELETE FROM formularios WHERE id = $1', [formularioId]);
+  for (const r of rows) fs.unlink(caminhoArquivo(r.arquivo), () => {});
+}
+
+// Cópia com perguntas, configurações e imagens (sem respostas e sem compartilhamentos)
+async function duplicar(usuario, f) {
+  return db.transacao(async (client) => {
+    const { rows: [novo] } = await client.query(
+      `INSERT INTO formularios (dono_id, titulo, descricao, token, campos, exige_login, uma_resposta, aceitando, mensagem_final)
+       VALUES ($1, $2, $3, $4, '[]', $5, $6, $7, $8) RETURNING id`,
+      [usuario.id, `Cópia de ${f.titulo}`.slice(0, LIMITES.titulo), f.descricao, novoToken(), f.exige_login, f.uma_resposta, f.aceitando, f.mensagem_final]
+    );
+    const { rows: imgs } = await client.query('SELECT * FROM formulario_imagens WHERE formulario_id = $1', [f.id]);
+    const mapa = {};
+    for (const img of imgs) {
+      const nome = crypto.randomBytes(16).toString('hex') + require('path').extname(img.arquivo);
+      try { fs.copyFileSync(caminhoArquivo(img.arquivo), caminhoArquivo(nome)); } catch { continue; }
+      const { rows: [n] } = await client.query(
+        'INSERT INTO formulario_imagens (formulario_id, arquivo, mime, tamanho) VALUES ($1, $2, $3, $4) RETURNING id',
+        [novo.id, nome, img.mime, img.tamanho]
+      );
+      mapa[img.id] = n.id;
+    }
+    const campos = f.campos.map((c) => (c.tipo === 'imagem' ? { ...c, imagemId: mapa[c.imagemId] || null } : c));
+    await client.query('UPDATE formularios SET campos = $1, banner_id = $2 WHERE id = $3',
+      [JSON.stringify(campos), mapa[f.banner_id] || null, novo.id]);
+    return novo.id;
+  });
+}
+
+// Texto de uma resposta para tabelas e planilha
+function textoResposta(campo, valor) {
+  if (valor === undefined || valor === null) return '';
+  if (Array.isArray(valor)) return valor.join(', ');
+  if (campo.tipo === 'data' && /^\d{4}-\d{2}-\d{2}$/.test(valor)) return valor.split('-').reverse().join('/');
+  if (typeof valor === 'number') return valor.toLocaleString('pt-BR');
+  return String(valor);
+}
+
+// Resumo por pergunta a partir de todas as respostas
+function resumir(campos, respostas) {
+  const total = respostas.length;
+  return campos.filter((c) => TIPOS[c.tipo] && TIPOS[c.tipo].resposta).map((c) => {
+    const valores = respostas.map((r) => r.respostas[c.id]).filter((v) => v !== undefined && v !== null && !(Array.isArray(v) && !v.length));
+    const r = { campo: c, total, responderam: valores.length };
+    if (TIPOS[c.tipo].opcoes) {
+      const contagem = new Map(c.opcoes.map((o) => [o, 0]));
+      for (const v of valores) for (const o of [].concat(v)) contagem.set(o, (contagem.get(o) || 0) + 1);
+      r.linhas = [...contagem].map(([nome, qtd]) => ({ nome, qtd, pct: valores.length ? Math.round((qtd / valores.length) * 100) : 0, antiga: !c.opcoes.includes(nome) }));
+    } else if (c.tipo === 'escala') {
+      r.linhas = [];
+      for (let n = c.min; n <= c.max; n++) {
+        const qtd = valores.filter((v) => v === n).length;
+        r.linhas.push({ nome: String(n), qtd, pct: valores.length ? Math.round((qtd / valores.length) * 100) : 0 });
+      }
+      r.media = valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : null;
+    } else if (c.tipo === 'numero') {
+      r.media = valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : null;
+      r.min = valores.length ? Math.min(...valores) : null;
+      r.max = valores.length ? Math.max(...valores) : null;
+    } else {
+      r.ultimas = valores.slice(-10).reverse().map((v) => textoResposta(c, v));
+    }
+    return r;
+  });
+}
+
+// Respostas por dia (últimos 30 dias, fuso de São Paulo) para o gráfico do resumo
+async function porDia(formularioId) {
+  const { rows } = await db.query(
+    `SELECT to_char(d, 'YYYY-MM-DD') AS dia, to_char(d, 'DD/MM') AS rotulo,
+            (SELECT COUNT(*) FROM formulario_respostas r
+              WHERE r.formulario_id = $1 AND (r.criada_em AT TIME ZONE 'America/Sao_Paulo')::date = d)::int AS respostas
+       FROM generate_series((now() AT TIME ZONE 'America/Sao_Paulo')::date - 29, (now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 day') d`,
+    [formularioId]
+  );
+  return rows;
+}
+
+function linkPublico(req, token) {
+  const base = (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+  return `${base}/f/${token}`;
+}
+
+module.exports = {
+  TIPOS, LIMITES, normalizarCampos, lerRespostas, carregar, listar, criar, salvarDefinicao, gravarImagem, idsImagens,
+  limparImagens, excluir, duplicar, textoResposta, resumir, porDia, linkPublico, novoToken,
+};

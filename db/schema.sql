@@ -391,3 +391,52 @@ CREATE TABLE IF NOT EXISTS configuracoes (
 );
 -- Último "Ignorar" do lembrete por este admin (vazio = o aviso aparece)
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS manutencao_ignorada_em TIMESTAMPTZ;
+
+-- v1.42.0: funções liberadas por usuário (Administração > Usuários) e Formulários
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS funcoes TEXT[] NOT NULL DEFAULT '{}';
+
+-- Formulários: cada um tem um dono; o link público usa o token (sem login, a menos que exige_login)
+CREATE TABLE IF NOT EXISTS formularios (
+  id             SERIAL PRIMARY KEY,
+  dono_id        INTEGER NOT NULL REFERENCES usuarios(id),
+  titulo         TEXT NOT NULL,
+  descricao      TEXT NOT NULL DEFAULT '',
+  token          TEXT NOT NULL UNIQUE,
+  campos         JSONB NOT NULL DEFAULT '[]',
+  exige_login    BOOLEAN NOT NULL DEFAULT FALSE,
+  uma_resposta   BOOLEAN NOT NULL DEFAULT FALSE,
+  aceitando      BOOLEAN NOT NULL DEFAULT TRUE,
+  mensagem_final TEXT NOT NULL DEFAULT '',
+  banner_id      INTEGER,
+  criado_em      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  atualizado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS formularios_dono ON formularios (dono_id);
+
+-- Imagens do formulário (banner e blocos de imagem), no UPLOAD_DIR
+CREATE TABLE IF NOT EXISTS formulario_imagens (
+  id            SERIAL PRIMARY KEY,
+  formulario_id INTEGER NOT NULL REFERENCES formularios(id) ON DELETE CASCADE,
+  arquivo       TEXT NOT NULL,
+  mime          TEXT NOT NULL,
+  tamanho       INTEGER NOT NULL,
+  criado_em     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Pessoas com quem o dono compartilhou o formulário (editam e veem as respostas)
+CREATE TABLE IF NOT EXISTS formulario_compartilhamentos (
+  formulario_id INTEGER NOT NULL REFERENCES formularios(id) ON DELETE CASCADE,
+  usuario_id    INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  criado_em     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (formulario_id, usuario_id)
+);
+
+-- Respostas: { "id do campo": "valor" | ["valores"] }. usuario_id só quando o formulário exige login
+CREATE TABLE IF NOT EXISTS formulario_respostas (
+  id            SERIAL PRIMARY KEY,
+  formulario_id INTEGER NOT NULL REFERENCES formularios(id) ON DELETE CASCADE,
+  usuario_id    INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+  respostas     JSONB NOT NULL,
+  criada_em     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS formulario_respostas_form ON formulario_respostas (formulario_id, criada_em);

@@ -7,7 +7,7 @@ const helpers = require('../src/helpers');
 require('../src/app'); // garante que todas as rotas e serviços carregam sem erro
 
 const VIEWS = path.join(__dirname, '..', 'views');
-const usuario = { id: 1, nome: 'Admin', email: 'a@x.com', cpf: '52998224725', perfil: 'admin', setor_nome: 'Sistemas', equipe_id: 1, equipe_nome: 'Sistemas (T.I)' };
+const usuario = { id: 1, funcoes: ['formularios'], nome: 'Admin', email: 'a@x.com', cpf: '52998224725', perfil: 'admin', setor_nome: 'Sistemas', equipe_id: 1, equipe_nome: 'Sistemas (T.I)' };
 const demanda = {
   equipe_id: 1, equipe_nome: 'Sistemas (T.I)', solicitante_cpf: '52998224725', responsavel_cpf: null,
   id: 7, titulo: 'Ajuste no relatório', descricao: 'Texto\ncom quebra', solicitante_id: 2, solicitante_nome: 'Bruna',
@@ -26,7 +26,40 @@ const eventos = [
 
 const notifs = [{ id: 1, demanda_id: 7, tipo: 'comentario', titulo: 'Novo comentário de Jeff em #7', texto: 'Olá', lida: false, criada_em: new Date() }, { id: 2, demanda_id: 7, tipo: 'abertura', titulo: 'Nova demanda #7', texto: null, lida: true, criada_em: new Date() }];
 const base = { ...helpers, notifQtd: 1, notifRecentes: [notifs[0]], usuario, flash: { tipo: 'ok', msg: 'Teste' }, csrfToken: 'x', caminho: '/', voalleAtiva: true };
+// Formulários
+const camposForm = [
+  { id: 'c0000000001', tipo: 'secao', titulo: 'Sobre você', descricao: 'Texto' },
+  { id: 'c0000000002', tipo: 'curta', titulo: 'Nome', descricao: '', obrigatorio: true },
+  { id: 'c0000000003', tipo: 'multipla', titulo: 'Setor', descricao: 'Escolha', obrigatorio: false, opcoes: ['TI', 'RH'] },
+  { id: 'c0000000004', tipo: 'caixas', titulo: 'Usa', descricao: '', obrigatorio: false, opcoes: ['A', 'B'] },
+  { id: 'c0000000005', tipo: 'lista', titulo: 'Cidade', descricao: '', obrigatorio: false, opcoes: ['X', 'Y'] },
+  { id: 'c0000000006', tipo: 'escala', titulo: 'Nota', descricao: '', obrigatorio: true, min: 1, max: 5, rotuloMin: 'Ruim', rotuloMax: 'Ótimo' },
+  { id: 'c0000000007', tipo: 'numero', titulo: 'Idade', descricao: '', obrigatorio: false },
+  { id: 'c0000000008', tipo: 'email', titulo: 'E-mail', descricao: '', obrigatorio: false },
+  { id: 'c0000000009', tipo: 'data', titulo: 'Data', descricao: '', obrigatorio: false },
+  { id: 'c0000000010', tipo: 'hora', titulo: 'Hora', descricao: '', obrigatorio: false },
+  { id: 'c0000000011', tipo: 'paragrafo', titulo: 'Obs', descricao: '', obrigatorio: false },
+  { id: 'c0000000012', tipo: 'imagem', titulo: 'Mapa', descricao: '', imagemId: 3 },
+];
+const formulario = { id: 5, titulo: 'Pesquisa', descricao: 'Desc', token: 'abcdefghijklmnop', campos: camposForm, exige_login: true, uma_resposta: true, aceitando: true, mensagem_final: 'Valeu', banner_id: 2, dono_id: 1, dono_nome: 'Admin', sou_dono: true, atualizado_em: new Date() };
+const Fsvc = require('../src/services/formularios');
+const respForm = [{ id: 1, criada_em: new Date(), usuario_nome: 'Bruna', usuario_email: 'b@x.com', respostas: { c0000000002: 'Ana', c0000000003: 'TI', c0000000004: ['A', 'B'], c0000000006: 4, c0000000007: 30, c0000000009: '2026-12-01' } }];
+const baseForm = { titulo: 'Pesquisa', f: formulario, link: 'http://x/f/abc', qtdRespostas: 1 };
 const casos = {
+  'formularios/lista': { titulo: 'Formulários', formularios: [{ ...formulario, qtd_respostas: 3, ultima_resposta: new Date() }, { ...formulario, id: 6, sou_dono: false, aceitando: false, exige_login: false, qtd_respostas: 0, ultima_resposta: null }], links: { 5: 'http://x/f/a', 6: 'http://x/f/b' } },
+  'formularios/lista-vazia': { view: 'formularios/lista', titulo: 'Formulários', formularios: [], links: {} },
+  'formularios/editor': { ...baseForm, aba: 'perguntas', tipos: Fsvc.TIPOS, limites: Fsvc.LIMITES },
+  'formularios/respostas': { ...baseForm, aba: 'respostas', respostas: respForm, perguntas: camposForm.filter((c) => Fsvc.TIPOS[c.tipo].resposta), detalhe: respForm[0], pagina: 1, paginas: 2, textoResposta: Fsvc.textoResposta },
+  'formularios/respostas-vazia': { view: 'formularios/respostas', ...baseForm, qtdRespostas: 0, aba: 'respostas', respostas: [], perguntas: [], detalhe: null, pagina: 1, paginas: 1, textoResposta: Fsvc.textoResposta },
+  'formularios/resumo': { ...baseForm, aba: 'resumo', indicadores: { total: 1, semana: 1, primeira: new Date(), ultima: new Date() }, serie: [{ rotulo: '01/12', respostas: 1 }], svgDias: '<svg></svg>', resumo: Fsvc.resumir(camposForm, respForm) },
+  'formularios/configuracoes': { ...baseForm, aba: 'configuracoes', compartilhados: [{ id: 2, nome: 'Bruna', email: 'b@x.com' }], candidatos: [{ id: 3, nome: 'Jeff' }], funcao: { rotulo: 'Formulários' } },
+  'formularios/configuracoes-compartilhado': { view: 'formularios/configuracoes', ...baseForm, f: { ...formulario, sou_dono: false }, aba: 'configuracoes', compartilhados: [], candidatos: [], funcao: { rotulo: 'Formulários' } },
+  'formulario-publico': { titulo: 'Pesquisa', usuario: null, respondente: usuario, mainClasse: 'pagina-formulario', f: formulario, valores: { c_c0000000002: 'Ana', c_c0000000004: ['A'] }, erros: { c0000000006: 'Esta pergunta é obrigatória.' }, erroGeral: 'Confira', situacao: 'aberto', tipos: Fsvc.TIPOS },
+  'formulario-publico-anonimo': { view: 'formulario-publico', titulo: 'P', usuario: null, respondente: null, f: { ...formulario, exige_login: false, banner_id: null }, valores: {}, erros: {}, situacao: 'aberto', tipos: Fsvc.TIPOS },
+  'formulario-publico-enviado': { view: 'formulario-publico', titulo: 'P', usuario: null, f: formulario, valores: {}, erros: {}, situacao: 'enviado', podeOutra: true, tipos: Fsvc.TIPOS },
+  'formulario-publico-encerrado': { view: 'formulario-publico', titulo: 'P', usuario: null, f: formulario, valores: {}, erros: {}, situacao: 'encerrado', tipos: Fsvc.TIPOS },
+  'formulario-publico-respondido': { view: 'formulario-publico', titulo: 'P', usuario: null, f: formulario, valores: {}, erros: {}, situacao: 'respondido', tipos: Fsvc.TIPOS },
+  'formulario-publico-inexistente': { view: 'formulario-publico', titulo: 'P', usuario: null, f: null, valores: {}, erros: {}, situacao: 'inexistente', tipos: Fsvc.TIPOS },
   login: { usuario: null, flash: null, titulo: 'Entrar', erro: 'Erro', email: '', voltar: '/' },
   erro: { titulo: 'Erro', mensagem: 'Msg' },
   conta: { titulo: 'Conta' },
@@ -39,7 +72,7 @@ const casos = {
   'demanda-triagem-voalle': { view: 'demanda', faltaEnvio: null, titulo: 'Demanda', demanda: { ...demanda, triagem_voalle_erro: 'Erro de teste da Voalle' }, eventos, equipe, tipos, categorias, atende: true, pessoas: [{ id: 2, nome: 'Bruna', setor_id: 1 }], setores: [{ id: 1, nome: 'Comercial' }] },
   'demanda-sem-solicitante': { view: 'demanda', faltaEnvio: 'Defina o solicitante antes de enviar.', titulo: 'Demanda', demanda: { ...demanda, voalle_protocolo: null, sem_voalle: true, sem_solicitante: true, solicitante_nome: 'Sem solicitante', solicitante_setor: null, aberta_por: 1, aberta_por_nome: 'Admin' }, eventos, equipe, tipos, categorias, atende: true, pessoas: [{ id: 2, nome: 'Bruna', setor_id: 1 }], setores: [{ id: 1, nome: 'Comercial' }] },
   'demanda-nova-sem': { view: 'demanda-nova', titulo: 'Nova', erro: null, valores: { modo: 'atendimento', solicitante_id: 'nenhum', enviar_voalle: true }, equipes: [{ id: 1, nome: 'Sistemas (T.I)' }], pessoas: [{ id: 2, nome: 'Bruna', setor_id: 1 }], setores: [{ id: 1, nome: 'Comercial' }] },
-  'admin/usuarios': { titulo: 'U', usuarios: [{ ...usuario, ativo: true, setor_id: 1, voalle_pessoa_id: 123 }, { ...usuario, id: 2, cpf: null, perfil: 'solicitante', equipe_id: null, ativo: true }], setores: [{ id: 1, nome: 'Sistemas', ativo: true }], equipes: [{ id: 1, nome: 'Sistemas (T.I)', ativo: true }], perfis: helpers.PERFIS, semCpf: [{ nome: 'Fulano' }], lixeiraUsuarios: [{ id: 7, nome: 'Na Lixeira', email_original: 'x@y.com', perfil: 'atendente', equipe_nome: 'Marketing', excluido_por_nome: 'Admin', excluido_em: new Date() }], excluidos: [{ id: 1, nome: 'Ciclano (excluído)', perfil: 'atendente', equipe_nome: 'Marketing', modo: 'historico_preservado', excluido_por_nome: 'Admin', excluido_em: new Date() }] },
+  'admin/usuarios': { titulo: 'U', funcoes: helpers.FUNCOES, usuarios: [{ ...usuario, ativo: true, setor_id: 1, voalle_pessoa_id: 123 }, { ...usuario, id: 2, cpf: null, perfil: 'solicitante', equipe_id: null, ativo: true }], setores: [{ id: 1, nome: 'Sistemas', ativo: true }], equipes: [{ id: 1, nome: 'Sistemas (T.I)', ativo: true }], perfis: helpers.PERFIS, semCpf: [{ nome: 'Fulano' }], lixeiraUsuarios: [{ id: 7, nome: 'Na Lixeira', email_original: 'x@y.com', perfil: 'atendente', equipe_nome: 'Marketing', excluido_por_nome: 'Admin', excluido_em: new Date() }], excluidos: [{ id: 1, nome: 'Ciclano (excluído)', perfil: 'atendente', equipe_nome: 'Marketing', modo: 'historico_preservado', excluido_por_nome: 'Admin', excluido_em: new Date() }] },
   'admin/equipes': { titulo: 'E', voalleErro: null, voalleListas: { tiposPorEquipe: { 'SIS – Sistemas': [{ id: 1071, codigo: 'SIS99', nome: 'Demandas Gerais' }] }, slas: [{ id: 108, nome: '2 dias (8x5)' }], locais: [{ id: 1, nome: 'MI – MAIS INTERNET' }] }, equipes: [{ id: 1, nome: 'Sistemas (T.I)', ativo: true, qtd_atendentes: 2, qtd_abertas: 3, voalle_tipo_id: 1071, voalle_sla_id: 108, voalle_local_id: 1 }] },
   notificacoes: { titulo: 'N', notificacoes: notifs, filtro: 'todas' },
   'admin/setores': { titulo: 'S', setores: [{ id: 1, nome: 'Sistemas', ativo: true, qtd_usuarios: 2, voalle_abertura_automatica: true }, { id: 2, nome: 'Financeiro', ativo: true, qtd_usuarios: 1, voalle_abertura_automatica: false }] },

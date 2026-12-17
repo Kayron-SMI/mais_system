@@ -36,6 +36,9 @@
   if (daEquipe) {
     itens.push({ href: '/painel/dashboards', icone: 'monitoring', rotulo: 'Dashboards', ativo: caminho.startsWith('/painel/dashboards') });
   }
+  if (temFuncao(usuario, 'formularios')) {
+    itens.push({ href: '/formularios', icone: 'assignment', rotulo: 'Formulários', ativo: caminho.startsWith('/formularios') });
+  }
   if (ehAdmin) {
     // Administração: cadastros, saúde do servidor, backup e manutenção
     itens.push({ href: '/admin/usuarios', icone: 'admin_panel_settings', rotulo: 'Administração', ativo: caminho.startsWith('/admin'),
@@ -148,7 +151,7 @@
   </div>
 </header>
 <% } %>
-<main id="conteudo" class="<%= usuario ? '' : 'centro' %>">
+<main id="conteudo" class="<%= locals.mainClasse || (usuario ? '' : 'centro') %>">
 <% if (flash) { %>
   <div class="aviso <%= flash.tipo %>">
     <span class="material-symbols-outlined"><%= flash.tipo === 'ok' ? 'check_circle' : flash.tipo === 'alerta' ? 'warning' : 'error' %></span>

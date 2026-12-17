@@ -1,0 +1,98 @@
+<%- include('../partials/header') %>
+<%- include('_cabecalho') %>
+<%
+  const k = indicadores;
+  const num = function (n, casas) { return n === null || n === undefined ? '–' : Number(n).toLocaleString('pt-BR', { maximumFractionDigits: casas === undefined ? 1 : casas }); };
+%>
+<section class="indicadores" aria-label="Indicadores">
+  <div class="indicador">
+    <span class="indicador-rotulo">Respostas</span>
+    <strong class="indicador-valor"><%= num(k.total, 0) %></strong>
+    <span class="indicador-contexto">desde a criação</span>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Últimos 7 dias</span>
+    <strong class="indicador-valor"><%= num(k.semana, 0) %></strong>
+    <span class="indicador-contexto">respostas recebidas</span>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Primeira resposta</span>
+    <strong class="indicador-valor indicador-data"><%= k.primeira ? fmtData(k.primeira) : '–' %></strong>
+    <span class="indicador-contexto"><%= k.primeira ? fmtDataHora(k.primeira) : 'ainda não houve' %></span>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Última resposta</span>
+    <strong class="indicador-valor indicador-data"><%= k.ultima ? fmtData(k.ultima) : '–' %></strong>
+    <span class="indicador-contexto"><%= k.ultima ? fmtDataHora(k.ultima) : 'ainda não houve' %></span>
+  </div>
+</section>
+
+<section class="cartao grafico-cartao">
+  <div class="grafico-cabecalho"><h2>Respostas por dia (últimos 30 dias)</h2></div>
+  <div class="grafico-area"><%- svgDias %></div>
+  <details class="tabela-grafico">
+    <summary>Ver tabela</summary>
+    <div class="tabela-rolagem"><table class="tabela">
+      <thead><tr><th>Dia</th><th>Respostas</th></tr></thead>
+      <tbody><% serie.filter(function (d) { return d.respostas; }).forEach(function (d) { %><tr><td><%= d.rotulo %></td><td><%= d.respostas %></td></tr><% }) %></tbody>
+    </table></div>
+  </details>
+</section>
+
+<% if (!resumo.length) { %>
+  <p class="vazio">O formulário ainda não tem perguntas com resposta.</p>
+<% } %>
+<div class="grade-quebras">
+<% resumo.forEach(function (r) { const c = r.campo; %>
+  <section class="cartao grafico-cartao">
+    <div class="grafico-cabecalho">
+      <h2><%= c.titulo || 'Pergunta sem título' %></h2>
+      <span class="dica"><%= r.responderam %> de <%= r.total %> responderam</span>
+    </div>
+    <% if (r.linhas) { const max = Math.max(1, ...r.linhas.map(function (l) { return l.qtd; })); %>
+      <% if (r.media !== undefined) { %><p class="form-media">Média: <strong><%= num(r.media, 2) %></strong> (escala de <%= c.min %> a <%= c.max %>)</p><% } %>
+      <% if (!r.responderam) { %>
+        <p class="vazio pequeno">Sem respostas ainda.</p>
+      <% } else { %>
+      <ul class="barras-h">
+        <% r.linhas.forEach(function (l) { %>
+          <li>
+            <span class="barras-h-nome" title="<%= l.nome %>"><%= l.nome %><% if (l.antiga) { %> <small>(opção antiga)</small><% } %></span>
+            <span class="barras-h-trilho" data-tip="<%= l.nome %>|s1:<%= l.qtd %> resposta(s) · <%= l.pct %>%">
+              <span class="barras-h-barra" style="width: <%= (l.qtd / max * 100).toFixed(2) %>%"><% if (l.qtd) { %><span class="seg s1" style="flex-grow: 1"></span><% } %></span>
+            </span>
+            <span class="barras-h-valor"><%= l.qtd %> <small><%= l.pct %>%</small></span>
+          </li>
+        <% }) %>
+      </ul>
+      <details class="tabela-grafico">
+        <summary>Ver tabela</summary>
+        <div class="tabela-rolagem"><table class="tabela">
+          <thead><tr><th><%= c.tipo === 'escala' ? 'Valor' : 'Opção' %></th><th>Respostas</th><th>%</th></tr></thead>
+          <tbody><% r.linhas.forEach(function (l) { %><tr><td><%= l.nome %></td><td><%= l.qtd %></td><td><%= l.pct %>%</td></tr><% }) %></tbody>
+        </table></div>
+      </details>
+      <% if (c.tipo === 'caixas') { %><p class="dica">Caixas de seleção: cada pessoa pode marcar mais de uma, então os percentuais somam mais de 100%.</p><% } %>
+      <% } %>
+    <% } else if (c.tipo === 'numero') { %>
+      <dl class="form-numeros">
+        <div><dt>Média</dt><dd><%= num(r.media, 2) %></dd></div>
+        <div><dt>Menor</dt><dd><%= num(r.min, 2) %></dd></div>
+        <div><dt>Maior</dt><dd><%= num(r.max, 2) %></dd></div>
+      </dl>
+    <% } else { %>
+      <% if (!r.ultimas.length) { %>
+        <p class="vazio pequeno">Sem respostas ainda.</p>
+      <% } else { %>
+        <p class="dica">Últimas <%= r.ultimas.length %> resposta(s):</p>
+        <ul class="form-ultimas"><% r.ultimas.forEach(function (t) { %><li><%= t %></li><% }) %></ul>
+        <% if (r.responderam > r.ultimas.length) { %><a class="botao-texto" href="/formularios/<%= f.id %>/respostas"><span class="material-symbols-outlined">inbox</span>Ver todas na aba Respostas</a><% } %>
+      <% } %>
+    <% } %>
+  </section>
+<% }) %>
+</div>
+<div class="tooltip-grafico" id="tooltip-grafico" role="status" hidden></div>
+<script src="/js/graficos.js"></script>
+<script src="/js/formularios.js"></script>
+<%- include('../partials/footer') %>

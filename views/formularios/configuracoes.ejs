@@ -1,0 +1,90 @@
+<%- include('../partials/header') %>
+<%- include('_cabecalho') %>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">tune</span> Respostas</h2>
+  <form method="post" action="/formularios/<%= f.id %>/configuracoes">
+    <%- include('../partials/csrf') %>
+    <label class="check"><input type="checkbox" name="aceitando" <%= f.aceitando ? 'checked' : '' %>> Aceitando respostas</label>
+    <p class="dica">Desmarcado, o link mostra "Este formulário não está aceitando respostas".</p>
+    <label class="check"><input type="checkbox" name="exige_login" data-exige-login <%= f.exige_login ? 'checked' : '' %>> Exigir login no Mais System para responder</label>
+    <p class="dica">Desmarcado, qualquer pessoa com o link responde, de forma <strong>totalmente anônima</strong>: o sistema não guarda nome, login nem IP. Marcado, só quem tem usuário no Mais System responde, e a resposta mostra quem foi.</p>
+    <label class="check"><input type="checkbox" name="uma_resposta" data-uma-resposta <%= f.uma_resposta ? 'checked' : '' %> <%= f.exige_login ? '' : 'disabled' %>> Uma resposta por pessoa</label>
+    <p class="dica">Só funciona com login (no anônimo não dá para saber quem já respondeu).</p>
+    <label>Mensagem depois de enviar
+      <textarea name="mensagem_final" rows="2" maxlength="2000" placeholder="Obrigado por responder!"><%= f.mensagem_final %></textarea>
+    </label>
+    <button class="botao"><span class="material-symbols-outlined">save</span>Salvar</button>
+  </form>
+</section>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">link</span> Link do formulário</h2>
+  <p><code class="form-link"><%= link %></code></p>
+  <div class="form-cabecalho-acoes">
+    <button type="button" class="botao secundario" data-copiar="<%= link %>"><span class="material-symbols-outlined">content_copy</span>Copiar link</button>
+    <% if (f.sou_dono) { %>
+    <form method="post" action="/formularios/<%= f.id %>/novo-link" data-confirmar="<%= 'Gerar um link novo?\n\nO link atual para de funcionar: quem tiver só o link antigo não consegue mais responder.' %>">
+      <%- include('../partials/csrf') %>
+      <button class="botao-texto"><span class="material-symbols-outlined">autorenew</span>Gerar link novo</button>
+    </form>
+    <% } %>
+  </div>
+  <p class="dica">O link abre para quem consegue acessar o servidor do Mais System (hoje, a rede da empresa). Para pessoas de fora da rede, o servidor precisaria ser publicado na internet.</p>
+</section>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">group</span> Compartilhar</h2>
+  <p>Quem recebe o compartilhamento <strong>edita as perguntas e vê as respostas</strong>. Só o dono (<%= f.dono_nome %>) compartilha, gera link novo, exclui todas as respostas e exclui o formulário.</p>
+  <% if (compartilhados.length) { %>
+  <ul class="form-compartilhados">
+    <% compartilhados.forEach(function (u) { %>
+      <li>
+        <span class="material-symbols-outlined">person</span><span><%= u.nome %> <small class="dica"><%= u.email %></small></span>
+        <% if (f.sou_dono) { %>
+        <form method="post" action="/formularios/<%= f.id %>/compartilhar/<%= u.id %>/remover">
+          <%- include('../partials/csrf') %>
+          <button class="botao-texto" aria-label="Remover o compartilhamento com <%= u.nome %>"><span class="material-symbols-outlined">person_remove</span>Remover</button>
+        </form>
+        <% } %>
+      </li>
+    <% }) %>
+  </ul>
+  <% } else { %>
+    <p class="vazio">Não está compartilhado com ninguém.</p>
+  <% } %>
+  <% if (f.sou_dono) { %>
+    <% if (candidatos.length) { %>
+    <form method="post" action="/formularios/<%= f.id %>/compartilhar" class="form-compartilhar">
+      <%- include('../partials/csrf') %>
+      <label>Compartilhar com
+        <select name="usuario_id" required>
+          <option value="">Escolha a pessoa</option>
+          <% candidatos.forEach(function (u) { %><option value="<%= u.id %>"><%= u.nome %></option><% }) %>
+        </select>
+      </label>
+      <button class="botao secundario"><span class="material-symbols-outlined">person_add</span>Compartilhar</button>
+    </form>
+    <% } %>
+    <p class="dica">Aparecem só as pessoas com a função <strong><%= funcao.rotulo %></strong> liberada no cadastro (Administração › Usuários).</p>
+  <% } %>
+</section>
+
+<section class="cartao">
+  <h2><span class="material-symbols-outlined">more_horiz</span> Outras ações</h2>
+  <div class="form-cabecalho-acoes">
+    <form method="post" action="/formularios/<%= f.id %>/duplicar">
+      <%- include('../partials/csrf') %>
+      <button class="botao secundario"><span class="material-symbols-outlined">content_copy</span>Duplicar formulário</button>
+    </form>
+    <% if (f.sou_dono) { %>
+    <form method="post" action="/formularios/<%= f.id %>/excluir" data-confirmar="<%= 'Excluir o formulário “' + f.titulo + '”?\n\nApaga as perguntas, as imagens e as ' + qtdRespostas + ' resposta(s). O link para de funcionar. Não dá para desfazer (só restaurando um backup).' %>">
+      <%- include('../partials/csrf') %>
+      <button class="botao-texto perigo"><span class="material-symbols-outlined">delete</span>Excluir formulário</button>
+    </form>
+    <% } %>
+  </div>
+  <p class="dica">Duplicar cria uma cópia com as perguntas e as configurações, sem as respostas. Você vira o dono da cópia.</p>
+</section>
+<script src="/js/formularios.js"></script>
+<%- include('../partials/footer') %>

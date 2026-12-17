@@ -1,0 +1,20 @@
+<%- include('../partials/header') %>
+<%- include('_cabecalho') %>
+<%
+  const dados = {
+    id: f.id, token: f.token, titulo: f.titulo, descricao: f.descricao, campos: f.campos, bannerId: f.banner_id,
+    tipos: Object.fromEntries(Object.entries(tipos).map(function ([k, t]) { return [k, { rotulo: t.rotulo, icone: t.icone, resposta: t.resposta, opcoes: !!t.opcoes }]; })),
+    limites: limites, maxMb: 8,
+  };
+%>
+<div class="editor-form" data-editor-formulario>
+  <%- include('../partials/csrf') %>
+  <p class="editor-status" data-status role="status" aria-live="polite"><span class="material-symbols-outlined">cloud_done</span>Todas as alterações salvas</p>
+  <p class="dica">As alterações são salvas sozinhas. Arraste as perguntas pela alça <span class="material-symbols-outlined icone-texto">drag_indicator</span> (ou use as setas) para mudar a ordem.</p>
+  <div data-editor-raiz><p class="vazio">Carregando o editor…</p></div>
+  <noscript><div class="aviso erro">O editor precisa do JavaScript ligado no navegador.</div></noscript>
+</div>
+<script type="application/json" id="dados-formulario"><%- JSON.stringify(dados).replace(/</g, '\\u003c') %></script>
+<script src="/js/formularios.js"></script>
+<script src="/js/formulario-editor.js"></script>
+<%- include('../partials/footer') %>
