@@ -158,15 +158,8 @@ router.get('/:id/respostas', acesso(), async (req, res) => {
   const paginas = Math.max(1, Math.ceil(dados.qtdRespostas / POR_PAGINA));
   const pagina = Math.min(paginas, Math.max(1, inteiro(req.query.pagina) || 1));
   const respostas = await lerRespostas(req.formulario.id, { limite: POR_PAGINA, offset: (pagina - 1) * POR_PAGINA });
-  let detalhe = null;
-  if (req.query.resposta) {
-    const { rows: [r] } = await db.query(
-      `SELECT r.*, u.nome AS usuario_nome, u.email AS usuario_email FROM formulario_respostas r LEFT JOIN usuarios u ON u.id = r.usuario_id
-        WHERE r.id = $1 AND r.formulario_id = $2`, [inteiro(req.query.resposta), req.formulario.id]);
-    detalhe = r || null;
-  }
   const perguntas = req.formulario.campos.filter((c) => F.TIPOS[c.tipo] && F.TIPOS[c.tipo].resposta);
-  res.render('formularios/respostas', { ...dados, respostas, perguntas, detalhe, pagina, paginas, textoResposta: F.textoResposta });
+  res.render('formularios/respostas', { ...dados, respostas, perguntas, pagina, paginas, porPagina: POR_PAGINA, textoResposta: F.textoResposta });
 });
 
 // Planilha (CSV com ; e BOM, abre direto no Excel)
@@ -214,7 +207,8 @@ router.get('/:id/resumo', acesso(), async (req, res) => {
     ultima: respostas.length ? respostas[0].criada_em : null,
   };
   const svgDias = graficos.colunas(serie, [{ chave: 'respostas', nome: 'Respostas', classe: 's1' }], 'Respostas por dia nos últimos 30 dias', 'resposta(s)');
-  res.render('formularios/resumo', { ...dados, indicadores, serie, svgDias, resumo: F.resumir(f.campos, respostas) });
+  const resumo = F.resumir(f.campos, respostas);
+  res.render('formularios/resumo', { ...dados, indicadores, serie, svgDias, resumo, notas: F.resumirNotas(resumo) });
 });
 
 module.exports = router;

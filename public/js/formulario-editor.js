@@ -150,6 +150,7 @@
     if (TIPOS[tipo].resposta) c.obrigatorio = false;
     if (TIPOS[tipo].opcoes) c.opcoes = ['Opção 1'];
     if (tipo === 'escala') { c.min = 1; c.max = 5; c.rotuloMin = ''; c.rotuloMax = ''; }
+    if (tipo === 'nota') c.rotulos = TIPOS.nota.valores.slice();
     if (tipo === 'imagem') c.imagemId = null;
     return c;
   }
@@ -227,6 +228,36 @@
     ]);
   }
 
+  // Nota: valores de 1 até N, cada um com um texto editável (padrão: 1 a 5, de "Muito ruim" a "Excelente").
+  // "Adicionar nota" acrescenta o próximo valor (até o máximo); o X remove o último (até o mínimo).
+  function corpoNota(c, i) {
+    if (!Array.isArray(c.rotulos) || c.rotulos.length < TIPOS.nota.min) c.rotulos = TIPOS.nota.valores.slice();
+    var caixa = el('div', { classe: 'editor-notas' });
+    c.rotulos.forEach(function (rotulo, j) {
+      var input = el('input', { value: rotulo, maxlength: 60, placeholder: 'Texto da nota ' + (j + 1) + ' (opcional)', 'aria-label': 'Texto da nota ' + (j + 1) });
+      input.addEventListener('input', function () { c.rotulos[j] = input.value; agendar(); });
+      var ultima = j === c.rotulos.length - 1;
+      caixa.appendChild(el('div', { classe: 'editor-nota' }, [
+        el('span', { classe: 'editor-nota-num', texto: String(j + 1) }),
+        input,
+        ultima && c.rotulos.length > TIPOS.nota.min ? botaoIcone('close', 'Remover a nota ' + (j + 1), function () {
+          c.rotulos.pop();
+          desenhar({ nota: [i, c.rotulos.length - 1] });
+          agendar();
+        }) : null,
+      ]));
+    });
+    if (c.rotulos.length < TIPOS.nota.max) {
+      caixa.appendChild(el('button', { type: 'button', classe: 'botao-texto', onclick: function () {
+        c.rotulos.push('');
+        desenhar({ nota: [i, c.rotulos.length - 1] });
+        agendar();
+      } }, [icone('add'), 'Adicionar nota ' + (c.rotulos.length + 1)]));
+    }
+    caixa.appendChild(el('p', { classe: 'dica', texto: 'Notas de 1 a ' + c.rotulos.length + ' (de ' + TIPOS.nota.min + ' a ' + TIPOS.nota.max + ' notas). No resumo, a média desta pergunta entra na média geral das notas.' }));
+    return caixa;
+  }
+
   function corpoImagem(c) {
     var erro = el('p', { classe: 'aviso erro', role: 'alert', hidden: true });
     var caixa = el('div', { classe: 'editor-imagem' });
@@ -270,6 +301,7 @@
     var corpo = null;
     if (t.opcoes) corpo = corpoOpcoes(c, i);
     else if (c.tipo === 'escala') corpo = corpoEscala(c);
+    else if (c.tipo === 'nota') corpo = corpoNota(c, i);
     else if (c.tipo === 'imagem') corpo = corpoImagem(c);
     else if (PREVIA[c.tipo]) corpo = el('p', { classe: 'editor-previa', texto: PREVIA[c.tipo] });
 
@@ -371,6 +403,10 @@
       var c = lista.querySelectorAll('.editor-campo')[foco.opcao[0]];
       alvo = c && c.querySelectorAll('.editor-opcao input')[foco.opcao[1]];
       if (alvo) alvo.select();
+    }
+    if (foco.nota) {
+      var cn = lista.querySelectorAll('.editor-campo')[foco.nota[0]];
+      alvo = cn && cn.querySelectorAll('.editor-nota input')[foco.nota[1]];
     }
     if (alvo) { alvo.focus(); if (alvo.scrollIntoView) alvo.scrollIntoView({ block: 'nearest' }); }
   }

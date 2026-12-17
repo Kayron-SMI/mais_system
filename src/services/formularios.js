@@ -6,6 +6,15 @@ const crypto = require('crypto');
 const db = require('../db');
 const { caminhoArquivo } = require('./anexos');
 
+// Pergunta do tipo "nota": valores de 1 até N (2 a 10), cada um com um texto que o editor pode mudar.
+// Padrão: de 1 a 5 com os textos abaixo. Perguntas antigas sem "rotulos" usam o padrão.
+const NOTAS = ['Muito ruim', 'Ruim', 'Regular', 'Bom', 'Excelente'];
+const NOTA_MIN = 2;
+const NOTA_MAX = 10;
+const rotulosNota = (c) => (Array.isArray(c.rotulos) && c.rotulos.length >= NOTA_MIN ? c.rotulos : NOTAS);
+// Texto da nota mais próxima de um valor (ex.: média 4,3 → texto da nota 4); '' se a nota não tem texto
+const rotuloNota = (rotulos, n) => rotulos[Math.min(rotulos.length, Math.max(1, Math.round(n))) - 1] || '';
+
 const TIPOS = {
   curta: { rotulo: 'Resposta curta', icone: 'short_text', resposta: true },
   paragrafo: { rotulo: 'Parágrafo', icone: 'notes', resposta: true },
@@ -13,6 +22,7 @@ const TIPOS = {
   caixas: { rotulo: 'Caixas de seleção', icone: 'check_box', resposta: true, opcoes: true },
   lista: { rotulo: 'Lista suspensa', icone: 'arrow_drop_down_circle', resposta: true, opcoes: true },
   escala: { rotulo: 'Escala linear', icone: 'linear_scale', resposta: true },
+  nota: { rotulo: 'Nota', icone: 'star_half', resposta: true, valores: NOTAS, min: NOTA_MIN, max: NOTA_MAX },
   numero: { rotulo: 'Número', icone: 'pin', resposta: true },
   email: { rotulo: 'E-mail', icone: 'alternate_email', resposta: true },
   data: { rotulo: 'Data', icone: 'event', resposta: true },
@@ -53,6 +63,11 @@ function normalizarCampos(lista, imagensValidas) {
       const max = Math.min(10, Math.max(2, parseInt(bruto.max, 10) || 5));
       Object.assign(c, { min, max, rotuloMin: str(bruto.rotuloMin, 60), rotuloMax: str(bruto.rotuloMax, 60) });
     }
+    if (c.tipo === 'nota') {
+      const rotulos = (Array.isArray(bruto.rotulos) ? bruto.rotulos : NOTAS).slice(0, NOTA_MAX).map((t) => str(t, 60));
+      while (rotulos.length < NOTA_MIN) rotulos.push('');
+      c.rotulos = rotulos;
+    }
     if (c.tipo === 'imagem') {
       const img = parseInt(bruto.imagemId, 10);
       c.imagemId = imagensValidas.includes(img) ? img : null;
@@ -91,6 +106,13 @@ function lerRespostas(campos, body) {
       case 'escala': {
         const n = Number(valor);
         if (!Number.isInteger(n) || n < c.min || n > c.max) erro = `Escolha um valor de ${c.min} a ${c.max}.`;
+        else valor = n;
+        break;
+      }
+      case 'nota': {
+        const n = Number(valor);
+        const qtd = rotulosNota(c).length;
+        if (!Number.isInteger(n) || n < 1 || n > qtd) erro = `Escolha uma nota de 1 a ${qtd}.`;
         else valor = n;
         break;
       }
@@ -224,6 +246,10 @@ async function duplicar(usuario, f) {
 function textoResposta(campo, valor) {
   if (valor === undefined || valor === null) return '';
   if (Array.isArray(valor)) return valor.join(', ');
+  if (campo.tipo === 'nota' && Number.isInteger(valor)) {
+    const t = rotulosNota(campo)[valor - 1];
+    return t ? `${valor} – ${t}` : String(valor);
+  }
   if (campo.tipo === 'data' && /^\d{4}-\d{2}-\d{2}$/.test(valor)) return valor.split('-').reverse().join('/');
   if (typeof valor === 'number') return valor.toLocaleString('pt-BR');
   return String(valor);
@@ -246,6 +272,22 @@ function resumir(campos, respostas) {
         r.linhas.push({ nome: String(n), qtd, pct: valores.length ? Math.round((qtd / valores.length) * 100) : 0 });
       }
       r.media = valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : null;
+    } else if (c.tipo === 'nota') {
+      const rotulos = rotulosNota(c);
+      r.notaMax = rotulos.length;
+      // Notas acima da faixa atual (a pergunta tinha mais valores quando foi respondida) aparecem como antigas
+      const ate = Math.max(rotulos.length, ...valores);
+      r.linhas = [];
+      for (let n = 1; n <= ate; n++) {
+        const qtd = valores.filter((v) => v === n).length;
+        if (n > rotulos.length && !qtd) continue;
+        r.linhas.push({ nome: rotulos[n - 1] ? `${n} – ${rotulos[n - 1]}` : String(n), qtd, pct: valores.length ? Math.round((qtd / valores.length) * 100) : 0, antiga: n > rotulos.length });
+      }
+      r.soma = valores.reduce((a, b) => a + b, 0);
+      // Soma das notas em proporção da nota máxima (para a média geral com perguntas de faixas diferentes)
+      r.somaProporcao = valores.reduce((a, b) => a + b / rotulos.length, 0);
+      r.media = valores.length ? r.soma / valores.length : null;
+      r.rotuloMedia = r.media === null ? null : rotuloNota(rotulos, r.media);
     } else if (c.tipo === 'numero') {
       r.media = valores.length ? valores.reduce((a, b) => a + b, 0) / valores.length : null;
       r.min = valores.length ? Math.min(...valores) : null;
@@ -255,6 +297,31 @@ function resumir(campos, respostas) {
     }
     return r;
   });
+}
+
+// Notas do formulário: média de cada pergunta do tipo nota e a média geral, que junta todas as notas
+// dadas em todas essas perguntas. null quando o formulário não tem pergunta do tipo nota.
+// Se todas as perguntas de nota têm a mesma faixa (ex.: 1 a 5), a média geral fica nessa faixa ("4,2 de 5").
+// Com faixas diferentes (ex.: uma de 1 a 5 e outra de 1 a 10), cada nota conta em proporção da nota máxima
+// e a média geral sai em % ("84% da nota máxima").
+function resumirNotas(resumo) {
+  const perguntas = resumo.filter((r) => r.campo.tipo === 'nota');
+  if (!perguntas.length) return null;
+  const qtd = perguntas.reduce((a, r) => a + r.responderam, 0);
+  const faixas = [...new Set(perguntas.map((r) => r.notaMax))];
+  const mesmaFaixa = faixas.length === 1;
+  const geral = { qtd, mesmaFaixa, notaMax: mesmaFaixa ? faixas[0] : null, media: null, rotuloMedia: null, pct: null };
+  if (qtd) {
+    geral.pct = Math.round((perguntas.reduce((a, r) => a + r.somaProporcao, 0) / qtd) * 100);
+    if (mesmaFaixa) {
+      geral.media = perguntas.reduce((a, r) => a + r.soma, 0) / qtd;
+      geral.rotuloMedia = rotuloNota(rotulosNota(perguntas[0].campo), geral.media);
+    }
+  }
+  geral.perguntas = perguntas.map((r) => ({
+    titulo: r.campo.titulo || 'Pergunta sem título', media: r.media, notaMax: r.notaMax, rotuloMedia: r.rotuloMedia, responderam: r.responderam,
+  }));
+  return geral;
 }
 
 // Respostas por dia (últimos 30 dias, fuso de São Paulo) para o gráfico do resumo
@@ -275,6 +342,6 @@ function linkPublico(req, token) {
 }
 
 module.exports = {
-  TIPOS, LIMITES, normalizarCampos, lerRespostas, carregar, listar, criar, salvarDefinicao, gravarImagem, idsImagens,
-  limparImagens, excluir, duplicar, textoResposta, resumir, porDia, linkPublico, novoToken,
+  TIPOS, LIMITES, NOTAS, rotulosNota, normalizarCampos, lerRespostas, carregar, listar, criar, salvarDefinicao, gravarImagem, idsImagens,
+  limparImagens, excluir, duplicar, textoResposta, resumir, resumirNotas, porDia, linkPublico, novoToken,
 };

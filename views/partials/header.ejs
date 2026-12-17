@@ -171,11 +171,15 @@
   </div>
 </header>
 <% } %>
-<main id="conteudo" class="<%= locals.mainClasse || (usuario ? '' : 'centro') %>">
+<%# Avisos novos (resultado de uma ação): canto inferior direito; somem arrastando para o lado ou no X (public/js/app.js) %>
+<div class="toasts" id="toasts" aria-live="polite">
 <% if (flash) { %>
-  <div class="aviso <%= flash.tipo %>">
-    <span class="material-symbols-outlined"><%= flash.tipo === 'ok' ? 'check_circle' : flash.tipo === 'alerta' ? 'warning' : 'error' %></span>
-    <span><%= flash.msg %></span>
+  <div class="toast <%= flash.tipo %>" <%- flash.tipo === 'ok' ? 'role="status"' : 'role="alert"' %>>
+    <span class="material-symbols-outlined toast-icone" aria-hidden="true"><%= flash.tipo === 'ok' ? 'check_circle' : flash.tipo === 'alerta' ? 'warning' : 'error' %></span>
+    <span class="toast-texto"><%= flash.msg %></span>
+    <button type="button" class="icone-botao escuro toast-fechar" aria-label="Fechar o aviso" title="Fechar"><span class="material-symbols-outlined">close</span></button>
   </div>
 <% } %>
+</div>
+<main id="conteudo" class="<%= locals.mainClasse || (usuario ? '' : 'centro') %>">
 <% if (usuario) { %><%- include('manutencao-aviso') %><% } %>

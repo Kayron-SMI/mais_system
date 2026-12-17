@@ -3,7 +3,7 @@
 <%
   const dados = {
     id: f.id, token: f.token, titulo: f.titulo, descricao: f.descricao, campos: f.campos, bannerId: f.banner_id,
-    tipos: Object.fromEntries(Object.entries(tipos).map(function ([k, t]) { return [k, { rotulo: t.rotulo, icone: t.icone, resposta: t.resposta, opcoes: !!t.opcoes }]; })),
+    tipos: Object.fromEntries(Object.entries(tipos).map(function ([k, t]) { return [k, { rotulo: t.rotulo, icone: t.icone, resposta: t.resposta, opcoes: !!t.opcoes, valores: t.valores || null, min: t.min || null, max: t.max || null }]; })),
     limites: limites, maxMb: 8,
   };
 %>

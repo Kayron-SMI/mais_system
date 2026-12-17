@@ -32,10 +32,12 @@ function moldura(rotulos, topo, passo) {
     svg += `<line class="grade" x1="${M.l}" x2="${W - M.r}" y1="${y(v)}" y2="${y(v)}"/>`;
     svg += `<text class="eixo" x="${M.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
   }
-  // Com muitos períodos, mostra um rótulo sim, outro não
-  const pular = rotulos.length > 12 ? 2 : 1;
+  // Com muitos períodos, mostra um rótulo a cada N, sem encostar um no outro (cada rótulo ocupa ~48 unidades).
+  // Conta a partir do último, que sempre aparece: o espaço entre os rótulos fica sempre igual.
+  const maior = Math.max(1, ...rotulos.map((r) => String(r).length));
+  const pular = Math.max(1, Math.ceil((maior * 7 + 12) / faixa));
   rotulos.forEach((r, i) => {
-    if (i % pular === 0 || i === rotulos.length - 1) {
+    if ((rotulos.length - 1 - i) % pular === 0) {
       svg += `<text class="eixo" x="${cx(i)}" y="${H - 10}" text-anchor="middle">${esc(r)}</text>`;
     }
   });

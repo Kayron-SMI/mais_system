@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **17/12/2026** · Versão **1.45.1**
+> Última atualização: **17/12/2026** · Versão **1.48.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -165,6 +165,12 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 - O botão ao lado da marca **recolhe o menu** (fica só com os ícones; os nomes aparecem ao passar o mouse). A escolha fica guardada no navegador.
 - **No celular** (tela até 960px), o menu vira uma **gaveta** aberta pelo botão ☰, com os submenus já abertos abaixo de cada item.
 - **Animação de carregamento:** ao enviar qualquer formulário (abrir demanda, comentar, triar...) aparece uma **barra animada no topo** da tela e um **indicador girando no botão** clicado, que também evita o clique duplo. Ao navegar por um link que demora mais de 150ms, a barra também aparece. Com *reduzir movimento* ligado no sistema, a barra e o indicador ficam parados.
+- **Avisos de resultado** (ex.: *Usuário criado.*, *Verificado: tudo dentro dos limites.*, erros de uma ação) aparecem no **canto inferior direito**, em todas as telas (inclusive login e formulário público):
+  - somem **arrastando para o lado** (mouse ou dedo, para a esquerda ou a direita) ou no **X**, sem recarregar a página;
+  - o de **sucesso** some sozinho em 6 segundos (o tempo pausa com o mouse em cima ou com o foco nele); **erro** e **alerta** ficam até a pessoa fechar;
+  - no máximo 4 ao mesmo tempo (o mais antigo sai); no celular ocupam a largura da tela, embaixo;
+  - avisos que vêm do navegador sem recarregar (Organização pessoal, erro ao salvar a ordem do Kanban) usam o mesmo aviso (`window.mostrarAviso(texto, tipo)` em [public/js/app.js](public/js/app.js)).
+  - Os **avisos fixos** das telas (ex.: *Tudo dentro dos limites* na tela *Servidor*, a faixa de manutenção, o erro acima de um formulário) continuam no lugar deles.
 
 ### 3.2 Prioridade (cores)
 A prioridade é o **peso** definido na triagem (1 a 5). Ela aparece sempre com o **nome e a cor** juntos, nunca só a cor:
@@ -374,17 +380,29 @@ Cada formulário tem quatro **abas** (partes do mesmo formulário, como no Googl
 | Aba | O que tem |
 |---|---|
 | **Perguntas** | Editor: **banner** (imagem larga no topo), título, descrição e as perguntas. Cada pergunta tem título, descrição opcional, tipo, **Obrigatória**, mover para cima/baixo, **Duplicar** e **Excluir**. A ordem muda **arrastando pela alça** ⠿ ou com as **setas do teclado** na alça. Tudo é **salvo sozinho** (o status mostra *Salvando…* / *Salvo às HH:MM*; se a rede falhar, tenta de novo a cada 5 s e avisa antes de sair da página) |
-| **Respostas** | Tabela das respostas (50 por página), **Ver** (todas as respostas de uma pessoa), excluir uma resposta, **Baixar planilha** (CSV para o Excel) e **Excluir todas** (só o dono) |
-| **Resumo** | Indicadores (total, últimos 7 dias, primeira e última resposta), gráfico de **respostas por dia** (30 dias) e um cartão por pergunta: barras com quantidade e % por opção (múltipla escolha, caixas, lista e escala, com média na escala), média/menor/maior (número) e as últimas 10 respostas (texto, e-mail, data, hora). Todo gráfico tem **Ver tabela** |
+| **Respostas** | Uma resposta embaixo da outra (50 por página, a mais recente em cima), cada uma num cartão com o número (*Resposta nº N*), data e hora, quem respondeu (com login) e **todas as perguntas na vertical**, cada pergunta com a resposta ao lado (no celular, embaixo) e *Sem resposta* quando ficou em branco; excluir uma resposta, **Baixar planilha** (CSV para o Excel) e **Excluir todas** (só o dono) |
+| **Resumo** | Indicadores (total, últimos 7 dias, primeira e última resposta), cartão **Média geral das notas** com a média de cada pergunta (se houver pergunta do tipo nota), gráfico de **respostas por dia** (30 dias; os dias do eixo aparecem espaçados, sem encostar, sempre com o último dia) e um cartão por pergunta: barras com quantidade e % por opção (múltipla escolha, caixas, lista, escala e nota, com média na escala e na nota), média/menor/maior (número) e as últimas 10 respostas (texto, e-mail, data, hora). Todo gráfico tem **Ver tabela** |
 | **Configurações** | Aceitando respostas; **Exigir login**; **Uma resposta por pessoa** (só com login); mensagem depois de enviar; link do formulário com **Gerar link novo** (o antigo para de funcionar); **Compartilhar** com outras pessoas que tenham a função; **Duplicar** (sem as respostas); **Excluir** (com respostas e imagens) |
 
-**Tipos de pergunta:** resposta curta (até 500 caracteres), parágrafo (até 5.000), múltipla escolha, caixas de seleção, lista suspensa (até 50 opções), escala linear (0 ou 1 até 2–10, com rótulos nas pontas), número (aceita vírgula), e-mail, data e hora. Também há dois blocos sem resposta: **Título e descrição** (separa seções) e **Imagem**. Imagens (banner e blocos): JPG, PNG, GIF ou WEBP, até `UPLOAD_MAX_MB` (padrão 8 MB), conferidas pelo conteúdo real do arquivo; ficam na pasta das imagens anexadas e entram no backup.
+**Tipos de pergunta:** resposta curta (até 500 caracteres), parágrafo (até 5.000), múltipla escolha, caixas de seleção, lista suspensa (até 50 opções), escala linear (0 ou 1 até 2–10, com rótulos nas pontas), **nota** (padrão de 1 a 5, até 10, com um texto para cada nota; veja abaixo), número (aceita vírgula), e-mail, data e hora. Também há dois blocos sem resposta: **Título e descrição** (separa seções) e **Imagem**. Imagens (banner e blocos): JPG, PNG, GIF ou WEBP, até `UPLOAD_MAX_MB` (padrão 8 MB), conferidas pelo conteúdo real do arquivo; ficam na pasta das imagens anexadas e entram no backup.
+
+**Pergunta do tipo nota:** a pessoa escolhe uma nota, mostrada em **caixas lado a lado** (na horizontal; em tela estreita quebram a linha), cada uma com o número e o texto dela. A caixa inteira é clicável e a escolhida fica destacada.
+- **Padrão:** de 1 a 5, com os textos **1 – Muito ruim**, **2 – Ruim**, **3 – Regular**, **4 – Bom** e **5 – Excelente**.
+- **No editor**, cada nota tem um campo com o texto, que pode ser **alterado** ou deixado em branco (aí aparece só o número). **Adicionar nota** acrescenta a próxima (até **10**) e o X da última a remove (mínimo **2**).
+- Nas Respostas e na planilha aparece como *4 – Bom* (ou só *4*, se a nota não tiver texto).
+- Se a pergunta perder notas depois de respondida (ex.: de 1 a 7 para 1 a 5), as respostas com 6 ou 7 continuam contando e aparecem no resumo como antigas.
+
+**Média das notas no Resumo** (só aparece se o formulário tiver pergunta do tipo nota):
+- cartão **Média geral das notas**, logo abaixo dos indicadores: um número grande que junta **todas as notas dadas em todas as perguntas do tipo nota** (soma de todas as notas ÷ quantidade de notas), com o texto da nota mais próxima, a quantidade de notas e, abaixo, a **média de cada pergunta** em barras, com **Ver tabela**. Perguntas deixadas em branco não entram na conta;
+- se as perguntas tiverem faixas diferentes (ex.: uma de 1 a 5 e outra de 1 a 10), cada nota conta em proporção da nota máxima da sua pergunta e a média geral aparece em **% da nota máxima**;
+- cada pergunta do tipo nota também mostra, no seu cartão, a **média** (ex.: *Média 4,2 de 5 (Bom)*) e as barras de cada nota;
+- o texto da média é o da nota mais próxima (ex.: 3,5 a 4,49 = texto da nota 4).
 
 **O link** (`/f/<código>`, botão *Copiar link*) abre o formulário **sem o menu do sistema**, mesmo para quem está logado:
 - **Sem "Exigir login"** (padrão): qualquer pessoa com o link responde, de forma **totalmente anônima**. O sistema **não guarda nome, login nem IP**.
 - **Com "Exigir login":** quem não está logado vai para o login e volta ao formulário. A resposta guarda **quem respondeu** (aparece nas Respostas e na planilha). Com **Uma resposta por pessoa**, quem já respondeu vê "Você já respondeu".
 - Formulário com *Aceitando respostas* desmarcado mostra "não está aceitando respostas".
-- **Validação no servidor:** obrigatórias, opções que existem, faixa da escala, número, e-mail, data e hora. Em erro, a página volta com o que foi digitado e a mensagem em cada pergunta.
+- **Validação no servidor:** obrigatórias, opções que existem, faixa da escala, nota dentro da faixa da pergunta (número inteiro), número, e-mail, data e hora. Em erro, a página volta com o que foi digitado e a mensagem em cada pergunta.
 - **Proteção contra envio em massa:** um campo escondido que só robôs preenchem (o envio é descartado) e no máximo 30 respostas por computador a cada 10 minutos em cada formulário.
 - O link funciona para **quem consegue acessar o servidor** do Mais System (hoje, a rede da empresa). Para pessoas de fora, o servidor precisaria ser publicado na internet.
 
@@ -1320,7 +1338,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | GET | `/painel/excluidas` | função *Atender demandas* | Lixeira e excluídas definitivamente da equipe (`/admin/excluidas` redireciona para cá) |
 | GET | `/organizacao` | função *Organização pessoal* | Organização pessoal (cria as listas iniciais no primeiro acesso) |
 | GET · POST | `/formularios` | função *Formulários* | Lista / cria um formulário novo |
-| GET | `/formularios/:id` · `/respostas` · `/resumo` · `/configuracoes` | função + dono ou compartilhado | Abas do formulário (`/respostas?resposta=<id>&pagina=N`) |
+| GET | `/formularios/:id` · `/respostas` · `/resumo` · `/configuracoes` | função + dono ou compartilhado | Abas do formulário (`/respostas?pagina=N`) |
 | GET | `/formularios/:id/respostas.csv` | função + dono ou compartilhado | Planilha das respostas (CSV com `;` e BOM) |
 | POST | `/formularios/:id/salvar` | função + dono ou compartilhado | Salvamento automático do editor (JSON: `titulo`, `descricao`, `campos`; CSRF no cabeçalho) |
 | POST | `/formularios/:id/imagem` · `/banner/remover` | função + dono ou compartilhado | Envia imagem (multipart `imagens`; `banner=1` vira o banner) / tira o banner. Responde JSON |
@@ -1477,6 +1495,10 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 17/12/2026 | 1.48.0 | **Formulários: média geral em destaque e notas configuráveis.** O Resumo ganha o cartão **Média geral das notas** (número grande, juntando todas as notas de todas as perguntas do tipo nota, com a média de cada pergunta em barras e *Ver tabela*), que aparece com uma ou mais perguntas de nota; com faixas diferentes, a média geral sai em % da nota máxima. A pergunta *Nota* passa a ter **um texto para cada nota**, editável no editor (padrão *Muito ruim* a *Excelente*), e a faixa pode ir de **1 a 2 até 1 a 10** (*Adicionar nota* / remover a última). Na página pública, as notas aparecem em caixas clicáveis lado a lado, sem o círculo do rádio. **Gráficos:** os rótulos do eixo (ex.: dias do gráfico *Respostas por dia*) não se sobrepõem mais; o intervalo entre eles depende do espaço e o último sempre aparece (vale também para os Dashboards). Seção 3.10. |
+| 17/12/2026 | 1.47.0 | **Avisos no canto inferior direito:** as mensagens de resultado de uma ação (antes uma faixa no topo da tela) viram avisos flutuantes no canto inferior direito, em todas as telas. Somem **arrastando para o lado** ou no **X**, sem recarregar; o de sucesso some sozinho em 6 s, erro e alerta ficam até fechar. A Organização pessoal e o erro ao salvar a ordem do Kanban passam a usar o mesmo aviso (`window.mostrarAviso`). Avisos fixos das telas não mudaram. Seção 3.1. |
+| 17/12/2026 | 1.46.1 | **Formulários: respostas na vertical.** A aba *Respostas* deixa de ser uma tabela larga (uma coluna por pergunta) e passa a mostrar **um cartão por resposta**, com as perguntas uma embaixo da outra e o texto completo (sem cortar). O botão *Ver* e o painel de detalhe saíram, porque o cartão já mostra tudo. Seção 3.10. |
+| 17/12/2026 | 1.46.0 | **Formulários: pergunta do tipo nota (1 a 5).** Novo tipo *Nota (1 a 5)*: as cinco opções aparecem lado a lado, com número e significado (*Muito ruim*, *Ruim*, *Regular*, *Bom*, *Excelente*); validada no servidor (inteiro de 1 a 5). No Resumo, cada pergunta mostra a média e o significado, os indicadores ganham a **média geral das notas** (todas as notas de todas as perguntas do tipo nota) e, com duas ou mais, o cartão **Média das notas por pergunta** com *Ver tabela*. Respostas e planilha mostram *4 – Bom*. Seção 3.10. |
 | 17/12/2026 | 1.45.1 | Menu: *Lixeira de usuários* passou a ficar **dentro de Usuários**. Em *Administração*, passar o mouse em *Usuários* abre um 2º nível ao lado, com *Usuários* (lista) e *Lixeira de usuários*. Também abre com o teclado. No celular, os dois níveis aparecem abertos, um abaixo do outro. |
 | 17/12/2026 | 1.45.0 | **Lixeira de usuários em tela própria:** saiu do fim da tela *Usuários* e virou o submenu *Administração › Lixeira de usuários* (`/admin/usuarios/lixeira`, mesma função *Usuários*), com a lixeira e o registro dos excluídos definitivamente. Restaurar, excluir do histórico e remover registro voltam para essa tela. Tirado o texto de ajuda acima da lista de usuários. |
 | 17/12/2026 | 1.44.0 | **Usuários: filtros e painel lateral.** Busca (nome, e-mail ou CPF) e filtros somados por **setor**, **perfil de acesso**, **equipe** e **situação** (ativos, inativos, sem CPF), com o total "N de M" e *Limpar filtros*. Novo ícone de **olho** em cada linha: painel lateral só de leitura com os dados, o **ID na Voalle**, o perfil e as funções, e o botão **Editar**, que abre o modal. O ID da pessoa na Voalle também ganhou destaque na área *Dados* do modal de edição. |

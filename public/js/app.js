@@ -258,4 +258,95 @@
 
   // Voltar pelo navegador (página restaurada do cache) não pode ficar "carregando"
   window.addEventListener('pageshow', limparCarregando);
+
+  // ---------- Avisos no canto inferior direito (toasts) ----------
+  // Arrastar para o lado (mouse ou dedo) ou clicar no X remove sem recarregar a página.
+  // O de sucesso some sozinho em 6 s (pausa com o mouse em cima ou com o foco nele); erro e alerta ficam até fechar.
+  // Outros scripts mostram avisos com window.mostrarAviso('texto', 'ok' | 'erro' | 'alerta').
+  var caixaToasts = document.getElementById('toasts');
+  var ICONES_TOAST = { ok: 'check_circle', erro: 'error', alerta: 'warning' };
+
+  function fecharToast(t, direcao) {
+    if (t.dataset.saindo) return;
+    t.dataset.saindo = '1';
+    clearTimeout(t._tempo);
+    t.classList.remove('arrastando');
+    t.classList.add('saindo');
+    t.style.transform = 'translateX(' + (direcao || 1) * (t.offsetWidth + 32) + 'px)';
+    var remover = function () { if (t.parentNode) t.parentNode.removeChild(t); };
+    t.addEventListener('transitionend', remover);
+    setTimeout(remover, 400); // sem animação (reduzir movimento), transitionend não dispara
+  }
+
+  function agendarToast(t) {
+    clearTimeout(t._tempo);
+    if (t.classList.contains('ok')) t._tempo = setTimeout(function () { fecharToast(t, 1); }, 6000);
+  }
+
+  function prepararToast(t) {
+    var fechar = t.querySelector('.toast-fechar');
+    if (fechar) fechar.addEventListener('click', function () { fecharToast(t, 1); });
+    t.addEventListener('mouseenter', function () { clearTimeout(t._tempo); });
+    t.addEventListener('mouseleave', function () { agendarToast(t); });
+    t.addEventListener('focusin', function () { clearTimeout(t._tempo); });
+    t.addEventListener('focusout', function () { agendarToast(t); });
+
+    var inicioX = null, inicioT = 0, dx = 0;
+    t.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || (e.target.closest && e.target.closest('button, a'))) return;
+      inicioX = e.clientX; inicioT = Date.now(); dx = 0;
+      t.setPointerCapture(e.pointerId);
+      t.classList.add('arrastando');
+      clearTimeout(t._tempo);
+    });
+    t.addEventListener('pointermove', function (e) {
+      if (inicioX === null) return;
+      dx = e.clientX - inicioX;
+      t.style.transform = 'translateX(' + dx + 'px)';
+      t.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / t.offsetWidth));
+    });
+    var soltar = function () {
+      if (inicioX === null) return;
+      inicioX = null;
+      var rapido = Math.abs(dx) > 30 && Math.abs(dx) / Math.max(1, Date.now() - inicioT) > 0.5;
+      if (Math.abs(dx) > t.offsetWidth * 0.3 || rapido) { t.style.opacity = ''; fecharToast(t, dx < 0 ? -1 : 1); return; }
+      t.classList.remove('arrastando');
+      t.style.transform = '';
+      t.style.opacity = '';
+      agendarToast(t);
+    };
+    t.addEventListener('pointerup', soltar);
+    t.addEventListener('pointercancel', soltar);
+    agendarToast(t);
+  }
+
+  window.mostrarAviso = function (msg, tipo) {
+    if (!caixaToasts) { window.alert(msg); return; }
+    tipo = ICONES_TOAST[tipo] ? tipo : 'ok';
+    var t = document.createElement('div');
+    t.className = 'toast ' + tipo;
+    t.setAttribute('role', tipo === 'ok' ? 'status' : 'alert');
+    var icone = document.createElement('span');
+    icone.className = 'material-symbols-outlined toast-icone';
+    icone.setAttribute('aria-hidden', 'true');
+    icone.textContent = ICONES_TOAST[tipo];
+    var texto = document.createElement('span');
+    texto.className = 'toast-texto';
+    texto.textContent = msg;
+    var fechar = document.createElement('button');
+    fechar.type = 'button';
+    fechar.className = 'icone-botao escuro toast-fechar';
+    fechar.setAttribute('aria-label', 'Fechar o aviso');
+    fechar.title = 'Fechar';
+    fechar.innerHTML = '<span class="material-symbols-outlined">close</span>';
+    t.appendChild(icone); t.appendChild(texto); t.appendChild(fechar);
+    // No máximo 4 na tela: o mais antigo sai
+    var abertos = caixaToasts.querySelectorAll('.toast:not(.saindo)');
+    if (abertos.length >= 4) fecharToast(abertos[0], 1);
+    caixaToasts.appendChild(t);
+    prepararToast(t);
+    return t;
+  };
+
+  if (caixaToasts) caixaToasts.querySelectorAll('.toast').forEach(prepararToast);
 })();

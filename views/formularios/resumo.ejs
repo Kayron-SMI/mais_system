@@ -27,6 +27,44 @@
   </div>
 </section>
 
+<% if (notas) {
+  // Média geral: na faixa das perguntas (ex.: "4,2 de 5") quando todas têm a mesma; senão, em % da nota máxima
+  const geralTexto = notas.qtd === 0 ? '–' : notas.mesmaFaixa ? num(notas.media, 2) : notas.pct + '%';
+  const geralDe = notas.qtd === 0 ? '' : notas.mesmaFaixa ? 'de ' + notas.notaMax : 'da nota máxima';
+%>
+<section class="cartao grafico-cartao notas-geral" aria-labelledby="notas-geral-titulo">
+  <div class="notas-geral-topo">
+    <div class="notas-geral-numero">
+      <h2 id="notas-geral-titulo">Média geral das notas</h2>
+      <p><strong><%= geralTexto %></strong> <span class="indicador-de"><%= geralDe %></span></p>
+      <p class="dica"><%= notas.qtd === 0 ? 'Nenhuma nota ainda.' : (notas.rotuloMedia ? notas.rotuloMedia + ' · ' : '') + notas.qtd + ' nota(s) em ' + notas.perguntas.length + ' pergunta(s)' %></p>
+    </div>
+    <p class="dica notas-geral-como">Junta todas as notas dadas em todas as perguntas do tipo nota<%= notas.mesmaFaixa ? '' : ' (as perguntas têm faixas diferentes, então cada nota conta em proporção da nota máxima da pergunta)' %>. Perguntas deixadas em branco não entram na conta.</p>
+  </div>
+  <ul class="barras-h notas-medias" aria-label="Média de cada pergunta">
+    <% notas.perguntas.forEach(function (p) { %>
+      <li>
+        <span class="barras-h-nome" title="<%= p.titulo %>"><%= p.titulo %></span>
+        <span class="barras-h-trilho" data-tip="<%= p.titulo %>|s1:Média <%= num(p.media, 2) %> de <%= p.notaMax %><%= p.rotuloMedia ? ' (' + p.rotuloMedia + ')' : '' %> · <%= p.responderam %> nota(s)">
+          <span class="barras-h-barra" style="width: <%= ((p.media || 0) / p.notaMax * 100).toFixed(2) %>%"><% if (p.media) { %><span class="seg s1" style="flex-grow: 1"></span><% } %></span>
+        </span>
+        <span class="barras-h-valor"><%= num(p.media, 2) %> <small><%= p.media === null ? '' : (p.rotuloMedia || 'de ' + p.notaMax) %></small></span>
+      </li>
+    <% }) %>
+  </ul>
+  <details class="tabela-grafico">
+    <summary>Ver tabela</summary>
+    <div class="tabela-rolagem"><table class="tabela">
+      <thead><tr><th>Pergunta</th><th>Média</th><th>Faixa</th><th>Significado</th><th>Notas</th></tr></thead>
+      <tbody>
+        <% notas.perguntas.forEach(function (p) { %><tr><td><%= p.titulo %></td><td><%= num(p.media, 2) %></td><td>1 a <%= p.notaMax %></td><td><%= p.rotuloMedia || '–' %></td><td><%= p.responderam %></td></tr><% }) %>
+        <tr><th>Média geral</th><th><%= geralTexto %></th><th><%= notas.mesmaFaixa ? '1 a ' + notas.notaMax : '% da máxima' %></th><th><%= notas.rotuloMedia || '–' %></th><th><%= notas.qtd %></th></tr>
+      </tbody>
+    </table></div>
+  </details>
+</section>
+<% } %>
+
 <section class="cartao grafico-cartao">
   <div class="grafico-cabecalho"><h2>Respostas por dia (últimos 30 dias)</h2></div>
   <div class="grafico-area"><%- svgDias %></div>
@@ -50,7 +88,8 @@
       <span class="dica"><%= r.responderam %> de <%= r.total %> responderam</span>
     </div>
     <% if (r.linhas) { const max = Math.max(1, ...r.linhas.map(function (l) { return l.qtd; })); %>
-      <% if (r.media !== undefined) { %><p class="form-media">Média: <strong><%= num(r.media, 2) %></strong> (escala de <%= c.min %> a <%= c.max %>)</p><% } %>
+      <% if (c.tipo === 'nota') { %><p class="form-media">Média: <strong><%= num(r.media, 2) %></strong> de <%= r.notaMax %><%= r.rotuloMedia ? ' (' + r.rotuloMedia + ')' : '' %></p>
+      <% } else if (r.media !== undefined) { %><p class="form-media">Média: <strong><%= num(r.media, 2) %></strong> (escala de <%= c.min %> a <%= c.max %>)</p><% } %>
       <% if (!r.responderam) { %>
         <p class="vazio pequeno">Sem respostas ainda.</p>
       <% } else { %>
@@ -68,7 +107,7 @@
       <details class="tabela-grafico">
         <summary>Ver tabela</summary>
         <div class="tabela-rolagem"><table class="tabela">
-          <thead><tr><th><%= c.tipo === 'escala' ? 'Valor' : 'Opção' %></th><th>Respostas</th><th>%</th></tr></thead>
+          <thead><tr><th><%= c.tipo === 'escala' ? 'Valor' : c.tipo === 'nota' ? 'Nota' : 'Opção' %></th><th>Respostas</th><th>%</th></tr></thead>
           <tbody><% r.linhas.forEach(function (l) { %><tr><td><%= l.nome %></td><td><%= l.qtd %></td><td><%= l.pct %>%</td></tr><% }) %></tbody>
         </table></div>
       </details>

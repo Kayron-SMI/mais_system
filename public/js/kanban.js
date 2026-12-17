@@ -100,7 +100,7 @@
     lista.classList.add('salvando');
     fetch('/painel/kanban/ordem', { method: 'POST', credentials: 'same-origin', headers: { 'x-csrf-token': csrf }, body: corpo })
       .then(function (r) { if (!r.ok) throw new Error(); })
-      .catch(function () { window.alert('Não foi possível salvar a nova ordem. Recarregue a página e tente de novo.'); })
+      .catch(function () { var m = 'Não foi possível salvar a nova ordem. Recarregue a página e tente de novo.'; if (window.mostrarAviso) window.mostrarAviso(m, 'erro'); else window.alert(m); })
       .finally(function () { lista.classList.remove('salvando'); });
   }
 

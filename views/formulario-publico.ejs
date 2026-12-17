@@ -101,6 +101,13 @@
                 </div>
                 <% if (c.rotuloMax) { %><span class="form-escala-rotulo"><%= c.rotuloMax %></span><% } %>
               </div>
+            <% } else if (c.tipo === 'nota') { %>
+              <% const rotulosNota = Array.isArray(c.rotulos) && c.rotulos.length >= 2 ? c.rotulos : tipos.nota.valores; %>
+              <div class="form-nota">
+                <% rotulosNota.forEach(function (rotulo, i) { const n = i + 1; %>
+                  <label><input type="radio" name="<%= nome %>" value="<%= n %>" <%= String(v(c.id)) === String(n) ? 'checked' : '' %> <%= c.obrigatorio && n === 1 ? 'required' : '' %>><strong><%= n %></strong><% if (rotulo) { %><span><%= rotulo %></span><% } %></label>
+                <% }) %>
+              </div>
             <% } %>
             <% if (erro) { %><p class="form-erro" id="<%= idErro %>"><span class="material-symbols-outlined">error</span><%= erro %></p><% } %>
           </fieldset>

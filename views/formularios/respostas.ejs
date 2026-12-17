@@ -15,53 +15,35 @@
   </div>
 </div>
 
-<% if (detalhe) { %>
-  <section class="cartao form-detalhe" aria-labelledby="detalhe-titulo">
-    <div class="cartao-cabecalho">
-      <h2 id="detalhe-titulo">Resposta de <%= fmtDataHora(detalhe.criada_em) %></h2>
-      <a class="icone-botao escuro" href="/formularios/<%= f.id %>/respostas" aria-label="Fechar a resposta" title="Fechar"><span class="material-symbols-outlined">close</span></a>
-    </div>
-    <% if (f.exige_login || detalhe.usuario_nome) { %><p><strong>Respondente:</strong> <%= detalhe.usuario_nome ? detalhe.usuario_nome + ' (' + detalhe.usuario_email + ')' : 'anônimo' %></p><% } %>
-    <dl class="form-detalhe-lista">
-      <% perguntas.forEach(function (c) { const t = textoResposta(c, detalhe.respostas[c.id]); %>
-        <dt><%= c.titulo || 'Pergunta sem título' %></dt>
-        <dd class="<%= t ? '' : 'vazio' %>"><%= t || 'Sem resposta' %></dd>
-      <% }) %>
-    </dl>
-  </section>
-<% } %>
-
 <% if (!qtdRespostas) { %>
   <section class="cartao vazio-grande">
     <span class="material-symbols-outlined">inbox</span>
     <p>Nenhuma resposta ainda. Envie o link do formulário (botão <strong>Copiar link</strong>) para as pessoas responderem.</p>
   </section>
 <% } else { %>
-<div class="tabela-rolagem">
-  <table class="tabela tabela-respostas">
-    <thead><tr>
-      <th>Enviada em</th>
-      <% if (f.exige_login) { %><th>Respondente</th><% } %>
-      <% perguntas.forEach(function (c) { %><th title="<%= c.titulo %>"><%= c.titulo || 'Pergunta sem título' %></th><% }) %>
-      <th><span class="sr-only">Ações</span></th>
-    </tr></thead>
-    <tbody>
-    <% respostas.forEach(function (r) { %>
-      <tr class="<%= detalhe && detalhe.id === r.id ? 'selecionada' : '' %>">
-        <td><%= fmtDataHora(r.criada_em) %></td>
-        <% if (f.exige_login) { %><td><%= r.usuario_nome || 'anônimo' %></td><% } %>
-        <% perguntas.forEach(function (c) { const t = textoResposta(c, r.respostas[c.id]); %><td title="<%= t %>"><%= t.length > 80 ? t.slice(0, 80) + '…' : t %></td><% }) %>
-        <td class="acoes-linha">
-          <a class="botao-texto" href="?resposta=<%= r.id %><%= pagina > 1 ? '&pagina=' + pagina : '' %>"><span class="material-symbols-outlined">visibility</span>Ver</a>
-          <form method="post" action="/formularios/<%= f.id %>/respostas/<%= r.id %>/excluir" data-confirmar="Excluir esta resposta?">
-            <%- include('../partials/csrf') %>
-            <button class="icone-botao escuro" aria-label="Excluir a resposta de <%= fmtDataHora(r.criada_em) %>" title="Excluir"><span class="material-symbols-outlined">delete</span></button>
-          </form>
-        </td>
-      </tr>
-    <% }) %>
-    </tbody>
-  </table>
+<div class="form-respostas">
+  <% respostas.forEach(function (r, i) { const numero = qtdRespostas - ((pagina - 1) * porPagina + i); %>
+    <article class="cartao form-resposta" id="resposta-<%= r.id %>" aria-labelledby="resposta-titulo-<%= r.id %>">
+      <div class="form-resposta-topo">
+        <div>
+          <h2 id="resposta-titulo-<%= r.id %>">Resposta nº <%= numero %></h2>
+          <p class="dica"><span class="material-symbols-outlined icone-texto">schedule</span><%= fmtDataHora(r.criada_em) %><% if (f.exige_login || r.usuario_nome) { %> · <span class="material-symbols-outlined icone-texto">person</span><%= r.usuario_nome ? r.usuario_nome + ' (' + r.usuario_email + ')' : 'anônimo' %><% } %></p>
+        </div>
+        <form method="post" action="/formularios/<%= f.id %>/respostas/<%= r.id %>/excluir" data-confirmar="Excluir esta resposta?">
+          <%- include('../partials/csrf') %>
+          <button class="icone-botao escuro" aria-label="Excluir a resposta nº <%= numero %>" title="Excluir"><span class="material-symbols-outlined">delete</span></button>
+        </form>
+      </div>
+      <dl class="form-resposta-lista">
+        <% perguntas.forEach(function (c) { const t = textoResposta(c, r.respostas[c.id]); %>
+          <div>
+            <dt><%= c.titulo || 'Pergunta sem título' %></dt>
+            <dd class="<%= t ? '' : 'vazio' %>"><%= t || 'Sem resposta' %></dd>
+          </div>
+        <% }) %>
+      </dl>
+    </article>
+  <% }) %>
 </div>
 <% if (paginas > 1) { %>
   <nav class="paginacao" aria-label="Páginas">

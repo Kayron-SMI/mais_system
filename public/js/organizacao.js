@@ -11,7 +11,6 @@
   var LIM = D.limites;
   var modal = document.getElementById('org-modal');
   var gavArq = document.getElementById('org-arquivados');
-  var avisoEl = document.getElementById('org-aviso');
 
   var aberto = null;          // id do cartão aberto no modal
   var atividades = [];        // comentários e atividade do cartão aberto
@@ -88,11 +87,9 @@
     return { classe: '', icone: 'schedule', texto: curta(c.prazo), nome: 'No prazo' };
   }
 
-  function aviso(msg) {
-    avisoEl.textContent = msg;
-    avisoEl.hidden = false;
-    clearTimeout(aviso.t);
-    aviso.t = setTimeout(function () { avisoEl.hidden = true; }, 6000);
+  // Aviso no canto inferior direito (window.mostrarAviso, de app.js); tipo padrão: erro
+  function aviso(msg, tipo) {
+    if (window.mostrarAviso) window.mostrarAviso(msg, tipo || 'erro');
   }
 
   // Guarda e devolve o que a pessoa estava digitando (e o foco) quando a tela é redesenhada
@@ -726,7 +723,7 @@
       verChecklist = true;
       desenharModal();
       var n = document.getElementById('org-m-check-novo'); if (n) { n.focus(); n.scrollIntoView({ block: 'nearest' }); }
-    } else if (a === 'arquivar') silencioso(enviar('cartao-arquivar', { id: id }).then(function () { fecharModal(); aviso('Cartão arquivado. Para trazer de volta, use "Arquivados" no topo do quadro.'); }));
+    } else if (a === 'arquivar') silencioso(enviar('cartao-arquivar', { id: id }).then(function () { fecharModal(); aviso('Cartão arquivado. Para trazer de volta, use "Arquivados" no topo do quadro.', 'ok'); }));
     else if (a === 'excluir') {
       if (window.confirm('Excluir o cartão "' + k.c.titulo + '"? Não dá para desfazer.\n\nSe quiser só tirar do quadro, use "Arquivar cartão".')) {
         silencioso(enviar('cartao-excluir', { id: id }).then(fecharModal));
