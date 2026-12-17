@@ -43,6 +43,7 @@
   // Administração: só as áreas liberadas pelo perfil de acesso (helpers.AREAS_ADMIN)
   const subsAdmin = [
     { href: '/admin/usuarios', icone: 'person', rotulo: 'Usuários', funcao: 'admin.usuarios' },
+    { href: '/admin/usuarios/lixeira', icone: 'person_remove', rotulo: 'Lixeira de usuários', funcao: 'admin.usuarios' },
     { href: '/admin/perfis', icone: 'badge', rotulo: 'Perfis de acesso', funcao: 'admin.perfis' },
     { href: '/admin/equipes', icone: 'groups', rotulo: 'Equipes', funcao: 'admin.equipes' },
     { href: '/admin/setores', icone: 'apartment', rotulo: 'Setores', funcao: 'admin.setores' },
@@ -52,7 +53,8 @@
     { href: '/admin/backup', icone: 'backup', rotulo: 'Backup', funcao: 'admin.backup' },
     { href: '/admin/manutencao', icone: 'build', rotulo: 'Manutenção', funcao: 'admin.manutencao' },
   ].filter(function (s) { return temFuncao(usuario, s.funcao); })
-   .map(function (s) { return Object.assign({}, s, { ativo: caminho.startsWith(s.href) }); });
+   // Usuários não fica marcado na Lixeira de usuários (/admin/usuarios/lixeira)
+   .map(function (s) { return Object.assign({}, s, { ativo: caminho.startsWith(s.href) && !(s.href === '/admin/usuarios' && caminho.startsWith('/admin/usuarios/lixeira')) }); });
   if (subsAdmin.length) {
     itens.push({ href: subsAdmin[0].href, icone: 'admin_panel_settings', rotulo: 'Administração', ativo: caminho.startsWith('/admin'), subs: subsAdmin });
   }

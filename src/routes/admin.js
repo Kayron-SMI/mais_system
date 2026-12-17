@@ -84,6 +84,11 @@ router.get('/usuarios', async (req, res) => {
     listarEquipes(),
   ]);
   const semCpf = usuarios.filter((u) => u.ativo && !u.cpf);
+  res.render('admin/usuarios', { titulo: 'Cadastros – Usuários', usuarios, setores, equipes, perfisAcesso: await perfis.listar(), grupos: GRUPOS_FUNCOES, semCpf });
+});
+
+// Lixeira de usuários (submenu próprio): quem pode voltar e o registro de quem foi excluído de vez
+router.get('/usuarios/lixeira', async (req, res) => {
   const { rows: lixeiraUsuarios } = await db.query(
     `SELECT u.id, u.nome, u.email_original, COALESCE(p.nome, u.perfil) AS perfil, u.excluido_em, e.nome AS equipe_nome, x.nome AS excluido_por_nome
        FROM usuarios u LEFT JOIN equipes e ON e.id = u.equipe_id LEFT JOIN usuarios x ON x.id = u.excluido_por
@@ -94,7 +99,7 @@ router.get('/usuarios', async (req, res) => {
     `SELECT x.*, u.nome AS excluido_por_nome FROM usuarios_excluidos x LEFT JOIN usuarios u ON u.id = x.excluido_por
       ORDER BY x.excluido_em DESC LIMIT 50`
   );
-  res.render('admin/usuarios', { titulo: 'Cadastros – Usuários', usuarios, setores, equipes, perfisAcesso: await perfis.listar(), grupos: GRUPOS_FUNCOES, semCpf, excluidos, lixeiraUsuarios });
+  res.render('admin/usuarios-lixeira', { titulo: 'Cadastros – Lixeira de usuários', excluidos, lixeiraUsuarios });
 });
 
 async function lerUsuario(body) {
@@ -212,7 +217,7 @@ router.post('/usuarios/:id/excluir', async (req, res) => {
   }
 
   if (!resultado) return voltar(req, res, '/admin/usuarios', 'erro', 'Usuário não encontrado.');
-  let msg = `Usuário ${resultado.u.nome} movido para a lixeira: perdeu o acesso, e o e-mail e o CPF ficaram livres. Dá para restaurar no fim desta página.`;
+  let msg = `Usuário ${resultado.u.nome} movido para a lixeira: perdeu o acesso, e o e-mail e o CPF ficaram livres. Dá para restaurar em Administração › Lixeira de usuários.`;
   if (resultado.emAberto) msg += ` ${resultado.emAberto} demanda(s) em aberto voltaram para "Sem atendente".`;
   voltar(req, res, '/admin/usuarios', 'ok', msg);
 });
@@ -243,8 +248,8 @@ router.post('/usuarios/:id/restaurar', async (req, res) => {
     );
     return { u };
   });
-  if (resultado.erro) return voltar(req, res, '/admin/usuarios', 'erro', resultado.erro);
-  voltar(req, res, '/admin/usuarios', 'ok', `Usuário ${resultado.u.nome} restaurado, com o mesmo e-mail, CPF, senha, perfil e equipe. As demandas que voltaram para "Sem atendente" não voltam para ele automaticamente.`);
+  if (resultado.erro) return voltar(req, res, '/admin/usuarios/lixeira', 'erro', resultado.erro);
+  voltar(req, res, '/admin/usuarios/lixeira', 'ok', `Usuário ${resultado.u.nome} restaurado, com o mesmo e-mail, CPF, senha, perfil e equipe. As demandas que voltaram para "Sem atendente" não voltam para ele automaticamente.`);
 });
 
 router.post('/usuarios/:id/apagar', async (req, res) => {
@@ -281,8 +286,8 @@ router.post('/usuarios/:id/apagar', async (req, res) => {
     );
     return { u, temHistorico };
   });
-  if (!resultado) return voltar(req, res, '/admin/usuarios', 'erro', 'Usuário não encontrado na lixeira.');
-  voltar(req, res, '/admin/usuarios', 'ok', resultado.temHistorico
+  if (!resultado) return voltar(req, res, '/admin/usuarios/lixeira', 'erro', 'Usuário não encontrado na lixeira.');
+  voltar(req, res, '/admin/usuarios/lixeira', 'ok', resultado.temHistorico
     ? `${resultado.u.nome} excluído do histórico. Como tinha registros, só o nome ficou nas demandas.`
     : `${resultado.u.nome} excluído do histórico: o cadastro foi apagado por completo.`);
 });
@@ -600,7 +605,7 @@ router.get('/excluidas', (req, res) => res.redirect('/painel/excluidas'));
 // Remove um registro do histórico de usuários excluídos
 router.post('/usuarios/excluidos/:id/remover', async (req, res) => {
   const r = await db.query('DELETE FROM usuarios_excluidos WHERE id = $1', [inteiro(req.params.id)]);
-  voltar(req, res, '/admin/usuarios', r.rowCount ? 'ok' : 'erro', r.rowCount ? 'Registro removido do histórico de usuários excluídos.' : 'Registro não encontrado.');
+  voltar(req, res, '/admin/usuarios/lixeira', r.rowCount ? 'ok' : 'erro', r.rowCount ? 'Registro removido do histórico de usuários excluídos.' : 'Registro não encontrado.');
 });
 
 // ---------- Tipos de andamento ----------

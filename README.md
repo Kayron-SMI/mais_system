@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **17/12/2026** · Versão **1.44.0**
+> Última atualização: **17/12/2026** · Versão **1.45.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -140,7 +140,7 @@ O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um c
 | **Demandas > Excluídas** | `/painel/excluidas` | Função *Atender demandas* | Lixeira e excluídas definitivamente da equipe. Todos da equipe consultam; quem tem a função *Excluir demandas* restaura, exclui definitivamente e remove registros (seção 4.6). |
 | **Formulários** | `/formularios` | Função *Formulários* | Formulários estilo Google Formulários: editor com arrastar, link público, respostas, resumo e configurações (seção 3.10). |
 | **Responder formulário** | `/f/<código>` | Qualquer pessoa com o link (ou só quem tem login, se o formulário exigir) | Página do formulário, sem o menu do sistema (seção 3.10). |
-| **Administração** | `/admin/...` | Cada submenu com a sua função | Uma tela para cada submenu do menu lateral: **cadastros** (Usuários, com a lixeira de usuários; **Perfis de acesso**; Equipes, com a abertura automática na Voalle; Setores; Categorias; Tipos de andamento, com a **etapa do Kanban**), **Servidor** (seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9). |
+| **Administração** | `/admin/...` | Cada submenu com a sua função | Uma tela para cada submenu do menu lateral: **cadastros** (Usuários; **Lixeira de usuários**; **Perfis de acesso**; Equipes, com a abertura automática na Voalle; Setores; Categorias; Tipos de andamento, com a **etapa do Kanban**), **Servidor** (seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9). |
 
 ### 3.1 Menu lateral e navegação
 Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma barra fina no topo.
@@ -155,7 +155,7 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 | **Organização pessoal** | Função *Organização pessoal* | – (fica logo abaixo de *Demandas*; quem não tem *Demandas* vê logo abaixo de *Meus chamados*) |
 | **Dashboards** | Função *Dashboards* | – (agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
 | **Formulários** | Função *Formulários* | – (as abas Perguntas, Respostas, Resumo e Configurações ficam dentro de cada formulário) |
-| **Administração** | Quem tem alguma função de Administração (só as áreas liberadas aparecem) | Usuários, **Perfis de acesso**, Equipes, Setores, Categorias, Tipos de andamento, **Servidor** (saúde e alertas; seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9) |
+| **Administração** | Quem tem alguma função de Administração (só as áreas liberadas aparecem) | Usuários, **Lixeira de usuários**, **Perfis de acesso**, Equipes, Setores, Categorias, Tipos de andamento, **Servidor** (saúde e alertas; seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9) |
 | Notificações (com o nº de não lidas) | Todos | – |
 | Minha conta | Todos | – |
 
@@ -794,17 +794,17 @@ Telas de cadastro do menu **Administração**, em `/admin/...`. Cada tela exige 
 
   As funções **não** são marcadas por pessoa: vêm do perfil. Para liberar ou tirar uma função de alguém, troque o perfil dele ou edite o perfil (em *Perfis de acesso*). Campo obrigatório vazio em outra área abre a área dele. O CPF é formatado enquanto se digita (000.000.000-00). Se houver usuários ativos **sem CPF**, um aviso no topo lista quem são. Se algum dado não passar na validação (CPF inválido, e-mail ou CPF já cadastrados, equipe faltando, senha curta), nada é gravado e a mensagem aparece no modal, **sem apagar o que foi digitado**. *Cancelar* (ou Esc) descarta o que não foi salvo. O envio é feito por `fetch` (`data-envio-fetch` em [public/js/app.js](public/js/app.js); o servidor responde JSON quando recebe o cabeçalho `x-resposta: json`). Modais, painel lateral e filtros: [public/js/cadastros.js](public/js/cadastros.js) e [views/admin/_usuario-gaveta.ejs](views/admin/_usuario-gaveta.ejs).
 
-  **Excluir usuário** (área *Remover* do modal, menos na própria conta, com confirmação): o usuário vai para a **Lixeira de usuários**, no fim da tela.
+  **Excluir usuário** (área *Remover* do modal, menos na própria conta, com confirmação): o usuário vai para a **Lixeira de usuários**, tela própria no menu *Administração › Lixeira de usuários* (`/admin/usuarios/lixeira`, logo abaixo de *Usuários*; mesma função *Usuários*).
   - perde o acesso na hora (a sessão aberta cai na próxima ação) e some de todas as listas;
   - o **e-mail e o CPF ficam livres** para outro cadastro, e uma cópia fica guardada para a restauração;
   - as demandas em que ele era o **responsável** voltam para *Sem atendente*, com um apontamento interno registrando isso;
   - as demandas que ele abriu continuam existindo para a equipe, e as notificações dele são apagadas.
 
-  Na **Lixeira de usuários**:
+  Na tela **Lixeira de usuários**:
   - **Restaurar** devolve o acesso com o mesmo e-mail, CPF, senha, perfil de acesso e equipe. Se o e-mail ou o CPF tiver sido usado por outra pessoa nesse meio-tempo, o sistema avisa e não restaura. As demandas que voltaram para *Sem atendente* não voltam sozinhas para ele.
   - **Excluir do histórico** apaga de vez. Sem nenhum registro (nunca abriu demanda, não aparece no histórico nem nos logs da Voalle), o cadastro é removido por completo. Com histórico, só o **nome** fica, como "Fulano (excluído)", para o histórico das demandas continuar legível.
 
-  Abaixo, **Usuários excluídos definitivamente** lista quem foi excluído do histórico, de qual modo, por quem e quando, com **Remover do histórico** em cada registro. Usuários excluídos antes da versão 1.10.0 já estão nessa lista, porque os dados deles foram apagados naquela época.
+  Na mesma tela, abaixo, **Usuários excluídos definitivamente** lista quem foi excluído do histórico, de qual modo, por quem e quando, com **Remover do histórico** em cada registro. Usuários excluídos antes da versão 1.10.0 já estão nessa lista, porque os dados deles foram apagados naquela época.
 
   É aqui que se define quem atende o Marketing: um perfil com *Atender demandas* (ex.: *Atendente*) e a equipe *Marketing*. Desative em vez de excluir. Ninguém desativa a própria conta nem a troca para um perfil sem a função *Usuários*, e precisa sobrar pelo menos um usuário ativo com *Usuários* e *Perfis de acesso*.
 - **Perfis de acesso** (função *Perfis de acesso*): um cartão por perfil, com a descrição, quantos usuários estão nele (e os nomes) e as funções por área. **Novo perfil** e o ícone **Editar** abrem o modal com nome, descrição e as funções agrupadas por área (*Atendimento*, *Ferramentas*, *Administração*), cada uma com a explicação. A caixa da área marca ou desmarca todas as funções dela. Funções que dependem de outra (*Dashboards*, *Editar título e descrição*, *Excluir demandas* precisam de *Atender demandas*) só ficam disponíveis com ela. Salvar vale na hora para todos os usuários do perfil; um perfil que deixa de ter *Atender demandas* tira a equipe dos seus usuários. No seu próprio perfil, *Perfis de acesso* fica travada. **Excluir perfil** só aparece em perfil sem usuários (contando os da lixeira de usuários). Código: [src/services/perfis.js](src/services/perfis.js) e [views/admin/perfis.ejs](views/admin/perfis.ejs).
@@ -1300,6 +1300,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | POST | `/voalle/demandas/:id/enviar` | equipe destino | Envio à Voalle com os dados da triagem (só depois da triagem; reenvio exige `confirmar_reenvio=on`). O GET antigo só redireciona para a demanda |
 | POST | `/voalle/demandas/:id/status` | equipe destino | Consulta de status |
 | GET | `/admin` | alguma função de Administração | Abre a primeira área liberada |
+| GET | `/admin/usuarios/lixeira` | função *Usuários* | Lixeira de usuários e o registro dos excluídos definitivamente (restaurar, excluir do histórico e remover registro voltam para cá) |
 | GET/POST | `/admin/usuarios`, `/admin/usuarios/:id` | função *Usuários* | Lista / cria (`nome`, `email`, `cpf`, `setor_id`, `perfil_id`, `equipe_id`, `senha`) / edita (+ `ativo=on`; `senha` vazia = manter) |
 | GET/POST | `/admin/perfis`, `/admin/perfis/:id` | função *Perfis de acesso* | Lista / cria / edita (`nome`, `descricao`, `funcoes` repetido) |
 | POST | `/admin/perfis/:id/excluir` | função *Perfis de acesso* | Exclui um perfil sem usuários |
@@ -1476,6 +1477,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 17/12/2026 | 1.45.0 | **Lixeira de usuários em tela própria:** saiu do fim da tela *Usuários* e virou o submenu *Administração › Lixeira de usuários* (`/admin/usuarios/lixeira`, mesma função *Usuários*), com a lixeira e o registro dos excluídos definitivamente. Restaurar, excluir do histórico e remover registro voltam para essa tela. Tirado o texto de ajuda acima da lista de usuários. |
 | 17/12/2026 | 1.44.0 | **Usuários: filtros e painel lateral.** Busca (nome, e-mail ou CPF) e filtros somados por **setor**, **perfil de acesso**, **equipe** e **situação** (ativos, inativos, sem CPF), com o total "N de M" e *Limpar filtros*. Novo ícone de **olho** em cada linha: painel lateral só de leitura com os dados, o **ID na Voalle**, o perfil e as funções, e o botão **Editar**, que abre o modal. O ID da pessoa na Voalle também ganhou destaque na área *Dados* do modal de edição. |
 | 17/12/2026 | 1.43.0 | **Perfis de acesso** e **cadastro de usuários em modal**. As permissões passam a vir de **perfis de acesso** (conjuntos de funções), criados e editados em *Administração > Perfis de acesso* (novo submenu). As funções ficam agrupadas por área (*Atendimento*, *Ferramentas*, *Administração*), e cada área da Administração virou uma função separada. Assim, dá para tirar uma área de um administrador, por exemplo. Cada usuário recebe um perfil. A atualização cria **Solicitante**, **Atendente** e **Administrador** (todas as funções) a partir do perfil fixo de cada um, e as funções por usuário da 1.42.0 deixam de valer (o Administrador já inclui *Formulários*). A tela **Usuários** ficou enxuta (nome, e-mail, setor e busca), e criar ou editar é feito num **modal** com as áreas *Dados*, *Acesso*, *Senha* e *Remover*. Proteções: sempre sobra um usuário com *Usuários* e *Perfis de acesso*; ninguém tira o próprio acesso. *Minha conta* mostra o perfil e as funções. Novos: tabela `perfis_acesso`, `usuarios.perfil_id`, [src/services/perfis.js](src/services/perfis.js), [views/admin/perfis.ejs](views/admin/perfis.ejs), [public/js/cadastros.js](public/js/cadastros.js). |
 | 17/12/2026 | 1.42.0 | **Formulários** (nova função, fora da Administração) e **funções liberadas por usuário**. No cadastro (*Administração > Usuários*), o admin marca por pessoa as funções extras (hoje, *Formulários*); sem a função, o item some do menu e as rotas negam o acesso. *Formulários* (seção 3.10): editor estilo Google Formulários (banner, 10 tipos de pergunta + título e imagem, arrastar pela alça ou setas, duplicar, salvamento automático), link público `/f/<código>` **anônimo** (sem login, sem guardar nome nem IP) ou **com login** (guarda quem respondeu; opção de uma resposta por pessoa), abas **Respostas** (tabela, detalhe, planilha CSV, excluir) e **Resumo** (indicadores, respostas por dia, barras por opção, médias), **Configurações** (aceitar respostas, mensagem final, link novo, compartilhar, duplicar, excluir). Cada pessoa vê só os próprios formulários e os compartilhados com ela. Banco: `usuarios.funcoes`, tabelas `formularios`, `formulario_imagens`, `formulario_compartilhamentos`, `formulario_respostas`. |
