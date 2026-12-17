@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **04/12/2026** · Versão **1.41.0**
+> Última atualização: **07/12/2026** · Versão **1.41.1**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -835,6 +835,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 ├── docs/ESPECIFICACAO-VM.md   # Especificação da VM de produção (recursos, rede, instalação, backup)
 ├── docs/OPERACAO-VM.md        # Operação da VM passo a passo (atualizar, backup, restaurar, problemas)
 ├── docs/INSTALACAO.md         # Instalar do zero (Windows/Linux) e mudar de máquina, com erros conhecidos
+├── docs/MODELO-NOVO-SISTEMA.md # Roteiro para a IA criar outro sistema com a mesma instalação, operação, backup e documentação
 ├── docs/categorias-voalle.csv # Planilha das categorias × matrizes da Voalle
 ├── docs/voalle-categorias-a-criar.txt # O que criar na Voalle: categorias e matrizes, com códigos sugeridos
 ├── scripts/
@@ -1402,6 +1403,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 07/12/2026 | 1.41.1 | Documentação: novo [docs/MODELO-NOVO-SISTEMA.md](docs/MODELO-NOVO-SISTEMA.md), roteiro para a IA criar sistemas novos (com outras funcionalidades) reaproveitando o padrão do Mais System: Docker, atualizador, backup em .zip e diário, área de Administração (Servidor, Backup, Manutenção), segurança, `npm run check`, README vivo, guias de instalação e operação e as lições aprendidas. |
 | 04/12/2026 | 1.41.0 | **Lembrete de manutenção para os administradores:** nova tela *Administração > Manutenção* (seção 3.9). Quando pendente, o admin vê um **modal com as instruções** logo depois de entrar e uma **faixa** nas telas de Administração até clicar em **Ignorar**; o aviso volta depois do intervalo configurável (padrão 30 dias). Configuração na própria tela: ligar/desligar, intervalo e pasta do projeto no servidor (usada nos comandos). Banco: tabela `configuracoes` e `usuarios.manutencao_ignorada_em`. |
 | 04/12/2026 | 1.40.0 | **Versão no menu:** o rodapé do menu lateral mostra a versão do sistema (`VERSAO_SISTEMA` em `helpers.js`, lida do `package.json`), para conferir depois de cada atualização. Rotina de atualização (OPERACAO-VM seção 2, INSTALACAO G.1) passa a conferir por ela. |
 | 04/12/2026 | 1.39.1 | Documentação: o log do backup diário (`/var/log/backup-mais-system.log`) só existe depois da primeira execução automática às 2h; como conferir se o agendador está ligado (`systemctl is-active cron`). [docs/INSTALACAO.md](docs/INSTALACAO.md) parte I.5 e [docs/OPERACAO-VM.md](docs/OPERACAO-VM.md) seção 6.2. |
