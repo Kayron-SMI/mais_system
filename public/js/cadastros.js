@@ -1,5 +1,5 @@
 // Administração > Usuários e Perfis de acesso: modais de edição, áreas (abas) do modal, resumo do perfil,
-// marcar todas as funções de uma área, funções que dependem de outra e busca na tabela.
+// marcar todas as funções de uma área, funções que dependem de outra, gaveta de visualização e filtros da tabela.
 (function () {
   // ---------- Modais: [data-abrir-dialogo="id"] abre; [data-fechar-dialogo] ou clique no fundo fecha ----------
   function abrir(dlg) {
@@ -19,9 +19,15 @@
   }
   document.querySelectorAll('[data-abrir-dialogo]').forEach(function (b) {
     var dlg = document.getElementById(b.dataset.abrirDialogo);
-    if (dlg) b.addEventListener('click', function () { abrir(dlg); });
+    if (!dlg) return;
+    b.addEventListener('click', function () {
+      // Editar dentro da gaveta de visualização: fecha a gaveta e abre o modal
+      var origem = b.closest('dialog[open]');
+      if (origem && origem !== dlg) origem.close();
+      abrir(dlg);
+    });
   });
-  document.querySelectorAll('dialog[id^="dlg-usuario-"], dialog[id^="dlg-perfil-"]').forEach(function (dlg) {
+  document.querySelectorAll('dialog[id^="dlg-usuario-"], dialog[id^="dlg-perfil-"], dialog[id^="dlg-ver-"]').forEach(function (dlg) {
     dlg.addEventListener('click', function (e) {
       if (e.target === dlg || e.target.closest('[data-fechar-dialogo]')) fechar(dlg);
     });
@@ -128,21 +134,37 @@
     atualizarGrupo(grupo);
   });
 
-  // ---------- Busca na tabela (data-filtro-tabela="id da tabela") ----------
-  document.querySelectorAll('[data-filtro-tabela]').forEach(function (campo) {
-    var tabela = document.getElementById(campo.dataset.filtroTabela);
-    var vazio = document.querySelector('[data-filtro-vazio="' + campo.dataset.filtroTabela + '"]');
+  // ---------- Filtros da tabela ([data-filtros-tabela="id"], campos [data-filtro]) ----------
+  // busca: texto em data-busca (ou na linha); os outros: valor igual ao data-<filtro> da linha
+  // (data-situacao aceita vários valores separados por espaço). Os filtros se somam.
+  document.querySelectorAll('[data-filtros-tabela]').forEach(function (barra) {
+    var id = barra.dataset.filtrosTabela;
+    var tabela = document.getElementById(id);
     if (!tabela) return;
-    var normalizar = function (t) { return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); };
-    campo.addEventListener('input', function () {
-      var termo = normalizar(campo.value.trim());
+    var vazio = document.querySelector('[data-filtro-vazio="' + id + '"]');
+    var contagem = document.querySelector('[data-filtro-contagem="' + id + '"]');
+    var limpar = barra.querySelector('[data-limpar-filtros]');
+    var campos = Array.prototype.slice.call(barra.querySelectorAll('[data-filtro]'));
+    var linhas = Array.prototype.slice.call(tabela.querySelectorAll('tbody tr'));
+    var normalizar = function (t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+    function aplicar() {
+      var ativos = campos.filter(function (c) { return c.value.trim() !== ''; });
       var visiveis = 0;
-      tabela.querySelectorAll('tbody tr').forEach(function (tr) {
-        var mostra = !termo || normalizar(tr.textContent).indexOf(termo) >= 0;
+      linhas.forEach(function (tr) {
+        var mostra = ativos.every(function (c) {
+          var valor = c.value.trim();
+          if (c.dataset.filtro === 'busca') return normalizar(tr.dataset.busca || tr.textContent).indexOf(normalizar(valor)) >= 0;
+          return (tr.dataset[c.dataset.filtro] || '').split(' ').indexOf(valor) >= 0;
+        });
         tr.hidden = !mostra;
         if (mostra) visiveis += 1;
       });
       if (vazio) vazio.hidden = visiveis > 0;
-    });
+      if (contagem) contagem.textContent = ativos.length ? visiveis + ' de ' + linhas.length : String(linhas.length);
+      if (limpar) limpar.hidden = !ativos.length;
+    }
+    campos.forEach(function (c) { c.addEventListener(c.tagName === 'SELECT' ? 'change' : 'input', aplicar); });
+    if (limpar) limpar.addEventListener('click', function () { campos.forEach(function (c) { c.value = ''; }); aplicar(); campos[0].focus(); });
+    aplicar(); // o navegador pode ter guardado os filtros ao voltar para a página
   });
 })();

@@ -32,8 +32,17 @@
         </label>
         <label>CPF <span class="obrigatorio">*</span>
           <input name="cpf" class="campo-cpf" value="<%= novo ? '' : fmtCpf(u.cpf) %>" placeholder="000.000.000-00" inputmode="numeric" maxlength="14" pattern="\d{3}\.?\d{3}\.?\d{3}-?\d{2}" title="CPF com 11 dígitos" autocomplete="off" required>
-          <small><% if (!novo && u.voalle_pessoa_id) { %>Na Voalle: pessoa #<%= u.voalle_pessoa_id %>, encontrada pelo CPF.<% } else { %>Identifica a pessoa na Voalle.<% } %></small>
+          <small>Identifica a pessoa na Voalle.</small>
         </label>
+        <% if (!novo) { %>
+        <div class="info-voalle largura-total">
+          <span class="material-symbols-outlined" aria-hidden="true">link</span>
+          <span><strong>Voalle:</strong>
+            <% if (u.voalle_pessoa_id) { %><span class="selo">Pessoa #<%= u.voalle_pessoa_id %></span> encontrada pelo CPF. Se o CPF mudar, a pessoa é buscada de novo no próximo envio.
+            <% } else { %>pessoa ainda não buscada. O sistema procura pelo CPF no primeiro envio à Voalle.<% } %>
+          </span>
+        </div>
+        <% } %>
         <label>Setor
           <select name="setor_id">
             <option value="">Sem setor</option>

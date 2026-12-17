@@ -1129,3 +1129,23 @@ main.pagina-formulario { max-width: 760px; padding-top: var(--s-5); }
   .form-opcoes label.check, .form-escala-valores label { min-height: 44px; }
   .editor-alca { width: 44px; height: 44px; }
 }
+
+/* ---------- Usuários: filtros, gaveta de visualização e Voalle no modal ---------- */
+.suave { color: var(--suave); }
+.filtros-tabela { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2) var(--s-3); margin: 0 0 var(--s-3); }
+.filtros-tabela label { margin: 0; font-size: .8rem; }
+.filtros-tabela select { margin: 0; min-width: 150px; width: auto; }
+.filtros-tabela .busca-tabela { flex: 1 1 260px; align-self: flex-end; }
+.filtros-tabela .busca-tabela input { flex: 1; }
+.filtros-tabela [data-limpar-filtros] { align-self: flex-end; }
+.tabela-usuarios .col-acao .icone-botao + .icone-botao { margin-left: var(--s-1); }
+.info-voalle { display: flex; gap: var(--s-2); align-items: flex-start; margin: 0 0 var(--s-3); padding: var(--s-3); border: 1px solid var(--divisor); border-radius: var(--raio); font-size: .88rem; color: var(--texto); }
+.info-voalle .material-symbols-outlined { color: var(--primaria); }
+.icone-gaveta { color: var(--primaria); }
+.gaveta-corpo h2 small { font-size: .85rem; font-weight: 400; }
+.funcoes-gaveta { display: grid; gap: var(--s-2); }
+.funcoes-gaveta-area { display: flex; align-items: center; gap: var(--s-1); margin: 0; font-size: .85rem; font-weight: 500; }
+.funcoes-gaveta-area .material-symbols-outlined { font-size: 1.1rem; color: var(--primaria); }
+@media (max-width: 600px) {
+  .filtros-tabela label, .filtros-tabela select { flex: 1 1 100%; width: 100%; }
+}

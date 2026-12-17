@@ -1,0 +1,48 @@
+<%#
+  Painel lateral (gaveta) com as informações de um usuário (Administração > Usuários, ícone do olho).
+  Só leitura; o botão Editar fecha a gaveta e abre o modal de edição (_usuario-dialogo.ejs).
+%>
+<%
+  const dlg = 'dlg-ver-' + u.id;
+  const perfil = perfisAcesso.find(function (p) { return p.id === u.perfil_id; });
+  const funcoesPerfil = perfil ? perfil.funcoes.filter(function (f) { return FUNCOES[f]; }) : [];
+%>
+<dialog class="gaveta" id="<%= dlg %>" aria-labelledby="<%= dlg %>-titulo">
+  <div class="gaveta-corpo">
+    <div class="gaveta-topo">
+      <span class="material-symbols-outlined icone-gaveta" aria-hidden="true">person</span>
+      <% if (u.ativo) { %><span class="selo selo-ok"><span class="material-symbols-outlined">check_circle</span>Ativo</span><% } else { %><span class="selo"><span class="material-symbols-outlined">block</span>Inativo</span><% } %>
+      <button type="button" class="icone-botao escuro" data-fechar-dialogo aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
+    </div>
+    <h2 id="<%= dlg %>-titulo"><%= u.nome %><% if (u.id === usuario.id) { %> <small class="suave">(você)</small><% } %></h2>
+
+    <dl class="dados gaveta-dados">
+      <dt>E-mail</dt><dd><%= u.email %></dd>
+      <dt>CPF</dt><dd><% if (u.cpf) { %><%= fmtCpf(u.cpf) %><% } else { %><span class="selo selo-alerta"><span class="material-symbols-outlined">badge</span>Sem CPF</span><% } %></dd>
+      <dt>Voalle</dt>
+      <dd><% if (u.voalle_pessoa_id) { %><span class="selo"><span class="material-symbols-outlined">link</span>Pessoa #<%= u.voalle_pessoa_id %></span><% } else { %><span class="suave"><%= u.cpf ? 'Ainda não buscada (é buscada pelo CPF no primeiro envio)' : 'Sem CPF, não é encontrada' %></span><% } %></dd>
+      <dt>Setor</dt><dd><%= u.setor_nome || '–' %></dd>
+      <dt>Equipe que atende</dt><dd><%= u.equipe_nome || '–' %></dd>
+      <dt>Perfil de acesso</dt><dd><% if (perfil) { %><%= perfil.nome %><% } else { %><span class="selo selo-alerta"><span class="material-symbols-outlined">key_off</span>Sem perfil</span><% } %></dd>
+      <dt>Cadastrado em</dt><dd><%= fmtDataHora(u.criado_em) %></dd>
+    </dl>
+
+    <p class="gaveta-sub">Funções</p>
+    <% if (!funcoesPerfil.length) { %>
+      <p class="suave">Só Meus chamados, Notificações e Minha conta.</p>
+    <% } else { %>
+      <div class="funcoes-gaveta">
+        <% grupos.forEach(function (g) {
+             const dele = g.funcoes.filter(function (f) { return funcoesPerfil.includes(f.chave); });
+             if (!dele.length) return; %>
+          <p class="funcoes-gaveta-area"><span class="material-symbols-outlined"><%= g.icone %></span><%= g.rotulo %></p>
+          <div class="lista-chips"><% dele.forEach(function (f) { %><span class="chip"><%= f.rotulo %></span><% }) %></div>
+        <% }) %>
+      </div>
+    <% } %>
+
+    <div class="gaveta-acoes">
+      <button type="button" class="botao" data-abrir-dialogo="dlg-usuario-<%= u.id %>"><span class="material-symbols-outlined">edit</span>Editar</button>
+    </div>
+  </div>
+</dialog>

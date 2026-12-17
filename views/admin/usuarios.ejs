@@ -7,25 +7,62 @@
 <% if (semCpf.length) { %>
   <div class="aviso alerta">
     <span class="material-symbols-outlined">badge</span>
-    <span><strong><%= semCpf.length %> usuário(s) ativo(s) sem CPF:</strong> <%= semCpf.map(function (u) { return u.nome; }).join(', ') %>. Sem CPF, a pessoa não é encontrada na Voalle e as demandas dela não podem ser enviadas. Clique em <strong>Editar</strong> no usuário e preencha.</span>
+    <span><strong><%= semCpf.length %> usuário(s) ativo(s) sem CPF:</strong> <%= semCpf.map(function (u) { return u.nome; }).join(', ') %>. Sem CPF, a pessoa não é encontrada na Voalle e as demandas dela não podem ser enviadas. Use o filtro <strong>Situação › Sem CPF</strong> e clique em <strong>Editar</strong> para preencher.</span>
   </div>
 <% } %>
 
 <section class="cartao">
   <div class="cartao-cabecalho">
-    <h2>Usuários <small class="contador"><%= usuarios.length %></small></h2>
+    <h2>Usuários <small class="contador" data-filtro-contagem="tabela-usuarios"><%= usuarios.length %></small></h2>
+  </div>
+  <p class="dica">Clique no <span class="material-symbols-outlined icone-dica" aria-hidden="true">visibility</span>olho para ver as informações do usuário e no <span class="material-symbols-outlined icone-dica" aria-hidden="true">edit</span>lápis para editar. O que cada pessoa pode fazer vem do perfil de acesso dela.</p>
+  <%
+    // Opções dos filtros: só o que existe na lista
+    const setoresUsados = setores.filter(function (s) { return usuarios.some(function (u) { return u.setor_id === s.id; }); });
+    const equipesUsadas = equipes.filter(function (e) { return usuarios.some(function (u) { return u.equipe_id === e.id; }); });
+  %>
+  <div class="filtros-tabela" role="search" aria-label="Filtrar usuários" data-filtros-tabela="tabela-usuarios">
     <label class="busca-tabela">
       <span class="material-symbols-outlined" aria-hidden="true">search</span>
-      <input type="search" placeholder="Buscar por nome, e-mail ou setor" aria-label="Buscar usuário" data-filtro-tabela="tabela-usuarios">
+      <input type="search" placeholder="Buscar por nome, e-mail ou CPF" aria-label="Buscar usuário" data-filtro="busca">
     </label>
+    <label>Setor
+      <select data-filtro="setor">
+        <option value="">Todos</option>
+        <% setoresUsados.forEach(function (s) { %><option value="<%= s.id %>"><%= s.nome %></option><% }) %>
+        <% if (usuarios.some(function (u) { return !u.setor_id; })) { %><option value="-">Sem setor</option><% } %>
+      </select>
+    </label>
+    <label>Perfil de acesso
+      <select data-filtro="perfil">
+        <option value="">Todos</option>
+        <% perfisAcesso.forEach(function (p) { %><option value="<%= p.id %>"><%= p.nome %></option><% }) %>
+        <% if (usuarios.some(function (u) { return !u.perfil_id; })) { %><option value="-">Sem perfil</option><% } %>
+      </select>
+    </label>
+    <label>Equipe
+      <select data-filtro="equipe">
+        <option value="">Todas</option>
+        <% equipesUsadas.forEach(function (e) { %><option value="<%= e.id %>"><%= e.nome %></option><% }) %>
+        <option value="-">Sem equipe</option>
+      </select>
+    </label>
+    <label>Situação
+      <select data-filtro="situacao">
+        <option value="">Todas</option>
+        <option value="ativo">Ativos</option>
+        <option value="inativo">Inativos</option>
+        <option value="semcpf">Sem CPF</option>
+      </select>
+    </label>
+    <button type="button" class="botao-texto" data-limpar-filtros hidden><span class="material-symbols-outlined">filter_alt_off</span>Limpar filtros</button>
   </div>
-  <p class="dica">O que cada pessoa pode fazer vem do <strong>perfil de acesso</strong> dela (Administração › Perfis de acesso). Clique em <strong>Editar</strong> para mudar os dados, o perfil, a senha ou remover o usuário.</p>
   <div class="tabela-rolagem">
   <table class="tabela tabela-usuarios" id="tabela-usuarios">
     <thead><tr><th>Nome</th><th>E-mail</th><th>Setor</th><th class="col-acao"><span class="sr-only">Ações</span></th></tr></thead>
     <tbody>
     <% usuarios.forEach(function (u) { %>
-      <tr class="<%= u.ativo ? '' : 'inativo' %>">
+      <tr class="<%= u.ativo ? '' : 'inativo' %>" data-setor="<%= u.setor_id || '-' %>" data-perfil="<%= u.perfil_id || '-' %>" data-equipe="<%= u.equipe_id || '-' %>" data-situacao="<%= u.ativo ? 'ativo' : 'inativo' %><%= u.cpf ? '' : ' semcpf' %>" data-busca="<%= [u.nome, u.email, u.cpf || '', fmtCpf(u.cpf) || ''].join(' ') %>">
         <td>
           <span class="nome-usuario"><%= u.nome %></span>
           <% if (!u.ativo) { %><span class="selo"><span class="material-symbols-outlined">block</span>Inativo</span><% } %>
@@ -35,6 +72,7 @@
         <td><%= u.email %></td>
         <td><%= u.setor_nome || '–' %></td>
         <td class="col-acao">
+          <button type="button" class="icone-botao escuro" data-abrir-dialogo="dlg-ver-<%= u.id %>" title="Ver <%= u.nome %>" aria-label="Ver as informações de <%= u.nome %>"><span class="material-symbols-outlined">visibility</span></button>
           <button type="button" class="icone-botao escuro" data-abrir-dialogo="dlg-usuario-<%= u.id %>" title="Editar <%= u.nome %>" aria-label="Editar <%= u.nome %>"><span class="material-symbols-outlined">edit</span></button>
         </td>
       </tr>
@@ -42,11 +80,11 @@
     </tbody>
   </table>
   </div>
-  <p class="vazio" data-filtro-vazio="tabela-usuarios" hidden>Nenhum usuário encontrado.</p>
+  <p class="vazio" data-filtro-vazio="tabela-usuarios" hidden>Nenhum usuário com esses filtros.</p>
 </section>
 
 <%- include('_usuario-dialogo', { u: null }) %>
-<% usuarios.forEach(function (u) { %><%- include('_usuario-dialogo', { u: u }) %><% }) %>
+<% usuarios.forEach(function (u) { %><%- include('_usuario-gaveta', { u: u }) %><%- include('_usuario-dialogo', { u: u }) %><% }) %>
 
 <section class="cartao" id="lixeira-usuarios">
   <h2><span class="material-symbols-outlined">delete</span> Lixeira de usuários</h2>
