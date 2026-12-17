@@ -12,15 +12,51 @@
     document.title = (n ? '(' + n + ') ' : '') + tituloBase;
     document.querySelectorAll('[data-notif-qtd]').forEach(function (c) { c.hidden = !n; c.textContent = badge.textContent; });
   }
+  // Notificações novas chegam sem recarregar a página: a cada 15 s (e ao voltar para a aba) consulta o servidor;
+  // o que chegou depois da última conhecida vira um aviso no canto (com "Abrir") e o menu do sino é atualizado.
+  // Nada na página é recarregado: o que está sendo digitado fica como está.
+  var ultimaNotif = badge ? Number(badge.getAttribute('data-ultima') || 0) : 0;
+  var qtdNotif = badge ? Number(badge.getAttribute('data-qtd') || 0) : 0;
+  var menuDesatualizado = false;
+  function trocarMenuNotif() {
+    var det = document.querySelector('details.notif');
+    var menu = det && det.querySelector('.notif-menu');
+    if (!menu) return;
+    if (det.open) { menuDesatualizado = true; return; } // aberto: troca quando fechar
+    menuDesatualizado = false;
+    fetch('/notificacoes/menu?voltar=' + encodeURIComponent(location.pathname + location.search), { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (html) {
+        if (!html) return;
+        var novo = new DOMParser().parseFromString(html, 'text/html').querySelector('.notif-menu');
+        if (novo && !det.open) menu.replaceWith(document.importNode(novo, true));
+        else if (novo) menuDesatualizado = true;
+      })
+      .catch(function () {});
+  }
+  function consultarNotif() {
+    if (!badge || document.hidden) return;
+    fetch('/notificacoes/contagem?desde=' + ultimaNotif, { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        var mudou = d.naoLidas !== qtdNotif;
+        qtdNotif = d.naoLidas;
+        atualizar(d.naoLidas);
+        (d.novas || []).slice().reverse().forEach(function (n) {
+          ultimaNotif = Math.max(ultimaNotif, n.id);
+          if (window.mostrarAviso) window.mostrarAviso(n.titulo, 'notif', { notificacaoId: n.id, detalhe: n.texto });
+        });
+        if (d.ultima) ultimaNotif = Math.max(ultimaNotif, d.ultima);
+        if (mudou || (d.novas && d.novas.length)) trocarMenuNotif();
+      })
+      .catch(function () {});
+  }
   if (badge) {
-    // Consulta a cada 60 s (só com a aba visível)
-    setInterval(function () {
-      if (document.hidden) return;
-      fetch('/notificacoes/contagem', { credentials: 'same-origin' })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) { if (d) atualizar(d.naoLidas); })
-        .catch(function () {});
-    }, 60000);
+    setInterval(consultarNotif, 15000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) consultarNotif(); });
+    var detNotif = document.querySelector('details.notif');
+    if (detNotif) detNotif.addEventListener('toggle', function () { if (!detNotif.open && menuDesatualizado) trocarMenuNotif(); });
   }
 
   // Fecha o menu do sino ao clicar fora ou apertar Esc
@@ -115,52 +151,149 @@
     window.addEventListener('resize', medir);
   });
 
-  // ---------- Filtro por período (lista da equipe e Kanban) ----------
-  // Botão "Período" abre o modal; atalhos preenchem De/Até; "Limpar período" esvazia e aplica; X/Esc/fundo fecham sem aplicar
-  var dlgPeriodo = document.getElementById('dlg-periodo');
-  if (dlgPeriodo) {
-    var formPeriodo = dlgPeriodo.closest('form');
-    var guardados = null;
-    var campos = function () { return dlgPeriodo.querySelectorAll('input[type=date]'); };
-    var iso = function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
-    var restaurar = function () { if (guardados) campos().forEach(function (c, i) { c.value = guardados[i]; }); dlgPeriodo.querySelectorAll('[data-atalho-periodo]').forEach(function (s) { s.value = ''; }); };
-    document.querySelectorAll('[data-abrir-periodo]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        guardados = Array.prototype.map.call(campos(), function (c) { return c.value; });
-        if (typeof dlgPeriodo.showModal === 'function') dlgPeriodo.showModal(); else dlgPeriodo.setAttribute('open', '');
-        var primeiro = campos()[0];
-        if (primeiro) primeiro.focus();
+  // ---------- Filtros aplicados na hora (form[data-filtro-auto]) ----------
+  // Não há botão "Filtrar": escolher numa lista, marcar ou mudar uma data já aplica; texto aplica ao parar de digitar
+  // (Enter aplica na hora). Com data-filtro-swap, a página nova vem por fetch e só as partes [data-filtro-parte]
+  // (pelo id) são trocadas: a página não recarrega e o campo em uso não é mexido. Sem ele, navega para o endereço
+  // (e, ao voltar, reabre o modal de filtros e devolve o foco ao campo).
+  var formFiltro = document.querySelector('form[data-filtro-auto]');
+  var seqFiltro = 0;
+  var ctrlFiltro = null;
+  var timerFiltro = null;
+  function urlDoFiltro(form, gatilho) {
+    var p = new URLSearchParams();
+    new FormData(form).forEach(function (v, k) { if (typeof v === 'string' && v !== '') p.append(k, v); });
+    // Dashboard: trocar o agrupamento sem datas escolhidas volta ao período padrão dele
+    if (gatilho && gatilho.hasAttribute && gatilho.hasAttribute('data-enviar-ao-mudar') && form.dataset.personalizado === '0') { p.delete('de'); p.delete('ate'); }
+    var q = p.toString();
+    return (form.getAttribute('action') || location.pathname).split('?')[0] + (q ? '?' + q : '');
+  }
+  function aplicarFiltro(form, gatilho) {
+    clearTimeout(timerFiltro);
+    var url = urlDoFiltro(form, gatilho);
+    if (!form.hasAttribute('data-filtro-swap')) {
+      var ativo = document.activeElement;
+      var dlg = ativo && ativo.closest ? ativo.closest('dialog[open]') : null;
+      try { sessionStorage.setItem('filtro-foco', JSON.stringify({ caminho: location.pathname, nome: ativo && ativo.name || '', dialogo: dlg ? dlg.id : '' })); } catch (e) { /* sem armazenamento */ }
+      mostrarCarregando(0);
+      location.assign(url);
+      return;
+    }
+    var meu = ++seqFiltro;
+    if (ctrlFiltro) ctrlFiltro.abort();
+    ctrlFiltro = window.AbortController ? new AbortController() : null;
+    mostrarCarregando(120);
+    document.querySelectorAll('[data-filtro-parte]').forEach(function (p) { p.classList.add('atualizando'); });
+    fetch(url, { credentials: 'same-origin', signal: ctrlFiltro ? ctrlFiltro.signal : undefined })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (html) {
+        if (meu !== seqFiltro) return;
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var ativo = document.activeElement;
+        document.querySelectorAll('[data-filtro-parte]').forEach(function (atual) {
+          var novo = atual.id ? doc.getElementById(atual.id) : null;
+          atual.classList.remove('atualizando');
+          if (!novo) return;
+          // O campo do filtro que a pessoa está usando fica como está
+          if (ativo && ativo.form === form && atual.contains(ativo)) return;
+          atual.replaceWith(document.importNode(novo, true));
+        });
+        var novoForm = form.id ? doc.getElementById(form.id) : null;
+        if (novoForm && novoForm.hasAttribute('data-personalizado')) form.dataset.personalizado = novoForm.dataset.personalizado;
+        tituloBase = doc.title.replace(/^\(\d+\+?\)\s*/, '');
+        document.title = (badge && !badge.hidden ? '(' + badge.textContent + ') ' : '') + tituloBase;
+        history.replaceState(null, '', url);
+        limparCarregando();
+        document.dispatchEvent(new CustomEvent('filtro:atualizado'));
+      })
+      .catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        location.assign(url); // sem conexão ou erro: carrega a página inteira
       });
+  }
+  window.aplicarFiltro = function () { if (formFiltro) aplicarFiltro(formFiltro); };
+  if (formFiltro) {
+    var agendarFiltro = function (gatilho, ms) { clearTimeout(timerFiltro); timerFiltro = setTimeout(function () { aplicarFiltro(formFiltro, gatilho); }, ms); };
+    var ehTexto = function (c) { return c.tagName === 'TEXTAREA' || (c.tagName === 'INPUT' && /^(search|text|email|number)$/.test(c.type)); };
+    formFiltro.addEventListener('input', function (e) {
+      var c = e.target;
+      if (ehTexto(c)) agendarFiltro(c, 450);
+      else if (c.type === 'date') agendarFiltro(c, 700); // data digitada: espera terminar
     });
-    var fechar = function () { restaurar(); dlgPeriodo.close(); };
-    dlgPeriodo.addEventListener('click', function (e) {
-      if (e.target === dlgPeriodo || e.target.closest('[data-fechar-periodo]')) fechar();
+    formFiltro.addEventListener('change', function (e) {
+      var c = e.target;
+      if (ehTexto(c)) return; // já aplicado pelo "input"
+      if (c.type === 'date') agendarFiltro(c, 700); else aplicarFiltro(formFiltro, c);
+    });
+    formFiltro.addEventListener('submit', function (e) { e.preventDefault(); aplicarFiltro(formFiltro); }, true);
+    // Etiqueta de filtro ativo (X) e "Limpar filtros": data-tirar-filtro='{"campo":"valor padrão"}'
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-tirar-filtro]') : null;
+      if (!b) return;
+      e.preventDefault();
+      var valores = {};
+      try { valores = JSON.parse(b.getAttribute('data-tirar-filtro')); } catch (err) { return; }
+      Object.keys(valores).forEach(function (k) {
+        var c = formFiltro.elements[k];
+        if (c) c.value = valores[k];
+      });
+      aplicarFiltro(formFiltro);
+    });
+    // Botão "Atualizar" da lista
+    document.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('[data-filtro-recarregar]')) aplicarFiltro(formFiltro);
+    });
+    // Voltou de uma navegação do filtro: reabre o modal e devolve o foco ao campo
+    try {
+      var foco = JSON.parse(sessionStorage.getItem('filtro-foco') || 'null');
+      sessionStorage.removeItem('filtro-foco');
+      if (foco && foco.caminho === location.pathname) {
+        var d = foco.dialogo && document.getElementById(foco.dialogo);
+        if (d && typeof d.showModal === 'function') d.showModal();
+        var campo = foco.nome && formFiltro.elements[foco.nome];
+        if (campo && campo.focus && !campo.length) campo.focus();
+      }
+    } catch (e) { /* sem armazenamento */ }
+  }
+
+  // ---------- Modais de filtros (dialog.dialogo-filtros: Filtros da lista, Período) ----------
+  // [data-abrir-filtros="id"] abre; X, Esc e clique fora fecham (o que foi escolhido já está aplicado).
+  // Atalhos preenchem De/Até; "Limpar período" esvazia as datas. Os dois aplicam na hora.
+  var isoData = function (d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  document.querySelectorAll('[data-abrir-filtros]').forEach(function (b) {
+    var dlg = document.getElementById(b.getAttribute('data-abrir-filtros'));
+    if (!dlg) return;
+    b.addEventListener('click', function () {
+      if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+      var primeiro = dlg.querySelector('select, input');
+      if (primeiro) primeiro.focus();
+    });
+  });
+  document.querySelectorAll('dialog.dialogo-filtros').forEach(function (dlg) {
+    var form = dlg.closest('form');
+    dlg.addEventListener('click', function (e) {
+      if (e.target === dlg || e.target.closest('[data-fechar-filtros]')) dlg.close();
       if (e.target.closest('[data-limpar-periodo]')) {
-        campos().forEach(function (c) { c.value = ''; });
-        guardados = null;
-        if (formPeriodo.requestSubmit) formPeriodo.requestSubmit(); else formPeriodo.submit();
+        dlg.querySelectorAll('input[type=date]').forEach(function (c) { c.value = ''; });
+        if (form) aplicarFiltro(form);
       }
     });
-    dlgPeriodo.addEventListener('cancel', function () { restaurar(); });
-    dlgPeriodo.addEventListener('change', function (e) {
+    dlg.addEventListener('change', function (e) {
       var s = e.target.closest('[data-atalho-periodo]');
       if (!s || !s.value) return;
       var c = s.dataset.atalhoPeriodo;
-      var de = dlgPeriodo.querySelector('[name="' + c + '_de"]');
-      var ate = dlgPeriodo.querySelector('[name="' + c + '_ate"]');
+      var de = dlg.querySelector('[name="' + c + '_de"]');
+      var ate = dlg.querySelector('[name="' + c + '_ate"]');
       var h = new Date(); var ini = new Date(h); var fim = new Date(h);
       if (s.value === '7' || s.value === '30') ini.setDate(h.getDate() - Number(s.value) + 1);
       else if (s.value === 'mes') ini = new Date(h.getFullYear(), h.getMonth(), 1);
       else if (s.value === 'mes-passado') { ini = new Date(h.getFullYear(), h.getMonth() - 1, 1); fim = new Date(h.getFullYear(), h.getMonth(), 0); }
       else if (s.value === 'ano') ini = new Date(h.getFullYear(), 0, 1);
-      if (s.value === 'limpar') { de.value = ''; ate.value = ''; } else { de.value = iso(ini); ate.value = iso(fim); }
+      if (s.value === 'limpar') { de.value = ''; ate.value = ''; } else { de.value = isoData(ini); ate.value = isoData(fim); }
       s.value = '';
+      if (form) aplicarFiltro(form);
     });
-    // Ao aplicar, campos vazios do período não vão para o endereço
-    formPeriodo.addEventListener('formdata', function (e) {
-      ['abertura', 'conclusao', 'prazo'].forEach(function (c) { ['_de', '_ate'].forEach(function (s) { if (!e.formData.get(c + s)) e.formData.delete(c + s); }); });
-    });
-  }
+  });
 
   // ---------- Confirmação (data-confirmar) ----------
   // Formulários com data-confirmar pedem confirmação antes de enviar (texto já escapado no HTML)
@@ -169,16 +302,12 @@
     if (form && form.dataset && form.dataset.confirmar && !window.confirm(form.dataset.confirmar)) e.preventDefault();
   }, true);
 
-  // ---------- Envio ao mudar (ex.: agrupamento do dashboard) ----------
-  // Sem datas escolhidas pela pessoa, trocar o agrupamento volta ao período padrão dele
+  // ---------- Envio ao mudar (formulários sem data-filtro-auto) ----------
   document.addEventListener('change', function (e) {
     var campo = e.target;
     if (!campo || !campo.hasAttribute || !campo.hasAttribute('data-enviar-ao-mudar') || !campo.form) return;
-    var form = campo.form;
-    if (form.dataset.personalizado !== '1') {
-      ['de', 'ate'].forEach(function (n) { if (form.elements[n]) form.elements[n].disabled = true; });
-    }
-    if (form.requestSubmit) form.requestSubmit(); else form.submit();
+    if (campo.form.hasAttribute('data-filtro-auto')) return; // já aplicado acima
+    if (campo.form.requestSubmit) campo.form.requestSubmit(); else campo.form.submit();
   });
 
   // ---------- Animação de carregamento ----------
@@ -264,7 +393,7 @@
   // O de sucesso some sozinho em 6 s (pausa com o mouse em cima ou com o foco nele); erro e alerta ficam até fechar.
   // Outros scripts mostram avisos com window.mostrarAviso('texto', 'ok' | 'erro' | 'alerta').
   var caixaToasts = document.getElementById('toasts');
-  var ICONES_TOAST = { ok: 'check_circle', erro: 'error', alerta: 'warning' };
+  var ICONES_TOAST = { ok: 'check_circle', erro: 'error', alerta: 'warning', notif: 'notifications_active' };
 
   function fecharToast(t, direcao) {
     if (t.dataset.saindo) return;
@@ -281,6 +410,7 @@
   function agendarToast(t) {
     clearTimeout(t._tempo);
     if (t.classList.contains('ok')) t._tempo = setTimeout(function () { fecharToast(t, 1); }, 6000);
+    else if (t.classList.contains('notif')) t._tempo = setTimeout(function () { fecharToast(t, 1); }, 10000);
   }
 
   function prepararToast(t) {
@@ -320,12 +450,14 @@
     agendarToast(t);
   }
 
-  window.mostrarAviso = function (msg, tipo) {
+  // tipo 'notif' (notificação nova): opcoes.detalhe (texto menor) e opcoes.notificacaoId (botão "Abrir", que marca como lida)
+  window.mostrarAviso = function (msg, tipo, opcoes) {
+    opcoes = opcoes || {};
     if (!caixaToasts) { window.alert(msg); return; }
     tipo = ICONES_TOAST[tipo] ? tipo : 'ok';
     var t = document.createElement('div');
     t.className = 'toast ' + tipo;
-    t.setAttribute('role', tipo === 'ok' ? 'status' : 'alert');
+    t.setAttribute('role', tipo === 'ok' || tipo === 'notif' ? 'status' : 'alert');
     var icone = document.createElement('span');
     icone.className = 'material-symbols-outlined toast-icone';
     icone.setAttribute('aria-hidden', 'true');
@@ -333,6 +465,25 @@
     var texto = document.createElement('span');
     texto.className = 'toast-texto';
     texto.textContent = msg;
+    if (opcoes.detalhe) {
+      var det = document.createElement('small');
+      det.textContent = opcoes.detalhe;
+      texto.appendChild(det);
+    }
+    var csrf = document.querySelector('input[name=_csrf]');
+    if (opcoes.notificacaoId && csrf) {
+      var f = document.createElement('form');
+      f.method = 'post';
+      f.action = '/notificacoes/' + Number(opcoes.notificacaoId) + '/ir';
+      f.className = 'toast-acao';
+      var h = document.createElement('input');
+      h.type = 'hidden'; h.name = '_csrf'; h.value = csrf.value;
+      var b = document.createElement('button');
+      b.className = 'botao-texto';
+      b.textContent = 'Abrir';
+      f.appendChild(h); f.appendChild(b);
+      texto.appendChild(f);
+    }
     var fechar = document.createElement('button');
     fechar.type = 'button';
     fechar.className = 'icone-botao escuro toast-fechar';

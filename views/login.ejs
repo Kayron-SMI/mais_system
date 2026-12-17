@@ -1,16 +1,18 @@
 <%- include('partials/header') %>
-<section class="cartao login">
-  <img src="/img/icone.png" alt="Mais Internet" class="logo-login">
-  <h1>Mais <span>System</span></h1>
-  <p class="sub">Mais Internet · Pedidos às equipes de Sistemas e Marketing</p>
-  <% if (erro) { %><div class="aviso erro"><%= erro %></div><% } %>
-  <% if (locals.restaurado) { %><div class="aviso ok" role="status"><span class="material-symbols-outlined">settings_backup_restore</span><span>Backup restaurado. Entre de novo com o usuário e a senha que valiam no backup.</span></div><% } %>
-  <form method="post" action="/login">
-    <%- include('partials/csrf') %>
-    <input type="hidden" name="voltar" value="<%= voltar %>">
-    <label>E-mail <input type="email" name="email" value="<%= email %>" required autofocus></label>
-    <label>Senha <input type="password" name="senha" required></label>
-    <button class="botao">Entrar</button>
-  </form>
-</section>
+<%- include('partials/acesso-inicio', { aba: 'entrar' }) %>
+    <h1>Bem-vindo de volta</h1>
+    <% if (erro) { %><div class="aviso erro" role="alert"><span class="material-symbols-outlined">error</span><span><%= erro %></span></div><% } %>
+    <% if (locals.restaurado) { %><div class="aviso ok" role="status"><span class="material-symbols-outlined">settings_backup_restore</span><span>Backup restaurado. Entre de novo com o usuário e a senha que valiam no backup.</span></div><% } %>
+    <form method="post" action="/login" class="acesso-form">
+      <%- include('partials/csrf') %>
+      <input type="hidden" name="voltar" value="<%= voltar %>">
+      <label>E-mail <input type="email" name="email" value="<%= email %>" placeholder="voce@exemplo.com.br" autocomplete="username" required autofocus></label>
+      <label>Senha <input type="password" name="senha" autocomplete="current-password" required></label>
+      <div class="acesso-acoes">
+        <button class="botao">Entrar<span class="material-symbols-outlined">arrow_forward</span></button>
+        <span class="acesso-dica">Esqueceu a senha? Fale com o administrador.</span>
+      </div>
+    </form>
+    <p class="acesso-troca">Ainda não tem acesso? <a href="/cadastro">Peça o seu cadastro</a></p>
+<%- include('partials/acesso-fim') %>
 <%- include('partials/footer') %>

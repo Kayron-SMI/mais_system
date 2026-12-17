@@ -43,12 +43,6 @@
           </span>
         </div>
         <% } %>
-        <label>Setor
-          <select name="setor_id">
-            <option value="">Sem setor</option>
-            <% setores.forEach(function (s) { if (!s.ativo && (novo || u.setor_id !== s.id)) return; %><option value="<%= s.id %>" <%= !novo && u.setor_id === s.id ? 'selected' : '' %>><%= s.nome %></option><% }) %>
-          </select>
-        </label>
       </div>
 
       <div role="tabpanel" id="<%= dlg %>-acesso" aria-labelledby="<%= dlg %>-aba-acesso" data-painel="acesso" class="grade-form grade-dialogo" hidden>
@@ -62,13 +56,7 @@
           </select>
           <small>As funções vêm do perfil. Para mudar o que um perfil libera, use <a href="/admin/perfis">Perfis de acesso</a>.</small>
         </label>
-        <label data-campo-equipe>Equipe que atende
-          <select name="equipe_id">
-            <option value="">–</option>
-            <% equipes.forEach(function (e) { if (!e.ativo && (novo || u.equipe_id !== e.id)) return; %><option value="<%= e.id %>" <%= !novo && u.equipe_id === e.id ? 'selected' : '' %>><%= e.nome %></option><% }) %>
-          </select>
-          <small>Obrigatória quando o perfil atende demandas.</small>
-        </label>
+        <%- include('_campo-equipes', { equipes: equipes, principal: novo ? null : u.equipe_id, outras: novo ? [] : (u.equipe_ids || []), supervisionadas: novo ? [] : (u.supervisiona_ids || []) }) %>
         <div class="resumo-perfil largura-total" data-resumo-perfil aria-live="polite">
           <span class="material-symbols-outlined">verified_user</span>
           <span><strong>Funções deste perfil:</strong> <span data-resumo-texto><%= perfilAtual ? (perfilAtual.funcoes.map(function (f) { return FUNCOES[f].rotulo; }).join(' · ') || 'Nenhuma função além de Meus chamados, Notificações e Minha conta.') : 'escolha um perfil.' %></span></span>

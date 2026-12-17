@@ -31,7 +31,7 @@
   <label>Busca rápida
     <input type="search" id="kanban-busca" placeholder="Título, nº, solicitante, protocolo" autocomplete="off" value="<%= prefKanban.busca %>">
   </label>
-  <form method="get" class="form-periodo">
+  <form method="get" class="form-periodo" data-filtro-auto>
     <input type="hidden" name="periodo_aplicado" value="1">
     <%- include('partials/filtro-periodo', { dicaPeriodo: 'Com período, Finalizadas segue o período escolhido (e não os últimos ' + diasFinalizadas + ' dias).' }) %>
   </form>
@@ -39,7 +39,7 @@
 <%- include('partials/resumo-periodo') %>
 <p class="dica kanban-ajuda">
   <span class="material-symbols-outlined">drag_indicator</span>
-  <span>Este quadro é <strong>só seu</strong>: mostra apenas as demandas em que você é o <strong>responsável</strong> (as sem responsável ficam na lista da equipe, no menu Demandas). Arraste os cards para organizar a ordem <strong>dentro da coluna</strong> (ou use Alt + ↑/↓ no teclado). A coluna muda sozinha conforme o <strong>status</strong> da demanda.
+  <span>Este quadro é <strong>só seu</strong>: mostra apenas as demandas em que você é o <strong>responsável</strong> (as sem responsável ficam na lista, no menu Demandas). Arraste os cards para organizar a ordem <strong>dentro da coluna</strong> (ou use Alt + ↑/↓ no teclado). A coluna muda sozinha conforme o <strong>status</strong> da demanda.
   <% if (periodo.ativos.length) { %>Com o filtro de período, as colunas mostram só as demandas do período.<% } else { %>Finalizadas mostra os últimos <%= diasFinalizadas %> dias.<% } %> Clique num card para ver o resumo.</span>
 </p>
 
@@ -67,18 +67,20 @@
          const p = prioridade(d.peso);
          const tag = tagPrazo(d);
          const categoria = [d.categoria_nome, d.subcategoria_nome, d.item_nome].filter(Boolean).join(' › ');
+         // Atende em mais de uma equipe: o card mostra a equipe da demanda
+         const equipeCard = locals.variasEquipes ? d.equipe_nome : '';
          dados[d.id] = {
            id: d.id, titulo: d.titulo, descricao: String(d.descricao || '').slice(0, 900) + (String(d.descricao || '').length > 900 ? '…' : ''),
            status: d.status_nome, prioridade: p.nome, prioridadeClasse: p.classe,
            prazo: d.prazo ? fmtData(d.prazo) : 'A definir', prazoSituacao: tag.texto, prazoClasse: tag.classe,
-           responsavel: d.responsavel_nome || 'Sem atendente', solicitante: d.solicitante_nome + (d.solicitante_setor ? ' – ' + d.solicitante_setor : ''),
+           responsavel: d.responsavel_nome || 'Sem atendente', solicitante: d.solicitante_nome + (d.solicitante_equipe ? ' – ' + d.solicitante_equipe : ''),
            categoria: categoria || 'Não triada', criada: fmtDataHora(d.criada_em), concluida: d.concluida_em ? fmtDataHora(d.concluida_em) : '',
-           protocolo: d.voalle_protocolo || '',
+           protocolo: d.voalle_protocolo || '', equipe: equipeCard || '',
          };
     %>
       <li class="kcard <%= p.classe %>" tabindex="0" draggable="true" data-id="<%= d.id %>" data-peso="<%= d.peso || 0 %>"
           data-prazo="<%= d.prazo || '9999-12-31' %>" data-criada="<%= new Date(d.criada_em).toISOString() %>"
-          data-busca="<%= ('#' + d.id + ' ' + d.titulo + ' ' + d.solicitante_nome + ' ' + (d.responsavel_nome || '') + ' ' + (d.voalle_protocolo || '')).toLowerCase() %>"
+          data-busca="<%= ('#' + d.id + ' ' + d.titulo + ' ' + d.solicitante_nome + ' ' + (d.responsavel_nome || '') + ' ' + (d.voalle_protocolo || '') + ' ' + equipeCard).toLowerCase() %>"
           aria-label="Demanda #<%= d.id %>: <%= d.titulo %>. Prioridade <%= p.nome %>. <%= tag.texto %>.">
         <div class="kcard-topo">
           <span class="kcard-num">#<%= d.id %></span>
@@ -92,7 +94,7 @@
           </details>
         </div>
         <strong class="kcard-titulo"><%= d.titulo %></strong>
-        <% if (categoria) { %><span class="kcard-cat"><%= categoria %></span><% } %>
+        <% if (categoria || equipeCard) { %><span class="kcard-cat"><%= [equipeCard, categoria].filter(Boolean).join(' · ') %></span><% } %>
         <div class="kcard-rodape">
           <span class="prazo-tag <%= tag.classe %>"><span class="material-symbols-outlined"><%= tag.icone %></span><%= tag.texto %></span>
           <span class="avatar mini <%= d.responsavel_nome ? '' : 'vazio-av' %>" title="<%= d.responsavel_nome ? 'Responsável: ' + d.responsavel_nome : 'Sem atendente' %>"><%= d.responsavel_nome ? d.responsavel_nome.trim().charAt(0).toUpperCase() : '–' %></span>
@@ -116,6 +118,7 @@
   <dl class="dados gaveta-dados">
     <dt>Prioridade</dt><dd><span class="prio" id="gaveta-prio"></span></dd>
     <dt>Prazo</dt><dd><span id="gaveta-prazo"></span> <span class="prazo-tag" id="gaveta-prazo-sit"></span></dd>
+    <dt id="gaveta-equipe-rot" hidden>Equipe</dt><dd id="gaveta-equipe" hidden></dd>
     <dt>Responsável</dt><dd id="gaveta-resp"></dd>
     <dt>Solicitante</dt><dd id="gaveta-solic"></dd>
     <dt>Categoria</dt><dd id="gaveta-cat"></dd>

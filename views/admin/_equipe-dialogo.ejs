@@ -1,0 +1,123 @@
+<%#
+  Modal de uma equipe (Administração > Equipes): criar (e = null) ou editar, em etapas (abas verticais):
+  1. Detalhes: nome, supervisores (seletor, vários), recebe chamados, abertura automática na Voalle (chamados que os
+     INTEGRANTES abrem) e ativa.
+  2. Integrantes: quem faz parte da equipe (adicionar pelo seletor, tirar pela linha). Grava tudo junto no Salvar.
+  3. Voalle: tipo de solicitação, SLA e local da abertura (só vale para equipes que recebem chamados).
+  Parâmetros da página: pessoas (fonte-pessoas), membros (por equipe), voalleListas, voalleErro.
+%>
+<%
+  const nova = !e;
+  const dlg = nova ? 'dlg-equipe-nova' : 'dlg-equipe-' + e.id;
+  const sup = nova ? [] : (e.supervisores_ids || []);
+  const lista = nova ? [] : (membros[e.id] || []);
+  const etapas = [['detalhes', 'Detalhes'], ['integrantes', 'Integrantes'], ['voalle', 'Voalle']];
+  const itensPessoas = pessoas.map(function (p) { return { id: p.id, nome: p.nome }; })
+    .concat(nova ? [] : (e.supervisores_lista || []));
+%>
+<dialog class="dialogo dialogo-etapas" id="<%= dlg %>" aria-labelledby="<%= dlg %>-titulo" data-dialogo-areas>
+  <div class="dialogo-corpo">
+    <h2 id="<%= dlg %>-titulo"><span class="material-symbols-outlined"><%= nova ? 'group_add' : 'groups' %></span><%= nova ? 'Nova equipe' : 'Editando "' + e.nome + '"' %></h2>
+    <button type="button" class="icone-botao escuro dialogo-fechar" data-fechar-dialogo aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
+    <div class="abas abas-etapas" role="tablist" aria-orientation="vertical" aria-label="Etapas da equipe">
+      <% etapas.forEach(function ([chave, rotulo], i) { %>
+        <button type="button" role="tab" id="<%= dlg %>-aba-<%= chave %>" aria-controls="<%= dlg %>-<%= chave %>" aria-selected="<%= i === 0 ? 'true' : 'false' %>" tabindex="<%= i === 0 ? '0' : '-1' %>" class="<%= i === 0 ? 'ativo' : '' %>" data-aba="<%= chave %>"><span class="etapa-num" aria-hidden="true"><%= i + 1 %></span><%= rotulo %></button>
+      <% }) %>
+    </div>
+
+    <form method="post" action="/admin/equipes<%= nova ? '' : '/' + e.id %>" data-envio-fetch data-form-areas class="etapas-form">
+      <%- include('../partials/csrf') %>
+
+      <div role="tabpanel" id="<%= dlg %>-detalhes" aria-labelledby="<%= dlg %>-aba-detalhes" data-painel="detalhes" class="etapa-painel">
+        <label>Nome <span class="obrigatorio">*</span>
+          <input name="nome" value="<%= nova ? '' : e.nome %>" maxlength="80" required>
+        </label>
+        <%- include('../partials/campo-seletor', { nome: 'supervisores', rotulo: 'Supervisores', fonte: 'fonte-pessoas', itens: itensPessoas, selecionados: sup,
+              multiplo: true, obrigatorio: false, titulo: 'Selecione os supervisores', vazio: 'Nenhum supervisor',
+              dica: 'São integrantes da equipe automaticamente. Veem e comentam as demandas que a equipe recebe e as que os integrantes dela abrem, em Demandas da equipe e Dashboards (filtro Equipe), e podem transferi-las. Uma pessoa pode supervisionar várias equipes.' }) %>
+        <label class="check"><input type="checkbox" name="recebe_chamados" <%= nova || e.recebe_chamados ? 'checked' : '' %>> <span><strong>Recebe chamados</strong> <small class="bloco">Aparece em "Abrir chamado" e tem fila de atendimento (Lista, Kanban, Dashboards). Desmarcado: é só a equipe das pessoas (ex.: Comercial, Financeiro).</small></span></label>
+        <label class="check"><input type="checkbox" name="voalle_abertura_automatica" <%= nova || e.voalle_abertura_automatica ? 'checked' : '' %>> <span><strong>Abertura automática na Voalle</strong> <small class="bloco">Chamados abertos por integrantes desta equipe abrem o protocolo na Voalle sozinhos. Desmarcado: ficam só no sistema e a equipe que atende envia manualmente.</small></span></label>
+        <% if (!nova) { %>
+        <label class="check"><input type="checkbox" name="ativo" <%= e.ativo ? 'checked' : '' %>> <span><strong>Ativa</strong> <small class="bloco">Inativa: some das escolhas e ninguém acessa a fila dela; as demandas continuam guardadas.</small></span></label>
+        <% } %>
+      </div>
+
+      <div role="tabpanel" id="<%= dlg %>-integrantes" aria-labelledby="<%= dlg %>-aba-integrantes" data-painel="integrantes" class="etapa-painel" hidden data-integrantes-painel>
+        <input type="hidden" name="integrantes_campo" value="1">
+        <div class="integrantes-topo">
+          <button type="button" class="botao secundario" data-adicionar-integrantes><span class="material-symbols-outlined">person_add</span>Adicionar integrantes</button>
+          <label class="busca-tabela">
+            <span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input type="search" placeholder="Pesquisar integrante" aria-label="Pesquisar integrante" data-busca-integrantes>
+          </label>
+        </div>
+        <div class="tabela-rolagem integrantes-tabela">
+          <table class="tabela">
+            <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th class="col-acoes"><span class="sr-only">Ações</span></th></tr></thead>
+            <tbody data-integrantes>
+            <% lista.forEach(function (m) { %>
+              <% const ehSup = sup.includes(m.id); %>
+              <tr data-id="<%= m.id %>" data-busca="<%= m.nome %> <%= m.email %> <%= m.perfil_nome || '' %>" class="<%= m.ativo ? '' : 'inativo' %>" <%= ehSup ? 'data-supervisor' : '' %>>
+                <td><%= m.nome %><span class="selo selo-supervisor" title="Supervisor é integrante automaticamente" <%= ehSup ? '' : 'hidden' %>>Supervisor</span><% if (m.principal) { %> <span class="selo" title="Equipe principal desta pessoa">Principal</span><% } %><% if (!m.ativo) { %> <span class="selo">Inativo</span><% } %><input type="hidden" name="integrantes" value="<%= m.id %>"></td>
+                <td><%= m.email %></td>
+                <td><%= m.perfil_nome || '–' %></td>
+                <td class="col-acoes"><button type="button" class="icone-botao escuro" data-tirar-integrante title="Tirar da equipe" aria-label="Tirar <%= m.nome %> da equipe" <%= ehSup ? 'hidden' : '' %>><span class="material-symbols-outlined">link_off</span></button></td>
+              </tr>
+            <% }) %>
+            </tbody>
+          </table>
+          <p class="vazio" data-integrantes-vazio <%= lista.length ? 'hidden' : '' %>>Nenhum integrante.</p>
+        </div>
+        <p class="dica">Os integrantes que <strong>atendem</strong> veem a fila da equipe (se ela recebe chamados). Ao tirar alguém cuja equipe <strong>principal</strong> é esta, a principal passa para outra equipe da pessoa (quem ficaria sem equipe não pode sair). Os <strong>supervisores</strong> são integrantes automaticamente: entram aqui ao serem escolhidos em Detalhes e só podem sair depois de deixar a supervisão. As mudanças valem ao <strong>salvar</strong>.</p>
+      </div>
+
+      <div role="tabpanel" id="<%= dlg %>-voalle" aria-labelledby="<%= dlg %>-aba-voalle" data-painel="voalle" class="etapa-painel" hidden>
+        <p class="dica">
+          <strong>Sem tipo/SLA</strong>: abertura simplificada, só com descrição e solicitante (o tipo e o local vêm do ERP, em <em>Parâmetros &gt; Service Desk &gt; "Abre Solicitação - Via API"</em>, e o cabeçalho do protocolo mostra o nome do tipo).
+          <strong>Com tipo e SLA</strong>: abertura detalhada, com o <strong>título da demanda</strong> no cabeçalho do protocolo. O SLA não pode ser Manual, porque na abertura ainda não há prazo; a matriz da categoria ajusta SLA e prazo na triagem. Só vale para equipes que <strong>recebem chamados</strong>.
+        </p>
+        <% if (voalleErro) { %>
+          <div class="aviso erro"><span class="material-symbols-outlined">error</span><span>Não foi possível carregar as listas da Voalle: <%= voalleErro %></span></div>
+        <% } else if (!voalleListas) { %>
+          <p class="vazio">A integração com a Voalle não está configurada no servidor (.env).</p>
+        <% } else { %>
+          <input type="hidden" name="voalle_campo" value="1">
+          <% if (!nova) { %><p><% if (e.voalle_tipo_id && e.voalle_sla_id) { %><span class="selo selo-ok">Abre com título</span><% } else { %><span class="selo">Abertura simplificada</span><% } %></p><% } %>
+          <label>Tipo de solicitação
+            <select name="voalle_tipo_id">
+              <option value="">– (nenhum)</option>
+              <% Object.keys(voalleListas.tiposPorEquipe).forEach(function (grupo) { %>
+                <optgroup label="<%= grupo %>">
+                <% voalleListas.tiposPorEquipe[grupo].forEach(function (tp) { %>
+                  <option value="<%= tp.id %>" <%= !nova && e.voalle_tipo_id === tp.id ? 'selected' : '' %>><%= tp.nome %> (<%= tp.codigo %>)</option>
+                <% }) %>
+                </optgroup>
+              <% }) %>
+            </select>
+          </label>
+          <label>SLA
+            <select name="voalle_sla_id">
+              <option value="">– (nenhum)</option>
+              <% voalleListas.slas.forEach(function (s) { %>
+                <option value="<%= s.id %>" <%= !nova && e.voalle_sla_id === s.id ? 'selected' : '' %>><%= s.nome %></option>
+              <% }) %>
+            </select>
+          </label>
+          <label>Local de atendimento
+            <select name="voalle_local_id">
+              <option value="">Padrão do tipo de solicitação</option>
+              <% voalleListas.locais.forEach(function (l) { %>
+                <option value="<%= l.id %>" <%= !nova && e.voalle_local_id === l.id ? 'selected' : '' %>><%= l.nome %></option>
+              <% }) %>
+            </select>
+          </label>
+        <% } %>
+      </div>
+
+      <div class="dialogo-acoes etapas-acoes">
+        <button type="button" class="botao secundario" data-fechar-dialogo>Cancelar</button>
+        <button class="botao"><span class="material-symbols-outlined">save</span><%= nova ? 'Criar equipe' : 'Salvar' %></button>
+      </div>
+    </form>
+  </div>
+</dialog>

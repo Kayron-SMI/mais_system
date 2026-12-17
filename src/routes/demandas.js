@@ -8,10 +8,9 @@ const {
   buscarDemanda, listarDemandas, listarEquipe, listarEquipesAtivas, listarTiposAndamento, arvoreCategorias, statusInicial,
 } = require('../services/demandas');
 const { negar, exigirFuncao } = require('../middleware/auth');
-const { metricas, graficosDashboard } = require('../services/dashboards');
 const { salvarAnexos, validarImagens } = require('../services/anexos');
 const { moverParaLixeira } = require('../services/lixeira');
-const { podeAtender, podeAcompanhar, veInternos, ehEquipe, temFuncao, fmtData, inteiro, texto, triagemFeita } = require('../helpers');
+const { podeAtender, podeAcompanhar, podeTransferir, veInternos, ehEquipe, temFuncao, sqlTemFuncao, fmtData, inteiro, texto, triagemFeita } = require('../helpers');
 
 const router = express.Router();
 
@@ -33,6 +32,7 @@ function comVoalle(msg, sync) {
 // - dono (solicitante) sempre vê a sua;
 // - membros da equipe destino veem e atendem (outras equipes, inclusive o admin, não);
 // - quem tem a função "Ver todas as demandas" vê e comenta em qualquer equipe, sem atender;
+// - o supervisor vê e comenta as demandas que as equipes dele recebem e as que os membros delas abrem;
 // - com { atender: true }, só a equipe destino.
 async function carregar(req, res, { atender = false } = {}) {
   const id = inteiro(req.params.id);
@@ -67,20 +67,35 @@ function qtdImagensMsg(req) {
 
 // ---------- Solicitante ----------
 
-// Atendente/admin também pode registrar um ATENDIMENTO dele: informa quem pediu (cadastrado ou de fora) e o setor,
-// fica como responsável e escolhe se vai para a Voalle ("Enviar para a Voalle" desmarcado = só no sistema).
+// Atendente/admin também pode registrar um ATENDIMENTO dele: informa quem pediu (cadastrado ou de fora) e a equipe
+// dessa pessoa, fica como responsável e escolhe se vai para a Voalle ("Enviar para a Voalle" desmarcado = só no sistema).
 async function opcoesAtendimento(usuario) {
-  if (!ehEquipe(usuario)) return { pessoas: [], setores: [] };
-  const [pessoas, setores] = await Promise.all([
-    db.query('SELECT id, nome, setor_id FROM usuarios WHERE ativo AND excluido_em IS NULL ORDER BY nome'),
-    db.query('SELECT id, nome, voalle_abertura_automatica FROM setores WHERE ativo ORDER BY nome'),
+  if (!ehEquipe(usuario)) return { pessoas: [], equipesSol: [] };
+  const [pessoas, equipesSol] = await Promise.all([
+    db.query('SELECT id, nome, equipe_id FROM usuarios WHERE ativo AND excluido_em IS NULL ORDER BY nome'),
+    listarEquipesAtivas(),
   ]);
-  return { pessoas: pessoas.rows, setores: setores.rows };
+  return { pessoas: pessoas.rows, equipesSol };
+}
+
+// Quem atende em cada equipe ativa: para "Encaminhar para" na abertura ({ equipeId: [{ id, nome }] })
+async function atendentesPorEquipe() {
+  const { rows } = await db.query(
+    `SELECT ue.equipe_id, u.id, u.nome FROM usuario_equipes ue
+       JOIN usuarios u ON u.id = ue.usuario_id JOIN equipes e ON e.id = ue.equipe_id AND e.ativo
+      WHERE u.ativo AND u.excluido_em IS NULL AND ${sqlTemFuncao('atendimento', 'u')}
+      ORDER BY u.nome`
+  );
+  const mapa = {};
+  for (const r of rows) (mapa[r.equipe_id] = mapa[r.equipe_id] || []).push({ id: r.id, nome: r.nome });
+  return mapa;
 }
 
 async function telaNova(req, res, status, erro, valores) {
-  const [equipes, { pessoas, setores }] = await Promise.all([listarEquipesAtivas(), opcoesAtendimento(req.usuario)]);
-  res.status(status).render('demanda-nova', { titulo: 'Abrir chamado', erro, valores, equipes, pessoas, setores });
+  const [equipes, { pessoas, equipesSol }, atendentes] = await Promise.all([
+    listarEquipesAtivas({ recebem: true }), opcoesAtendimento(req.usuario), atendentesPorEquipe(),
+  ]);
+  res.status(status).render('demanda-nova', { titulo: 'Abrir chamado', erro, valores, equipes, pessoas, equipesSol, atendentes });
 }
 
 // Abrir chamado (e registrar atendimento): função "Abrir chamados"
@@ -90,16 +105,19 @@ router.post('/', exigirFuncao('chamados'), async (req, res) => {
   const titulo = texto(req.body.titulo);
   const descricao = texto(req.body.descricao);
   const atendimento = req.body.modo === 'atendimento' && ehEquipe(req.usuario);
-  const equipes = await listarEquipesAtivas();
-  // Atendimento: sempre na equipe de quem registra
-  const equipeId = atendimento ? req.usuario.equipe_id : inteiro(req.body.equipe_id);
+  const equipes = await listarEquipesAtivas({ recebem: true }); // só as equipes que recebem chamados
+  // Atendimento: numa das equipes em que quem registra atende (campo "Em qual equipe?"; sem ele, a equipe padrão)
+  const equipeAtendimento = req.usuario.equipes_ids.includes(inteiro(req.body.equipe_atendimento)) ? inteiro(req.body.equipe_atendimento) : req.usuario.equipe_id;
+  const equipeId = atendimento ? equipeAtendimento : inteiro(req.body.equipe_id);
   const equipe = equipes.find((e) => e.id === equipeId);
   const temCampoVoalle = req.body.voalle_campo === '1';
   const enviarVoalle = !atendimento || !temCampoVoalle || req.body.enviar_voalle === 'on';
   const valores = {
-    titulo, descricao, equipe_id: equipeId, modo: atendimento ? 'atendimento' : 'pedido',
-    solicitante_id: texto(req.body.solicitante_id), solicitante_nome: texto(req.body.solicitante_nome), setor_id: inteiro(req.body.setor_id),
+    titulo, descricao, equipe_id: equipeId, equipe_atendimento: equipeAtendimento, modo: atendimento ? 'atendimento' : 'pedido',
+    solicitante_id: texto(req.body.solicitante_id), solicitante_nome: texto(req.body.solicitante_nome), solicitante_equipe_id: inteiro(req.body.solicitante_equipe_id),
     enviar_voalle: enviarVoalle,
+    // Encaminhar para (só no pedido): alguém que atende na equipe escolhida já fica como responsável
+    responsavel_id: atendimento ? null : inteiro(req.body.responsavel_id),
   };
   if (!equipe || !titulo || !descricao || titulo.length > 200) {
     return telaNova(req, res, 400, atendimento
@@ -107,17 +125,23 @@ router.post('/', exigirFuncao('chamados'), async (req, res) => {
       : 'Escolha a equipe e informe o título (até 200 caracteres) e a descrição.', valores);
   }
 
+  let encaminhada = null;
+  if (valores.responsavel_id) {
+    encaminhada = ((await atendentesPorEquipe())[equipe.id] || []).find((p) => p.id === valores.responsavel_id);
+    if (!encaminhada) return telaNova(req, res, 400, `Essa pessoa não atende na equipe ${equipe.nome}. Escolha outra ou deixe "Encaminhar para" em branco.`, valores);
+  }
+
   // Quem pediu (só no atendimento)
   let solicitanteId = req.usuario.id;
   let externo = null;
-  let setor = null;
+  let solEquipe = null; // equipe de quem pediu
   let nomeSolicitante = req.usuario.nome;
   const semSolicitante = atendimento && valores.solicitante_id === 'nenhum';
   if (atendimento) {
-    const { pessoas, setores } = await opcoesAtendimento(req.usuario);
-    setor = setores.find((s) => s.id === valores.setor_id);
+    const { pessoas, equipesSol } = await opcoesAtendimento(req.usuario);
+    solEquipe = equipesSol.find((e) => e.id === valores.solicitante_equipe_id) || null;
     if (semSolicitante) {
-      nomeSolicitante = null; // define depois (o setor, se informado, já fica guardado)
+      nomeSolicitante = null; // define depois (a equipe, se informada, já fica guardada)
     } else if (valores.solicitante_id === 'externo') {
       externo = valores.solicitante_nome;
       if (!externo || externo.length > 120) return telaNova(req, res, 400, 'Informe o nome do solicitante (até 120 caracteres).', valores);
@@ -128,17 +152,16 @@ router.post('/', exigirFuncao('chamados'), async (req, res) => {
       solicitanteId = p.id;
       nomeSolicitante = p.nome;
     }
-    if (!setor && !semSolicitante) return telaNova(req, res, 400, 'Escolha o setor do solicitante.', valores);
+    if (!solEquipe && !semSolicitante) return telaNova(req, res, 400, 'Escolha a equipe do solicitante.', valores);
+  } else if (req.usuario.equipe_principal_id) {
+    // Pedido: a equipe de quem abre é a principal do cadastro
+    ({ rows: [solEquipe] } = await db.query('SELECT id, nome, voalle_abertura_automatica FROM equipes WHERE id = $1', [req.usuario.equipe_principal_id]));
   }
-  // Setor sem abertura automática (Cadastros > Setores): fica só no sistema e a equipe envia manualmente.
-  // Vale o setor de quem pede: o informado no atendimento ou o do cadastro de quem abre o pedido.
-  let setorRegra = setor;
-  if (!atendimento && req.usuario.setor_id) {
-    ({ rows: [setorRegra] } = await db.query('SELECT id, nome, voalle_abertura_automatica FROM setores WHERE id = $1', [req.usuario.setor_id]));
-  }
-  const setorSemAuto = !!setorRegra && setorRegra.voalle_abertura_automatica === false;
+  // Equipe de quem pede sem abertura automática (Administração > Equipes): fica só no sistema e a equipe que atende
+  // envia manualmente.
+  const equipeSemAuto = !!solEquipe && solEquipe.voalle_abertura_automatica === false;
   // Sem solicitante não há CPF para a Voalle: fica só no sistema até alguém definir e integrar
-  const soNoSistema = setorSemAuto || (atendimento && (!enviarVoalle || semSolicitante));
+  const soNoSistema = equipeSemAuto || (atendimento && (!enviarVoalle || semSolicitante));
 
   // As imagens escolhidas não voltam no formulário (o navegador não permite): o aviso pede para anexar de novo
   const erroImg = validarImagens(req);
@@ -148,22 +171,26 @@ router.post('/', exigirFuncao('chamados'), async (req, res) => {
   const id = await db.transacao(async (client) => {
     const statusId = await statusInicial(client);
     const { rows } = await client.query(
-      `INSERT INTO demandas (titulo, descricao, solicitante_id, status_id, equipe_id, responsavel_id, aberta_por, solicitante_externo, solicitante_setor_id, sem_voalle, sem_solicitante)
+      `INSERT INTO demandas (titulo, descricao, solicitante_id, status_id, equipe_id, responsavel_id, aberta_por, solicitante_externo, solicitante_equipe_id, sem_voalle, sem_solicitante)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
-      [titulo, descricao, solicitanteId, statusId, equipe.id, atendimento ? req.usuario.id : null, req.usuario.id, externo,
-        setor ? setor.id : null, soNoSistema, semSolicitante]
+      [titulo, descricao, solicitanteId, statusId, equipe.id, atendimento ? req.usuario.id : (encaminhada ? encaminhada.id : null), req.usuario.id, externo,
+        solEquipe ? solEquipe.id : null, soNoSistema, semSolicitante]
     );
-    let textoAbertura = `Demanda aberta para a equipe ${equipe.nome}.`;
+    let textoAbertura = encaminhada
+      ? `Demanda aberta para a equipe ${equipe.nome}, encaminhada para ${encaminhada.nome} (responsável).`
+      : `Demanda aberta para a equipe ${equipe.nome}.`;
     if (semSolicitante) {
       textoAbertura = `Demanda registrada por ${req.usuario.nome}, ainda sem solicitante (será definido depois). Responsável: ${req.usuario.nome}. Fica só no sistema (não enviada à Voalle).`;
     } else if (atendimento) {
-      textoAbertura = `Demanda registrada por ${req.usuario.nome} em nome de ${nomeSolicitante} (${setor.nome}${externo ? ', não cadastrado no sistema' : ''}). Responsável: ${req.usuario.nome}.${enviarVoalle ? '' : ' Fica só no sistema (não enviada à Voalle).'}`;
+      textoAbertura = `Demanda registrada por ${req.usuario.nome} em nome de ${nomeSolicitante} (${solEquipe.nome}${externo ? ', não cadastrado no sistema' : ''}). Responsável: ${req.usuario.nome}.${enviarVoalle ? '' : ' Fica só no sistema (não enviada à Voalle).'}`;
     }
-    await registrarComImagens(req, client, { demandaId: rows[0].id, tipo: 'abertura', texto: textoAbertura });
-    if (setorSemAuto) {
+    await registrarComImagens(req, client, {
+      demandaId: rows[0].id, tipo: 'abertura', texto: textoAbertura, dados: encaminhada ? { encaminhadaPara: encaminhada.id } : null,
+    });
+    if (equipeSemAuto) {
       await registrarEvento(client, {
         demandaId: rows[0].id, autorId: req.usuario.id, tipo: 'voalle_sync', interno: true,
-        texto: `O setor ${setorRegra.nome} está sem abertura automática na Voalle (Cadastros > Setores): a demanda fica só no sistema. Para levar à Voalle, use "Enviar para a Voalle" ou "Vincular à Voalle" ao concluir.`,
+        texto: `A equipe do solicitante (${solEquipe.nome}) está sem abertura automática na Voalle (Administração > Equipes): a demanda fica só no sistema. Para levar à Voalle, use "Enviar para a Voalle" ou "Vincular à Voalle" ao concluir.`,
       });
     }
     return rows[0].id;
@@ -171,12 +198,12 @@ router.post('/', exigirFuncao('chamados'), async (req, res) => {
   email.novaDemanda(await buscarDemanda(id), (req.files || []).length).catch(console.error);
   let msgAbertura = atendimento
     ? `Demanda #${id} registrada${semSolicitante ? ' sem solicitante' : ` em nome de ${nomeSolicitante}`}, com você como responsável${qtdImagensMsg(req)}.`
-    : `Chamado #${id} aberto para ${equipe.nome}${qtdImagensMsg(req)}. A equipe foi avisada por e-mail.`;
+    : `Chamado #${id} aberto para ${equipe.nome}${encaminhada ? `, encaminhado para ${encaminhada.nome}` : ''}${qtdImagensMsg(req)}. A equipe foi avisada por e-mail.`;
   if (semSolicitante) {
     msgAbertura += ' Defina o solicitante quando quiser em Dados > Definir solicitante. Ela fica só no sistema até lá.';
-  } else if (setorSemAuto) {
+  } else if (equipeSemAuto) {
     // Quem pede (solicitante) não precisa saber da Voalle; o atendente é avisado de que o envio é manual
-    if (atendimento) msgAbertura += ` Ela fica só no sistema: o setor ${setorRegra.nome} está sem abertura automática na Voalle. Envie pelo botão "Enviar para a Voalle" quando quiser.`;
+    if (atendimento) msgAbertura += ` Ela fica só no sistema: a equipe ${solEquipe.nome} está sem abertura automática na Voalle. Envie pelo botão "Enviar para a Voalle" quando quiser.`;
   } else if (soNoSistema) {
     msgAbertura += ' Ela fica só no sistema; ao concluir, o sistema pergunta se deseja integrar à Voalle.';
   } else {
@@ -192,27 +219,12 @@ router.post('/', exigirFuncao('chamados'), async (req, res) => {
   res.redirect(`/demandas/${id}`);
 });
 
-// Todas as demandas, de todas as equipes (função "Ver todas as demandas"). Fica antes de "/:id".
-router.get('/todas', exigirFuncao('demandas.ver_todas'), async (req, res) => {
-  const status = texto(req.query.status) || 'abertas';
-  const equipes = await listarEquipesAtivas();
-  const equipeId = inteiro(req.query.equipe);
-  const filtros = { status, q: texto(req.query.q), equipe: equipes.some((e) => e.id === equipeId) ? equipeId : null };
-  const demandas = await listarDemandas({ todas: true, equipeId: filtros.equipe, status, q: filtros.q });
-  res.render('demandas-todas', { titulo: 'Todas as demandas', demandas, equipes, filtros });
-});
-
-// Dashboards de todas as equipes (função "Dashboards de todas as equipes"): mesmas métricas dos Dashboards da equipe,
-// com a equipe como filtro e a quebra "Por equipe"
-router.get('/todas/dashboards', exigirFuncao('dashboards.todas'), async (req, res) => {
-  const q = {};
-  for (const c of ['agrupamento', 'periodo', 'de', 'ate', 'status', 'entrega', 'responsavel', 'equipe']) q[c] = texto(req.query[c]);
-  const m = await metricas(null, q, { todas: true });
-  const nomeEquipe = m.filtros.equipe ? (m.equipes.find((e) => e.id === m.filtros.equipe) || {}).nome : null;
-  res.render('painel-dashboards', {
-    titulo: `Dashboards – ${nomeEquipe || 'todas as equipes'}`, ...m, ...graficosDashboard(m), urlBase: '/demandas/todas/dashboards',
-  });
-});
+// Fica antes de "/:id".
+// Todas as demandas e Supervisão ficam em Demandas da equipe (/painel) e Dashboards (/painel/dashboards), com o filtro
+// Equipe dentro da tela. Endereços antigos levam para lá (com os filtros do endereço).
+const consulta = (req) => (req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '');
+router.get(['/todas', '/supervisao'], (req, res) => res.redirect('/painel' + consulta(req)));
+router.get(['/todas/dashboards', '/supervisao/dashboards'], (req, res) => res.redirect('/painel/dashboards' + consulta(req)));
 
 router.get('/minhas', exigirFuncao('chamados'), async (req, res) => {
   const status = texto(req.query.status) || 'todas';
@@ -226,15 +238,19 @@ router.get('/:id', async (req, res) => {
   const demanda = await carregar(req, res);
   if (!demanda) return;
   const atende = podeAtender(req.usuario, demanda);
-  // Acompanha: vê pela função "Ver todas as demandas", sem ser da equipe nem o solicitante
+  // Acompanha: vê pela função "Ver todas as demandas" ou como supervisor, sem ser da equipe nem o solicitante
   const acompanha = !atende && demanda.solicitante_id !== req.usuario.id && podeAcompanhar(req.usuario, demanda);
   const internos = veInternos(req.usuario, demanda);
   const eventos = await listarEventos(demanda.id, { incluirInternos: internos });
-  const [equipe, tipos, categorias, { pessoas, setores }] = atende
+  const [equipe, tipos, categorias, { pessoas, equipesSol }] = atende
     ? await Promise.all([listarEquipe(demanda.equipe_id), listarTiposAndamento(), arvoreCategorias(demanda.equipe_id), opcoesAtendimento(req.usuario)])
-    : [[], [], [], { pessoas: [], setores: [] }];
+    : [[], [], [], { pessoas: [], equipesSol: [] }];
+  // Transferência: equipes que recebem chamados e quem atende em cada uma
+  const transfere = !demanda.encerrada && podeTransferir(req.usuario, demanda);
+  const [equipesTransf, atendentes] = transfere ? await Promise.all([listarEquipesAtivas({ recebem: true }), atendentesPorEquipe()]) : [[], {}];
   res.render('demanda', {
-    titulo: `${atende || acompanha ? 'Demanda' : 'Chamado'} #${demanda.id}`, demanda, eventos, equipe, tipos, categorias, atende, acompanha, internos, pessoas, setores, telaCheia: true,
+    transfere, equipesTransf, atendentes,
+    titulo: `${atende || acompanha ? 'Demanda' : 'Chamado'} #${demanda.id}`, demanda, eventos, equipe, tipos, categorias, atende, acompanha, internos, pessoas, equipesSol, telaCheia: true,
     faltaEnvio: voalleFluxo.faltaParaEnviar(demanda),
     cancelaVoalle: !!voalle.padroes().statusCancelamentoId, // excluir cancela a solicitação aberta na Voalle
   });
@@ -377,10 +393,10 @@ router.post('/:id/editar', async (req, res) => {
 router.post('/:id/solicitante', async (req, res) => {
   const demanda = await carregar(req, res, { atender: true });
   if (!demanda) return;
-  const { pessoas, setores } = await opcoesAtendimento(req.usuario);
+  const { pessoas, equipesSol } = await opcoesAtendimento(req.usuario);
   const escolha = texto(req.body.solicitante_id);
   const motivo = texto(req.body.motivo);
-  const setor = setores.find((s) => s.id === inteiro(req.body.setor_id));
+  const solEquipe = equipesSol.find((e) => e.id === inteiro(req.body.solicitante_equipe_id));
   const erro = (msg) => voltarComMensagem(req, res, demanda.id, 'erro', msg);
   if (motivo && motivo.length > 1000) return erro('O motivo pode ter até 1000 caracteres.');
 
@@ -398,29 +414,29 @@ router.post('/:id/solicitante', async (req, res) => {
     novoId = p.id;
     nome = p.nome;
   }
-  if (!setor) return erro('Escolha o setor do solicitante.');
+  if (!solEquipe) return erro('Escolha a equipe do solicitante.');
 
   const mesmo = !demanda.sem_solicitante && demanda.solicitante_id === novoId
-    && (demanda.solicitante_externo || null) === externo && demanda.solicitante_setor === setor.nome;
-  if (mesmo) return erro('Nada foi alterado: o solicitante e o setor já são esses.');
+    && (demanda.solicitante_externo || null) === externo && demanda.solicitante_equipe_id === solEquipe.id;
+  if (mesmo) return erro('Nada foi alterado: o solicitante e a equipe dele já são esses.');
 
   const de = demanda.sem_solicitante ? null
-    : `${demanda.solicitante_nome}${demanda.solicitante_setor ? ' – ' + demanda.solicitante_setor : ''}${demanda.solicitante_externo ? ' (não cadastrado)' : ''}`;
-  const para = `${nome} – ${setor.nome}${externo ? ' (não cadastrado)' : ''}`;
+    : `${demanda.solicitante_nome}${demanda.solicitante_equipe ? ' – ' + demanda.solicitante_equipe : ''}${demanda.solicitante_externo ? ' (não cadastrado)' : ''}`;
+  const para = `${nome} – ${solEquipe.nome}${externo ? ' (não cadastrado)' : ''}`;
   const resumoTroca = de ? `Solicitante alterado de ${de} para ${para}.` : `Solicitante definido: ${para}.`;
   const textoEvento = resumoTroca + (motivo ? `\nMotivo: ${motivo}` : '');
 
   await db.transacao(async (client) => {
     await client.query(
-      `UPDATE demandas SET solicitante_id = $1, solicitante_externo = $2, solicitante_setor_id = $3, sem_solicitante = FALSE,
+      `UPDATE demandas SET solicitante_id = $1, solicitante_externo = $2, solicitante_equipe_id = $3, sem_solicitante = FALSE,
               aberta_por = COALESCE(aberta_por, solicitante_id) WHERE id = $4`,
-      [novoId, externo, setor.id, demanda.id]
+      [novoId, externo, solEquipe.id, demanda.id]
     );
     await registrarEvento(client, {
       demandaId: demanda.id, autorId: req.usuario.id, tipo: 'solicitante', texto: textoEvento,
       dados: {
         deId: demanda.sem_solicitante ? null : demanda.solicitante_id, deNome: de,
-        paraId: externo ? null : novoId, paraNome: para, setorId: setor.id, motivo: motivo || null,
+        paraId: externo ? null : novoId, paraNome: para, equipeId: solEquipe.id, motivo: motivo || null,
       },
     });
   });
@@ -449,7 +465,83 @@ router.post('/:id/assumir', async (req, res) => {
   voltarComMensagem(req, res, demanda.id, sync && !sync.ok ? 'erro' : 'ok', comVoalle('Você assumiu a demanda.', sync));
 });
 
+// Transferência (opção "Transferência" do Novo andamento): leva a demanda para outra equipe que recebe chamados e/ou
+// para uma pessoa que atende nela. Pode quem atende a demanda e os supervisores da equipe que a recebeu.
+// Categoria de outra equipe é limpa (a equipe nova refaz a triagem). Vira relato na Voalle.
+async function transferir(req, res) {
+  const demanda = await carregar(req, res);
+  if (!demanda) return;
+  if (!podeTransferir(req.usuario, demanda)) return negar(res);
+  if (demanda.encerrada) {
+    return voltarComMensagem(req, res, demanda.id, 'erro', 'A demanda está encerrada. Reabra antes de transferir.');
+  }
+  const [equipes, atendentes] = await Promise.all([listarEquipesAtivas({ recebem: true }), atendentesPorEquipe()]);
+  const destino = equipes.find((e) => e.id === inteiro(req.body.equipe_destino));
+  if (!destino) return voltarComMensagem(req, res, demanda.id, 'erro', 'Escolha a equipe que vai receber a demanda.');
+  let pessoa = null;
+  if (texto(req.body.responsavel_destino)) {
+    pessoa = (atendentes[destino.id] || []).find((p) => p.id === inteiro(req.body.responsavel_destino));
+    if (!pessoa) return voltarComMensagem(req, res, demanda.id, 'erro', `Esta pessoa não atende na equipe ${destino.nome}.`);
+  }
+  const mesmaEquipe = destino.id === demanda.equipe_id;
+  if (mesmaEquipe && (!pessoa || pessoa.id === demanda.responsavel_id)) {
+    return voltarComMensagem(req, res, demanda.id, 'erro', 'A demanda já está nesta equipe: escolha outra equipe ou outra pessoa.');
+  }
+  const msg = texto(req.body.texto);
+  if (!msg) return voltarComMensagem(req, res, demanda.id, 'erro', 'Informe o motivo da transferência.');
+  const erroImg = validarImagens(req);
+  if (erroImg) return voltarComMensagem(req, res, demanda.id, 'erro', erroImg);
+
+  // Mudou de equipe: categoria cadastrada só para a equipe antiga não vale na nova (refaz a triagem)
+  let triagemLimpa = false;
+  if (!mesmaEquipe && demanda.categoria_id) {
+    const { rows: [c] } = await db.query('SELECT equipe_id FROM categorias WHERE id = $1', [demanda.categoria_id]);
+    triagemLimpa = !!(c && c.equipe_id && c.equipe_id !== destino.id);
+  }
+  const novoResp = pessoa ? pessoa.id : mesmaEquipe ? demanda.responsavel_id : null;
+  const responsavelMudou = novoResp !== demanda.responsavel_id;
+  const partes = [mesmaEquipe ? `Transferida para ${pessoa.nome}` : `Transferida de ${demanda.equipe_nome || 'outra equipe'} para ${destino.nome}`];
+  if (!mesmaEquipe) partes.push(pessoa ? `Responsável: ${pessoa.nome}` : 'Sem responsável (a equipe define)');
+  if (triagemLimpa) partes.push('Categoria removida: a equipe nova refaz a triagem');
+  const corpo = partes.join(' · ') + `\n${msg}`;
+  await db.transacao(async (client) => {
+    await client.query(
+      `UPDATE demandas SET equipe_id = $1, responsavel_id = $2, kanban_posicao = NULL,
+              categoria_id = CASE WHEN $3 THEN NULL ELSE categoria_id END,
+              subcategoria_id = CASE WHEN $3 THEN NULL ELSE subcategoria_id END,
+              item_id = CASE WHEN $3 THEN NULL ELSE item_id END,
+              triada_em = CASE WHEN $3 THEN NULL ELSE triada_em END
+        WHERE id = $4`,
+      [destino.id, novoResp, triagemLimpa, demanda.id]
+    );
+    await registrarComImagens(req, client, {
+      demandaId: demanda.id, tipo: 'transferencia', texto: corpo,
+      dados: {
+        equipeAnteriorId: demanda.equipe_id, equipeAnteriorNome: demanda.equipe_nome, equipeId: destino.id, equipeNome: destino.nome,
+        responsavelAnteriorId: demanda.responsavel_id, responsavelId: pessoa ? pessoa.id : null, responsavelNome: pessoa ? pessoa.nome : null,
+        mensagem: msg, triagemLimpa,
+      },
+    });
+  });
+  const atualizada = await buscarDemanda(demanda.id);
+  const sync = await voalleFluxo.aposTransferencia(atualizada, req.usuario.id, corpo, {
+    responsavelMudou: responsavelMudou && !!novoResp, qtdImagens: (req.files || []).length,
+  });
+  const para = pessoa ? (mesmaEquipe ? pessoa.nome : `${pessoa.nome} (${destino.nome})`) : destino.nome;
+  const aviso = comVoalle(`Demanda transferida para ${para}.`, sync);
+  const tipoMsg = sync && !sync.ok ? 'erro' : 'ok';
+  // Quem transferiu pode deixar de ver a demanda (saiu das equipes dele): volta para a lista
+  if (podeAtender(req.usuario, atualizada) || podeAcompanhar(req.usuario, atualizada) || atualizada.solicitante_id === req.usuario.id) {
+    return voltarComMensagem(req, res, demanda.id, tipoMsg, aviso);
+  }
+  req.session.flash = { tipo: tipoMsg, msg: `${aviso} Ela saiu das suas equipes.` };
+  res.redirect('/painel');
+}
+
+router.post('/:id/transferir', transferir);
+
 router.post('/:id/andamento', async (req, res) => {
+  if (req.body.status_id === 'transferencia') return transferir(req, res);
   const demanda = await carregar(req, res, { atender: true });
   if (!demanda) return;
   if (demanda.encerrada) {

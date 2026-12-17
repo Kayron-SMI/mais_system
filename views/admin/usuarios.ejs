@@ -4,6 +4,13 @@
   <button type="button" class="botao" data-abrir-dialogo="dlg-usuario-novo"><span class="material-symbols-outlined">person_add</span>Novo usuário</button>
 </div>
 
+<% if (locals.cadastrosPendentes) { %>
+  <div class="aviso alerta">
+    <span class="material-symbols-outlined">how_to_reg</span>
+    <span><strong><%= cadastrosPendentes %> pedido(s) de cadastro</strong> aguardando aprovação. <a href="/admin/usuarios/cadastros">Analisar os pedidos</a></span>
+  </div>
+<% } %>
+
 <% if (semCpf.length) { %>
   <div class="aviso alerta">
     <span class="material-symbols-outlined">badge</span>
@@ -17,20 +24,12 @@
   </div>
   <%
     // Opções dos filtros: só o que existe na lista
-    const setoresUsados = setores.filter(function (s) { return usuarios.some(function (u) { return u.setor_id === s.id; }); });
-    const equipesUsadas = equipes.filter(function (e) { return usuarios.some(function (u) { return u.equipe_id === e.id; }); });
+    const equipesUsadas = equipes.filter(function (e) { return usuarios.some(function (u) { return (u.equipe_ids || []).includes(e.id); }); });
   %>
   <div class="filtros-tabela" role="search" aria-label="Filtrar usuários" data-filtros-tabela="tabela-usuarios">
     <label class="busca-tabela">
       <span class="material-symbols-outlined" aria-hidden="true">search</span>
       <input type="search" placeholder="Buscar por nome, e-mail ou CPF" aria-label="Buscar usuário" data-filtro="busca">
-    </label>
-    <label>Setor
-      <select data-filtro="setor">
-        <option value="">Todos</option>
-        <% setoresUsados.forEach(function (s) { %><option value="<%= s.id %>"><%= s.nome %></option><% }) %>
-        <% if (usuarios.some(function (u) { return !u.setor_id; })) { %><option value="-">Sem setor</option><% } %>
-      </select>
     </label>
     <label>Perfil de acesso
       <select data-filtro="perfil">
@@ -58,10 +57,10 @@
   </div>
   <div class="tabela-rolagem">
   <table class="tabela tabela-usuarios" id="tabela-usuarios">
-    <thead><tr><th>Nome</th><th>E-mail</th><th>Setor</th><th class="col-acao"><span class="sr-only">Ações</span></th></tr></thead>
+    <thead><tr><th>Nome</th><th>E-mail</th><th>Equipe</th><th class="col-acao"><span class="sr-only">Ações</span></th></tr></thead>
     <tbody>
     <% usuarios.forEach(function (u) { %>
-      <tr class="<%= u.ativo ? '' : 'inativo' %>" data-setor="<%= u.setor_id || '-' %>" data-perfil="<%= u.perfil_id || '-' %>" data-equipe="<%= u.equipe_id || '-' %>" data-situacao="<%= u.ativo ? 'ativo' : 'inativo' %><%= u.cpf ? '' : ' semcpf' %>" data-busca="<%= [u.nome, u.email, u.cpf || '', fmtCpf(u.cpf) || ''].join(' ') %>">
+      <tr class="<%= u.ativo ? '' : 'inativo' %>" data-perfil="<%= u.perfil_id || '-' %>" data-equipe="<%= (u.equipe_ids || []).length ? u.equipe_ids.join(' ') : '-' %>" data-situacao="<%= u.ativo ? 'ativo' : 'inativo' %><%= u.cpf ? '' : ' semcpf' %>" data-busca="<%= [u.nome, u.email, u.cpf || '', fmtCpf(u.cpf) || ''].join(' ') %>">
         <td>
           <span class="nome-usuario"><%= u.nome %></span>
           <% if (!u.ativo) { %><span class="selo"><span class="material-symbols-outlined">block</span>Inativo</span><% } %>
@@ -69,7 +68,7 @@
           <% if (!u.perfil_nome) { %><span class="selo selo-alerta"><span class="material-symbols-outlined">key_off</span>Sem perfil</span><% } %>
         </td>
         <td><%= u.email %></td>
-        <td><%= u.setor_nome || '–' %></td>
+        <td><%= u.equipe_principal_nome || '–' %><% if ((u.equipe_ids || []).length > 1) { %> <small class="suave">+<%= u.equipe_ids.length - 1 %></small><% } %></td>
         <td class="col-acao">
           <button type="button" class="icone-botao escuro" data-abrir-dialogo="dlg-ver-<%= u.id %>" title="Ver <%= u.nome %>" aria-label="Ver as informações de <%= u.nome %>"><span class="material-symbols-outlined">visibility</span></button>
           <button type="button" class="icone-botao escuro" data-abrir-dialogo="dlg-usuario-<%= u.id %>" title="Editar <%= u.nome %>" aria-label="Editar <%= u.nome %>"><span class="material-symbols-outlined">edit</span></button>
@@ -86,5 +85,7 @@
 <% usuarios.forEach(function (u) { %><%- include('_usuario-gaveta', { u: u }) %><%- include('_usuario-dialogo', { u: u }) %><% }) %>
 
 <script src="/js/cpf.js"></script>
+<%- include('_fonte-equipes', { equipes: equipes }) %>
+<script src="/js/seletor.js"></script>
 <script src="/js/cadastros.js"></script>
 <%- include('../partials/footer') %>

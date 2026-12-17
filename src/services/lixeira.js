@@ -3,7 +3,7 @@
 // - restaurar: volta exatamente como estava.
 // - apagarDefinitivamente: apaga demanda, histórico, imagens (banco e disco) e notificações;
 //   fica só um registro em demandas_excluidas.
-// Tudo sempre restrito à equipe do administrador (separação entre equipes).
+// Tudo sempre restrito às equipes em que o usuário atende (separação entre equipes).
 const fs = require('fs');
 const db = require('../db');
 const { registrarEvento } = require('./eventos');
@@ -26,15 +26,15 @@ async function moverParaLixeira(demanda, usuario, motivo) {
   });
 }
 
-// Demanda da lixeira da equipe do admin (ou null)
-async function buscarNaLixeira(id, equipeId, executor = db) {
+// Demanda da lixeira de uma das equipes do usuário (ou null)
+async function buscarNaLixeira(id, equipeIds, executor = db) {
   const d = await buscarDemanda(id, executor, { incluirExcluidas: true });
-  return d && d.excluida_em && d.equipe_id === equipeId ? d : null;
+  return d && d.excluida_em && equipeIds.includes(d.equipe_id) ? d : null;
 }
 
 async function restaurar(id, usuario) {
   return db.transacao(async (client) => {
-    const d = await buscarNaLixeira(id, usuario.equipe_id, client);
+    const d = await buscarNaLixeira(id, usuario.equipes_ids, client);
     if (!d) return null;
     await client.query('UPDATE demandas SET excluida_em = NULL, excluida_por = NULL, motivo_exclusao = NULL WHERE id = $1', [id]);
     await registrarEvento(client, {
@@ -47,7 +47,7 @@ async function restaurar(id, usuario) {
 
 async function apagarDefinitivamente(id, usuario) {
   const resultado = await db.transacao(async (client) => {
-    const d = await buscarNaLixeira(id, usuario.equipe_id, client);
+    const d = await buscarNaLixeira(id, usuario.equipes_ids, client);
     if (!d) return null;
     const { rows: anexos } = await client.query('SELECT arquivo FROM anexos WHERE demanda_id = $1', [id]);
     const { rows: [contagem] } = await client.query(
@@ -76,26 +76,27 @@ async function apagarDefinitivamente(id, usuario) {
   return resultado.d;
 }
 
-// Demandas na lixeira da equipe
-async function listarLixeira(equipeId) {
+// Demandas na lixeira das equipes (lista de ids)
+async function listarLixeira(equipeIds) {
   const { rows } = await db.query(
-    `SELECT d.id, d.titulo, d.voalle_protocolo, d.excluida_em, d.motivo_exclusao,
+    `SELECT d.id, d.titulo, d.voalle_protocolo, d.excluida_em, d.motivo_exclusao, eq.nome AS equipe_nome,
             CASE WHEN d.sem_solicitante THEN 'Sem solicitante' ELSE COALESCE(d.solicitante_externo, s.nome) END AS solicitante_nome, x.nome AS excluida_por_nome,
             (SELECT count(*) FROM eventos e WHERE e.demanda_id = d.id)::int AS qtd_eventos,
             (SELECT count(*) FROM anexos a WHERE a.demanda_id = d.id)::int AS qtd_imagens
        FROM demandas d
        JOIN usuarios s ON s.id = d.solicitante_id
        LEFT JOIN usuarios x ON x.id = d.excluida_por
-      WHERE d.equipe_id = $1 AND d.excluida_em IS NOT NULL
+       LEFT JOIN equipes eq ON eq.id = d.equipe_id
+      WHERE d.equipe_id = ANY($1::int[]) AND d.excluida_em IS NOT NULL
       ORDER BY d.excluida_em DESC`,
-    [equipeId]
+    [equipeIds]
   );
   return rows;
 }
 
-async function contarLixeira(equipeId) {
+async function contarLixeira(equipeIds) {
   const { rows } = await db.query(
-    'SELECT count(*)::int AS n FROM demandas WHERE equipe_id = $1 AND excluida_em IS NOT NULL', [equipeId]
+    'SELECT count(*)::int AS n FROM demandas WHERE equipe_id = ANY($1::int[]) AND excluida_em IS NOT NULL', [equipeIds]
   );
   return rows[0].n;
 }

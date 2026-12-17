@@ -3,8 +3,6 @@ require('dotenv').config();
 const bcrypt = require('bcryptjs');
 const { pool } = require('../src/db');
 
-const SETORES = ['Sistemas', 'Comercial', 'Atendimento', 'Financeiro', 'Customer Success'];
-
 // [nome, ordem, encerra]
 const TIPOS_ANDAMENTO = [
   ['Recebida', 1, false],
@@ -45,10 +43,6 @@ const CATEGORIAS_EXEMPLO = [['Geral', 'Outros']];
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-
-    for (const nome of SETORES) {
-      await client.query('INSERT INTO setores (nome) VALUES ($1) ON CONFLICT (nome) DO NOTHING', [nome]);
-    }
 
     for (const [nome, ordem, encerra] of TIPOS_ANDAMENTO) {
       await client.query(
@@ -97,14 +91,15 @@ const CATEGORIAS_EXEMPLO = [['Geral', 'Outros']];
       const email = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
       const senha = process.env.ADMIN_SENHA;
       if (!email || !senha) throw new Error('Primeira instalação: defina ADMIN_EMAIL e ADMIN_SENHA no .env');
-      const { rows: setor } = await client.query("SELECT id FROM setores WHERE nome = 'Sistemas'");
       const { rows: equipe } = await client.query("SELECT id FROM equipes WHERE nome = 'Sistemas (T.I)'");
       const cpf = (process.env.ADMIN_CPF || '').replace(/\D/g, '') || null;
       await client.query(
-        `INSERT INTO usuarios (nome, email, senha_hash, perfil, perfil_id, setor_id, equipe_id, cpf)
-         VALUES ($1, $2, $3, 'admin', (SELECT id FROM perfis_acesso WHERE chave = 'admin'), $4, $5, $6) ON CONFLICT (email) DO NOTHING`,
-        [process.env.ADMIN_NOME || 'Administrador', email, await bcrypt.hash(senha, 10), setor[0] ? setor[0].id : null, equipe[0] ? equipe[0].id : null, cpf]
+        `INSERT INTO usuarios (nome, email, senha_hash, perfil, perfil_id, equipe_id, cpf)
+         VALUES ($1, $2, $3, 'admin', (SELECT id FROM perfis_acesso WHERE chave = 'admin'), $4, $5) ON CONFLICT (email) DO NOTHING`,
+        [process.env.ADMIN_NOME || 'Administrador', email, await bcrypt.hash(senha, 10), equipe[0] ? equipe[0].id : null, cpf]
       );
+      // A equipe principal também conta como uma das equipes dele
+      await client.query('INSERT INTO usuario_equipes (usuario_id, equipe_id) SELECT id, equipe_id FROM usuarios WHERE email = $1 AND equipe_id IS NOT NULL ON CONFLICT DO NOTHING', [email]);
       msgAdmin = `Administrador inicial criado: ${email}`;
     }
 

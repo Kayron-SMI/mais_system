@@ -1,7 +1,7 @@
 <%#
   Modal de um perfil de acesso (Administração > Perfis de acesso): criar (p = null) ou editar.
   As funções aparecem por área (helpers.GRUPOS_FUNCOES); a caixa da área marca ou desmarca todas.
-  Função com "requer" (ex.: Dashboards) só fica disponível com a função de que depende.
+  Função com "requer" (ex.: Dashboards) só fica disponível com a função de que depende (com uma lista, basta uma delas).
 %>
 <%
   const novo = !p;
@@ -34,10 +34,11 @@
                  const marcada = !novo && p.funcoes.includes(f.chave);
                  const travada = meu && f.chave === 'admin.perfis'; %>
               <label class="check funcao-opcao">
-                <input type="checkbox" name="funcoes" value="<%= f.chave %>" <%= marcada || travada ? 'checked' : '' %> <%= travada ? 'disabled' : '' %> <%- f.requer ? 'data-requer="' + f.requer + '"' : '' %>>
+                <% const req = requisitos(f.chave); %>
+                <input type="checkbox" name="funcoes" value="<%= f.chave %>" <%= marcada || travada ? 'checked' : '' %> <%= travada ? 'disabled' : '' %> <%- req.length ? 'data-requer="' + req.join(' ') + '"' : '' %>>
                 <% if (travada) { %><input type="hidden" name="funcoes" value="<%= f.chave %>"><% } %>
                 <span class="material-symbols-outlined"><%= f.icone %></span>
-                <span><strong><%= f.rotulo %></strong><small><%= f.descricao %><%= f.requer ? ' Precisa de ' + FUNCOES[f.requer].rotulo + '.' : '' %></small></span>
+                <span><strong><%= f.rotulo %></strong><small><%= f.descricao %><%= req.length ? ' Precisa de ' + req.map(function (r) { return FUNCOES[r].rotulo; }).join(' ou ') + '.' : '' %></small></span>
               </label>
             <% }) %>
           </div>

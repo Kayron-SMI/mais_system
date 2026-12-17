@@ -40,7 +40,8 @@ async function garantirAdministrador(client) {
 function ler(body) {
   const nome = typeof body.nome === 'string' ? body.nome.trim().slice(0, 80) : '';
   const descricao = typeof body.descricao === 'string' ? body.descricao.trim().slice(0, 300) : '';
-  return { nome, descricao: descricao || null, funcoes: normalizarFuncoes(body.funcoes) };
+  const funcoes = normalizarFuncoes(body.funcoes);
+  return { nome, descricao: descricao || null, funcoes };
 }
 
 // Mantém a coluna antiga usuarios.perfil em dia (só compatibilidade; nenhuma permissão usa)

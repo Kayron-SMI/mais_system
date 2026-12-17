@@ -34,6 +34,59 @@
   atualizar();
 })();
 
+// Novo andamento > "Transferência": mostra equipe e pessoa de destino, esconde o prazo e exige o motivo.
+// A lista de pessoas mostra só quem atende na equipe escolhida (sem JavaScript, vem em grupos por equipe).
+(function () {
+  var form = document.getElementById('form-andamento');
+  var campo = form && form.querySelector('[data-transferencia]');
+  if (!campo) return;
+  var status = form.elements.status_id;
+  var selEquipe = campo.querySelector('[data-transf-equipe]');
+  var selPessoa = campo.querySelector('[data-transf-pessoa]');
+  var texto = form.elements.texto;
+  var rotulo = form.querySelector('[data-rotulo-texto]');
+  var botao = form.querySelector('[data-botao-andamento] span:last-child');
+  var original = { rotulo: rotulo.textContent, placeholder: texto.placeholder, botao: botao ? botao.textContent : '' };
+  var porEquipe = {};
+  Array.prototype.forEach.call(selPessoa.querySelectorAll('optgroup'), function (g) {
+    porEquipe[g.dataset.equipe] = Array.prototype.map.call(g.querySelectorAll('option'), function (o) {
+      return { id: o.value, nome: o.textContent };
+    });
+  });
+  var ninguem = selPessoa.options[0];
+  function montarPessoas() {
+    var atual = selPessoa.value;
+    var lista = porEquipe[selEquipe.value] || [];
+    while (selPessoa.firstChild) selPessoa.removeChild(selPessoa.firstChild);
+    selPessoa.appendChild(ninguem);
+    lista.forEach(function (p) {
+      var o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.nome;
+      selPessoa.appendChild(o);
+    });
+    selPessoa.value = lista.some(function (p) { return p.id === atual; }) ? atual : '';
+  }
+  function aplicar() {
+    var transf = status.value === 'transferencia';
+    campo.hidden = !transf;
+    campo.disabled = !transf;
+    form.querySelectorAll('[data-so-andamento]').forEach(function (el) {
+      el.hidden = transf;
+      el.querySelectorAll('input').forEach(function (i) { i.disabled = transf; });
+    });
+    texto.required = transf;
+    texto.placeholder = transf ? texto.dataset.transfPlaceholder : original.placeholder;
+    rotulo.textContent = transf ? rotulo.dataset.transf : original.rotulo;
+    if (botao) botao.textContent = transf ? botao.parentNode.dataset.transf : original.botao;
+  }
+  status.addEventListener('change', aplicar);
+  selEquipe.addEventListener('change', montarPessoas);
+  form.addEventListener('reset', function () { setTimeout(function () { montarPessoas(); aplicar(); }, 0); });
+  montarPessoas();
+  aplicar();
+})();
+
 // Concluir uma demanda que não está na Voalle: modal "Deseja encerrar mesmo assim?" (Sim, encerrar = só no sistema;
 // Vincular à Voalle = integrar e concluir; X, Esc ou clique fora = fecha sem concluir)
 (function () {

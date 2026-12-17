@@ -1,0 +1,25 @@
+<%
+  // Campos do filtro por período (abertura, conclusão, prazo: De, Até e atalho). Aplicam na hora (form[data-filtro-auto]).
+  // Recebe: periodo (lerPeriodo), rotulosPeriodo
+%>
+<% Object.keys(rotulosPeriodo).forEach(function (c) { %>
+<fieldset class="periodo-campo">
+  <legend><%= rotulosPeriodo[c] %><% if (c === 'conclusao') { %> <small>(só demandas concluídas)</small><% } %></legend>
+  <div class="periodo-linha">
+    <label>De <input type="date" name="<%= c %>_de" value="<%= periodo[c + '_de'] %>"></label>
+    <label>Até <input type="date" name="<%= c %>_ate" value="<%= periodo[c + '_ate'] %>"></label>
+    <label>Atalho
+      <select data-atalho-periodo="<%= c %>" aria-label="Atalho para <%= rotulosPeriodo[c] %>" form="sem-envio">
+        <option value="">Escolher…</option>
+        <option value="hoje">Hoje</option>
+        <option value="7">Últimos 7 dias</option>
+        <option value="30">Últimos 30 dias</option>
+        <option value="mes">Este mês</option>
+        <option value="mes-passado">Mês passado</option>
+        <option value="ano">Este ano</option>
+        <option value="limpar">Sem filtro</option>
+      </select>
+    </label>
+  </div>
+</fieldset>
+<% }) %>

@@ -1,0 +1,56 @@
+<%- include('partials/header') %>
+<%- include('partials/acesso-inicio', { aba: 'cadastrar', largo: !enviado }) %>
+<% if (enviado) { %>
+    <h1>Pedido enviado!</h1>
+    <div class="aviso ok" role="status"><span class="material-symbols-outlined">mark_email_read</span><span>Seu pedido de cadastro foi para os administradores. Quando ele for aprovado, você recebe um e-mail em <strong><%= valores.email %></strong> e já pode entrar com a senha que escolheu.</span></div>
+    <p class="acesso-sub">O administrador pode ajustar o perfil ou a equipe ao aprovar.</p>
+    <a class="botao" href="/login"><span class="material-symbols-outlined">arrow_back</span>Voltar para entrar</a>
+<% } else {
+  const perfilEscolhido = perfisAcesso.find(function (p) { return p.id === valores.perfilId; });
+%>
+    <h1>Bem-vindo!</h1>
+    <p class="acesso-sub">Peça o seu acesso. Um administrador confere os dados (e pode ajustar perfil e equipe) antes de liberar.</p>
+    <% if (erro) { %><div class="aviso erro" role="alert"><span class="material-symbols-outlined">error</span><span><%= erro %></span></div><% } %>
+    <form method="post" action="/cadastro" class="acesso-form acesso-grade acesso-compacto" data-form-cadastro>
+      <%- include('partials/csrf') %>
+      <%# Tamanho fixo: nenhum campo aparece ou some ao escolher o perfil, para o cartão não crescer %>
+      <label class="largura-total">Nome completo <span class="obrigatorio">*</span>
+        <input name="nome" value="<%= valores.nome || '' %>" maxlength="120" autocomplete="name" required autofocus>
+      </label>
+      <label>E-mail <span class="obrigatorio">*</span>
+        <input type="email" name="email" value="<%= valores.email || '' %>" maxlength="200" autocomplete="email" placeholder="voce@exemplo.com.br" required>
+      </label>
+      <label>CPF <span class="obrigatorio">*</span>
+        <input name="cpf" class="campo-cpf" value="<%= valores.cpf ? fmtCpf(valores.cpf) : '' %>" placeholder="000.000.000-00" inputmode="numeric" maxlength="14" pattern="\d{3}\.?\d{3}\.?\d{3}-?\d{2}" title="CPF com 11 dígitos" autocomplete="off" required>
+      </label>
+      <label>Perfil de acesso <span class="obrigatorio">*</span>
+        <select name="perfil_id" required data-perfil-cadastro>
+          <option value="">Escolha…</option>
+          <% perfisAcesso.forEach(function (p) { %><option value="<%= p.id %>" data-atende="<%= p.funcoes.includes('atendimento') ? '1' : '' %>" data-descricao="<%= p.descricao || '' %>" <%= valores.perfilId === p.id ? 'selected' : '' %>><%= p.nome %></option><% }) %>
+        </select>
+        <% const descricao = perfilEscolhido && perfilEscolhido.descricao ? perfilEscolhido.descricao : ''; %>
+        <small class="acesso-linha" data-perfil-descricao title="<%= descricao %>"><%= descricao || 'Define o que você pode fazer no sistema.' %></small>
+      </label>
+      <label>Sua equipe <span class="obrigatorio">*</span>
+        <select name="equipe_id" required>
+          <option value="">Escolha…</option>
+          <% equipes.forEach(function (e) { %><option value="<%= e.id %>" <%= valores.equipeId === e.id ? 'selected' : '' %>><%= e.nome %></option><% }) %>
+        </select>
+        <small class="acesso-linha">A equipe em que você trabalha.</small>
+      </label>
+      <label>Senha <span class="obrigatorio">*</span>
+        <input type="password" name="senha" minlength="8" maxlength="200" autocomplete="new-password" placeholder="Mínimo de 8 caracteres" required>
+      </label>
+      <label>Confirmar senha <span class="obrigatorio">*</span>
+        <input type="password" name="confirmar" minlength="8" maxlength="200" autocomplete="new-password" required data-confirmar-senha>
+      </label>
+      <div class="acesso-acoes largura-total">
+        <button class="botao">Pedir cadastro<span class="material-symbols-outlined">send</span></button>
+        <span class="acesso-dica">Já tem acesso? <a href="/login">Entrar</a></span>
+      </div>
+    </form>
+<% } %>
+<%- include('partials/acesso-fim') %>
+<script src="/js/cpf.js"></script>
+<script src="/js/acesso.js"></script>
+<%- include('partials/footer') %>

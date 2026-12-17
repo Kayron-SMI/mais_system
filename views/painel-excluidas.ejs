@@ -1,8 +1,19 @@
 <%- include('partials/header') %>
 <h1><span class="material-symbols-outlined">delete</span> <%= titulo %></h1>
 <% const ehAdmin = temFuncao(usuario, 'demandas.excluir'); /* pode restaurar e apagar */ %>
+<% const variasEquipes = equipes.length > 1; %>
+<% if (variasEquipes) { %>
+<form class="filtros" method="get" data-filtro-auto>
+  <label>Equipe
+    <select name="equipe">
+      <option value="">Todas as suas equipes</option>
+      <% equipes.forEach(function (e) { %><option value="<%= e.id %>" <%= equipeFiltro === e.id ? 'selected' : '' %>><%= e.nome %></option><% }) %>
+    </select>
+  </label>
+</form>
+<% } %>
 <% if (!ehAdmin) { %>
-  <div class="aviso alerta"><span class="material-symbols-outlined">info</span><span>Você pode consultar as demandas excluídas da equipe. Restaurar, excluir definitivamente e remover registros precisam da função Excluir demandas no seu perfil de acesso.</span></div>
+  <div class="aviso alerta"><span class="material-symbols-outlined">info</span><span>Você pode consultar as demandas excluídas das suas equipes. Restaurar, excluir definitivamente e remover registros precisam da função Excluir demandas no seu perfil de acesso.</span></div>
 <% } %>
 
 <section class="cartao">
@@ -13,12 +24,13 @@
   <% } else { %>
   <div class="tabela-rolagem">
   <table class="tabela">
-    <thead><tr><th>#</th><th>Título</th><th>Solicitante</th><th>Protocolo Voalle</th><th>Motivo</th><th>Excluída por</th><th>Quando</th><% if (ehAdmin) { %><th></th><% } %></tr></thead>
+    <thead><tr><th>#</th><th>Título</th><% if (variasEquipes) { %><th>Equipe</th><% } %><th>Solicitante</th><th>Protocolo Voalle</th><th>Motivo</th><th>Excluída por</th><th>Quando</th><% if (ehAdmin) { %><th></th><% } %></tr></thead>
     <tbody>
     <% lixeira.forEach(function (d) { %>
       <tr>
         <td>#<%= d.id %></td>
         <td><%= d.titulo %><br><small><%= d.qtd_eventos %> evento(s)<%= d.qtd_imagens ? ' · ' + d.qtd_imagens + ' imagem(ns)' : '' %></small></td>
+        <% if (variasEquipes) { %><td><%= d.equipe_nome %></td><% } %>
         <td><%= d.solicitante_nome %></td>
         <td><%= d.voalle_protocolo || '–' %></td>
         <td class="texto-livre"><%= d.motivo_exclusao || '–' %></td>
@@ -54,12 +66,13 @@
   <% } else { %>
   <div class="tabela-rolagem">
   <table class="tabela">
-    <thead><tr><th>#</th><th>Título</th><th>Solicitante</th><th>Protocolo Voalle</th><th>Motivo</th><th>Excluída por</th><th>Quando</th><% if (ehAdmin) { %><th></th><% } %></tr></thead>
+    <thead><tr><th>#</th><th>Título</th><% if (variasEquipes) { %><th>Equipe</th><% } %><th>Solicitante</th><th>Protocolo Voalle</th><th>Motivo</th><th>Excluída por</th><th>Quando</th><% if (ehAdmin) { %><th></th><% } %></tr></thead>
     <tbody>
     <% excluidas.forEach(function (x) { const r = x.resumo || {}; %>
       <tr>
         <td>#<%= x.demanda_id %></td>
         <td><%= x.titulo %><br><small><%= r.status || '' %><%= r.eventos ? ' · ' + r.eventos + ' evento(s)' : '' %><%= r.imagens ? ' · ' + r.imagens + ' imagem(ns)' : '' %></small></td>
+        <% if (variasEquipes) { %><td><%= x.equipe_nome || '–' %></td><% } %>
         <td><%= x.solicitante_nome || '–' %></td>
         <td><%= x.voalle_protocolo || '–' %></td>
         <td class="texto-livre"><%= x.motivo %></td>

@@ -18,6 +18,7 @@ const ROTULOS_EVENTO = {
   reabertura: 'Reabertura',
   solicitante: 'Solicitante alterado',
   edicao: 'Título/descrição editados',
+  transferencia: 'Transferência',
   voalle_envio: 'Enviada para a Voalle',
   voalle_falha: 'Falha no envio à Voalle',
   voalle_status: 'Consulta de status na Voalle',
@@ -30,26 +31,84 @@ const STATUS_INTEGRACAO = {
   falha: 'Falha no envio',
 };
 
-// Usuário de atendimento (função Atender demandas) com equipe definida
+// Usuário de atendimento (função Atender demandas) em ao menos uma equipe que recebe chamados.
+// usuario.equipes_ids = as equipes em que atende (as dele que recebem chamados); usuario.equipe_id = a equipe padrão do
+// atendimento (a principal, se atende nela). Todas as equipes da pessoa: usuario.membro_equipes; principal: usuario.equipe_principal_id
 function ehEquipe(usuario) {
   return temFuncao(usuario, 'atendimento') && !!usuario.equipe_id;
 }
 
-// Pode atender a demanda: precisa ser da MESMA equipe da demanda
-// (o admin da equipe Sistemas não vê as demandas do Marketing, e vice-versa)
+// Pode atender a demanda: precisa ser de UMA DAS equipes em que o usuário atende (usuario_equipes)
+// (quem é só da Sistemas não vê as demandas do Marketing, e vice-versa)
 function podeAtender(usuario, demanda) {
-  return ehEquipe(usuario) && !!demanda && usuario.equipe_id === demanda.equipe_id;
+  if (!ehEquipe(usuario) || !demanda) return false;
+  return (usuario.equipes_ids || [usuario.equipe_id]).includes(demanda.equipe_id);
+}
+
+// SQL: o usuário (alias.id) é membro da equipe (parâmetro ou expressão). Use junto com sqlTemFuncao('atendimento').
+function sqlMembroEquipe(equipe, alias = 'usuarios') {
+  return `EXISTS (SELECT 1 FROM usuario_equipes ue WHERE ue.usuario_id = ${alias}.id AND ue.equipe_id = ${equipe})`;
 }
 
 // Acompanha a demanda sem ser da equipe: função "Ver todas as demandas" (vê e comenta em qualquer equipe)
+// ou supervisor de uma das equipes envolvidas
 function podeAcompanhar(usuario, demanda) {
-  return !!demanda && temFuncao(usuario, 'demandas.ver_todas');
+  if (!demanda) return false;
+  return temFuncao(usuario, 'demandas.ver_todas') || supervisiona(usuario, demanda);
 }
 
-// Vê (e registra) os eventos internos (apontamentos): a equipe da demanda, ou quem acompanha com a função
-// "Ver e registrar apontamentos internos"
+// Supervisor de alguma equipe (Administração > Equipes, tabela equipe_supervisores)
+function ehSupervisor(usuario) {
+  return !!usuario && (usuario.supervisiona_ids || []).length > 0;
+}
+
+// Tela Demandas da equipe (/painel): quem atende numa equipe, supervisiona alguma ou tem "Ver todas as demandas"
+function vePainel(usuario) {
+  return ehEquipe(usuario) || ehSupervisor(usuario) || temFuncao(usuario, 'demandas.ver_todas');
+}
+
+// Equipes que aparecem em Demandas da equipe e Dashboards: as em que atende e as que supervisiona, em ordem alfabética.
+// { id, nome, atende, supervisiona, outra }. comAtendimento: false = sem as em que atende (Dashboards sem a função
+// Dashboards). todas: lista de equipes (as que recebem chamados) para quem vê todas: entram como outra = true.
+function equipesDoPainel(usuario, { comAtendimento = true, todas = null } = {}) {
+  const mapa = new Map();
+  if (comAtendimento) for (const e of usuario.equipes || []) mapa.set(e.id, { id: e.id, nome: e.nome, atende: true, supervisiona: false, outra: false });
+  for (const e of usuario.supervisiona || []) {
+    const x = mapa.get(e.id) || { id: e.id, nome: e.nome, atende: false, supervisiona: false, outra: false };
+    x.supervisiona = true;
+    mapa.set(e.id, x);
+  }
+  for (const e of todas || []) if (!mapa.has(e.id)) mapa.set(e.id, { id: e.id, nome: e.nome, atende: false, supervisiona: false, outra: true });
+  return [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+// Recorte das telas Demandas da equipe e Dashboards (listarDemandas/metricas): atende = demandas recebidas pelas equipes
+// (as em que atende e, para quem vê todas, as outras); supervisiona = recebidas OU abertas por integrantes delas.
+// equipeId (filtro da tela) restringe a uma equipe.
+function escopoPainel(equipes, equipeId = null) {
+  const lista = equipeId ? equipes.filter((e) => e.id === equipeId) : equipes;
+  return { atende: lista.filter((e) => e.atende || e.outra).map((e) => e.id), supervisiona: lista.filter((e) => e.supervisiona).map((e) => e.id) };
+}
+
+// Transferência (Novo andamento > Transferência): quem atende a demanda ou supervisiona a equipe que a recebeu
+function podeTransferir(usuario, demanda) {
+  if (!demanda) return false;
+  return podeAtender(usuario, demanda) || (ehSupervisor(usuario) && usuario.supervisiona_ids.includes(demanda.equipe_id));
+}
+
+// Supervisão: o usuário supervisiona a equipe que recebeu a demanda OU a equipe de quem pediu (solicitante_equipe_id)
+function supervisiona(usuario, demanda) {
+  if (!demanda || !ehSupervisor(usuario)) return false;
+  const ids = usuario.supervisiona_ids;
+  return ids.includes(demanda.equipe_id) || (demanda.solicitante_equipe_id != null && ids.includes(demanda.solicitante_equipe_id));
+}
+
+// Vê (e registra) os eventos internos (apontamentos): a equipe da demanda e os supervisores DELA, ou quem acompanha
+// com a função "Ver e registrar apontamentos internos". O supervisor só da equipe de quem pediu não vê.
 function veInternos(usuario, demanda) {
-  return podeAtender(usuario, demanda) || (podeAcompanhar(usuario, demanda) && temFuncao(usuario, 'demandas.apontamentos'));
+  if (!demanda) return false;
+  return podeAtender(usuario, demanda) || (ehSupervisor(usuario) && usuario.supervisiona_ids.includes(demanda.equipe_id))
+    || (podeAcompanhar(usuario, demanda) && temFuncao(usuario, 'demandas.apontamentos'));
 }
 
 // CPF: só dígitos e com dígitos verificadores válidos
@@ -153,16 +212,17 @@ function texto(valor) {
 const GRUPOS_FUNCOES = [
   { chave: 'atendimento', rotulo: 'Atendimento', icone: 'inbox', funcoes: [
     { chave: 'chamados', rotulo: 'Abrir chamados', icone: 'add_comment', descricao: 'Tela Meus chamados: abrir chamados para as equipes (e registrar atendimentos) e acompanhar os próprios. Desmarcado, Meus chamados some do menu.' },
-    { chave: 'atendimento', rotulo: 'Atender demandas da equipe', icone: 'support_agent', descricao: 'Lista, Kanban, triagem, andamentos e Voalle. O usuário precisa ter uma equipe.' },
+    { chave: 'atendimento', rotulo: 'Atender demandas da equipe', icone: 'support_agent', descricao: 'Lista, Kanban, triagem, andamentos e Voalle. O usuário precisa estar em uma equipe que recebe chamados.' },
     { chave: 'dashboards', rotulo: 'Dashboards', icone: 'monitoring', descricao: 'Gráficos e indicadores da equipe.', requer: 'atendimento' },
     { chave: 'demandas.editar', rotulo: 'Editar título e descrição', icone: 'edit_note', descricao: 'Enquanto a demanda não foi para a Voalle.', requer: 'atendimento' },
     { chave: 'demandas.excluir', rotulo: 'Excluir demandas e cuidar da lixeira', icone: 'delete', descricao: 'Excluir, restaurar e apagar de vez as demandas da equipe.', requer: 'atendimento' },
   ] },
-  // Acompanhamento: ver as demandas de TODAS as equipes (exceção à separação entre equipes), sem atender
+  // Acompanhamento: ver as demandas de TODAS as equipes (exceção à separação entre equipes), sem atender.
+  // (Supervisão não é função: o supervisor é escolhido em cada equipe, em Administração > Equipes.)
   { chave: 'acompanhamento', rotulo: 'Acompanhamento', icone: 'travel_explore', funcoes: [
-    { chave: 'demandas.ver_todas', rotulo: 'Ver todas as demandas', icone: 'visibility', descricao: 'Vê as demandas de todas as equipes (tela Todas as demandas) e comenta nelas. Não faz triagem, andamentos nem envio à Voalle.' },
-    { chave: 'demandas.apontamentos', rotulo: 'Ver e registrar apontamentos internos', icone: 'sticky_note_2', descricao: 'Nas demandas de todas as equipes. Desmarcado, só a equipe que atende vê os apontamentos.', requer: 'demandas.ver_todas' },
-    { chave: 'dashboards.todas', rotulo: 'Dashboards de todas as equipes', icone: 'monitoring', descricao: 'Os mesmos gráficos e indicadores dos Dashboards, juntando todas as equipes, com filtro por equipe e por atendente.', requer: 'demandas.ver_todas' },
+    { chave: 'demandas.ver_todas', rotulo: 'Ver todas as demandas', icone: 'visibility', descricao: 'Em Demandas da equipe, vê as demandas de todas as equipes (filtro Equipe) e comenta nelas. Não faz triagem, andamentos nem envio à Voalle.' },
+    { chave: 'demandas.apontamentos', rotulo: 'Ver e registrar apontamentos internos', icone: 'sticky_note_2', descricao: 'Nas demandas de todas as equipes. Desmarcado, só a equipe que atende (e os supervisores dela) veem os apontamentos.', requer: 'demandas.ver_todas' },
+    { chave: 'dashboards.todas', rotulo: 'Dashboards de todas as equipes', icone: 'monitoring', descricao: 'No menu Dashboards, os mesmos gráficos e indicadores juntando todas as equipes, com filtro por equipe e por atendente.', requer: 'demandas.ver_todas' },
   ] },
   { chave: 'ferramentas', rotulo: 'Ferramentas', icone: 'construction', funcoes: [
     { chave: 'organizacao', rotulo: 'Organização pessoal', icone: 'dashboard_customize', descricao: 'Quadro pessoal de tarefas (privado de cada um).' },
@@ -171,8 +231,7 @@ const GRUPOS_FUNCOES = [
   { chave: 'admin', rotulo: 'Administração', icone: 'admin_panel_settings', funcoes: [
     { chave: 'admin.usuarios', rotulo: 'Usuários', icone: 'person', descricao: 'Cadastrar, editar, desativar e excluir usuários.' },
     { chave: 'admin.perfis', rotulo: 'Perfis de acesso', icone: 'badge', descricao: 'Criar perfis e escolher as funções de cada um.' },
-    { chave: 'admin.equipes', rotulo: 'Equipes', icone: 'groups', descricao: 'Equipes que atendem e a configuração da Voalle de cada uma.' },
-    { chave: 'admin.setores', rotulo: 'Setores', icone: 'apartment', descricao: 'Setores da empresa.' },
+    { chave: 'admin.equipes', rotulo: 'Equipes', icone: 'groups', descricao: 'Equipes da empresa, quais recebem chamados, os supervisores e a configuração da Voalle de cada uma.' },
     { chave: 'admin.categorias', rotulo: 'Categorias', icone: 'category', descricao: 'Categorias, subcategorias e itens das demandas.' },
     { chave: 'admin.andamentos', rotulo: 'Tipos de andamento', icone: 'timeline', descricao: 'Status das demandas.' },
     { chave: 'admin.servidor', rotulo: 'Servidor', icone: 'dns', descricao: 'Saúde do servidor; recebe os alertas por e-mail.' },
@@ -186,13 +245,22 @@ function temFuncao(usuario, chave) {
   return !!usuario && Array.isArray(usuario.funcoes) && usuario.funcoes.includes(chave);
 }
 // Mantém só as funções do catálogo, sem repetir, e tira as que dependem de outra que não veio
+// requer: uma chave ou uma lista (basta UMA delas estar marcada)
+function requisitos(chave) {
+  const r = FUNCOES[chave] && FUNCOES[chave].requer;
+  return r ? [].concat(r) : [];
+}
+function requisitoOk(chave, set) {
+  const r = requisitos(chave);
+  return !r.length || r.some((x) => set.has(x));
+}
 function normalizarFuncoes(lista) {
   const set = new Set([].concat(lista || []).filter((f) => Object.prototype.hasOwnProperty.call(FUNCOES, f)));
-  return Object.keys(FUNCOES).filter((f) => set.has(f) && (!FUNCOES[f].requer || set.has(FUNCOES[f].requer)));
+  return Object.keys(FUNCOES).filter((f) => set.has(f) && requisitoOk(f, set));
 }
 // Áreas da Administração (caminho /admin/<area>) e a função de cada uma, na ordem do menu
 const AREAS_ADMIN = [
-  ['usuarios', 'admin.usuarios'], ['perfis', 'admin.perfis'], ['equipes', 'admin.equipes'], ['setores', 'admin.setores'],
+  ['usuarios', 'admin.usuarios'], ['perfis', 'admin.perfis'], ['equipes', 'admin.equipes'],
   ['categorias', 'admin.categorias'], ['andamentos', 'admin.andamentos'], ['servidor', 'admin.servidor'],
   ['backup', 'admin.backup'], ['manutencao', 'admin.manutencao'],
 ];
@@ -203,9 +271,8 @@ function areaAdminInicial(usuario) {
 }
 // Primeira tela depois de entrar (endereço "/"): a da equipe, Meus chamados ou a primeira tela liberada pelo perfil
 function telaInicial(usuario) {
-  if (ehEquipe(usuario)) return '/painel';
+  if (vePainel(usuario)) return '/painel';
   if (temFuncao(usuario, 'chamados')) return '/demandas/minhas';
-  if (temFuncao(usuario, 'demandas.ver_todas')) return '/demandas/todas';
   if (temFuncao(usuario, 'organizacao')) return '/organizacao';
   if (temFuncao(usuario, 'formularios')) return '/formularios';
   return areaAdminInicial(usuario) || '/notificacoes';
@@ -228,5 +295,5 @@ const VERSAO_SISTEMA = require('../package.json').version;
 
 module.exports = {
   VERSAO_SISTEMA, GRUPOS_FUNCOES, FUNCOES, temFuncao, normalizarFuncoes, AREAS_ADMIN, areaAdminInicial, telaInicial, perfilLegado, sqlTemFuncao, PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
-  ehEquipe, podeAtender, podeAcompanhar, veInternos, cpfValido, fmtCpf, fmtData, fmtDataHora, hoje, prazoVencido, triagemFeita, inteiro, texto,
+  ehEquipe, podeAtender, sqlMembroEquipe, podeAcompanhar, ehSupervisor, vePainel, equipesDoPainel, escopoPainel, podeTransferir, supervisiona, veInternos, requisitos, cpfValido, fmtCpf, fmtData, fmtDataHora, hoje, prazoVencido, triagemFeita, inteiro, texto,
 };

@@ -9,8 +9,9 @@ const voalle = require('./services/voalle');
 const { carregarUsuario, exigirLogin, exigirFuncao } = require('./middleware/auth');
 const csrf = require('./middleware/csrf');
 const { receberImagens } = require('./services/anexos');
-const { contarNaoLidas, listar: listarNotificacoes } = require('./services/notificacoes');
+const { contarNaoLidas, listar: listarNotificacoes, ultimaId: ultimaNotificacao } = require('./services/notificacoes');
 const manutencao = require('./services/manutencao');
+const cadastros = require('./services/cadastros');
 
 const app = express();
 
@@ -60,10 +61,14 @@ app.use(csrf);
 app.use(async (req, res, next) => {
   res.locals.notifQtd = 0;
   res.locals.notifRecentes = [];
+  res.locals.notifUltima = 0; // maior id das notificações do usuário: o navegador avisa só as que chegarem depois
+  res.locals.cadastrosPendentes = 0; // pedidos de cadastro aguardando aprovação (só para quem tem a função Usuários)
   if (req.usuario && req.method === 'GET' && !req.path.startsWith('/anexos/') && req.path !== '/notificacoes/contagem') {
-    [res.locals.notifQtd, res.locals.notifRecentes] = await Promise.all([
+    [res.locals.notifQtd, res.locals.notifRecentes, res.locals.cadastrosPendentes, res.locals.notifUltima] = await Promise.all([
       contarNaoLidas(req.usuario.id),
       listarNotificacoes(req.usuario.id, { somenteNaoLidas: true, limite: 6 }),
+      helpers.temFuncao(req.usuario, 'admin.usuarios') ? cadastros.contarPendentes() : 0,
+      ultimaNotificacao(req.usuario.id),
     ]);
   }
   next();

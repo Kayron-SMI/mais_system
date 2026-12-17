@@ -12,10 +12,12 @@
    const podeEditar = equipeVe && temFuncao(usuario, 'demandas.editar') && !demanda.voalle_protocolo;
    const podeReenviar = equipeVe && voalleAtiva && !!demanda.voalle_protocolo;
    // Triagem salva no sistema, mas não concluída na Voalle (erro guardado): ao concluir, a tela avisa
-   const triagemErro = equipeVe && !!demanda.triagem_voalle_erro; %>
+   const triagemErro = equipeVe && !!demanda.triagem_voalle_erro;
+   // Transferência (outra equipe e/ou pessoa): quem atende e os supervisores da equipe que recebeu
+   const transfereVe = !!locals.transfere && !demanda.encerrada; %>
 <div class="titulo-acao">
   <h1>#<%= demanda.id %> · <%= demanda.titulo %></h1>
-  <a href="<%= equipeVe ? '/painel' : acompanhaVe ? '/demandas/todas' : temFuncao(usuario, 'chamados') ? '/demandas/minhas' : '/' %>">← Voltar</a>
+  <a href="<%= equipeVe ? '/painel' : acompanhaVe ? '/painel' : temFuncao(usuario, 'chamados') ? '/demandas/minhas' : '/' %>">← Voltar</a>
 </div>
 
 <div class="grade-detalhe tela-corpo">
@@ -92,7 +94,7 @@
       <dl class="dados">
         <dt>Equipe</dt><dd><%= demanda.equipe_nome %></dd>
         <dt>Status</dt><dd><span class="selo <%= demanda.encerrada ? 'selo-ok' : '' %>"><%= demanda.status_nome %></span></dd>
-        <dt>Solicitante</dt><dd><% if (demanda.sem_solicitante) { %><span class="selo selo-alerta"><span class="material-symbols-outlined">person_off</span>Sem solicitante</span><% if (demanda.solicitante_setor) { %> – <%= demanda.solicitante_setor %><% } %><% } else { %><%= demanda.solicitante_nome %><% if (demanda.solicitante_setor) { %> – <%= demanda.solicitante_setor %><% } %><% if (demanda.solicitante_externo) { %> <small>(não cadastrado)</small><% } %><% } %></dd>
+        <dt>Solicitante</dt><dd><% if (demanda.sem_solicitante) { %><span class="selo selo-alerta"><span class="material-symbols-outlined">person_off</span>Sem solicitante</span><% if (demanda.solicitante_equipe) { %> – <%= demanda.solicitante_equipe %><% } %><% } else { %><%= demanda.solicitante_nome %><% if (demanda.solicitante_equipe) { %> – <%= demanda.solicitante_equipe %><% } %><% if (demanda.solicitante_externo) { %> <small>(não cadastrado)</small><% } %><% } %></dd>
         <% if (demanda.aberta_por && (demanda.aberta_por !== demanda.solicitante_id || demanda.solicitante_externo || demanda.sem_solicitante)) { %><dt>Registrada por</dt><dd><%= demanda.aberta_por_nome %></dd><% } %>
         <dt>Responsável</dt><dd><%= demanda.responsavel_nome || 'Sem atendente' %></dd>
         <dt>Prazo</dt><dd><%= demanda.prazo ? fmtData(demanda.prazo) : 'A definir pela equipe' %><% if (vencido) { %> <span class="selo selo-alerta">Vencido</span><% } %></dd>
@@ -156,7 +158,11 @@
     <% } else if (acompanhaVe) { %>
       <section class="cartao">
         <h2>Acompanhamento</h2>
-        <p class="dica">Você vê esta demanda pela função <strong>Ver todas as demandas</strong>: pode comentar<%= veInternosAqui ? ', ver e registrar apontamentos internos' : '' %>. O atendimento (triagem, andamentos e Voalle) fica com a equipe <%= demanda.equipe_nome %>.</p>
+        <% const comoSupervisor = supervisiona(usuario, demanda); const comoTodas = temFuncao(usuario, 'demandas.ver_todas'); %>
+        <p class="dica">Você vê esta demanda <% if (comoSupervisor && !comoTodas) { %>como <strong>supervisor</strong> da equipe <%= (usuario.supervisiona_ids || []).includes(demanda.equipe_id) ? demanda.equipe_nome : demanda.solicitante_equipe %><% } else { %>pela função <strong>Ver todas as demandas</strong><% } %>: pode comentar<%= veInternosAqui ? ', ver e registrar apontamentos internos' : '' %>. O atendimento (triagem, andamentos e Voalle) fica com a equipe <%= demanda.equipe_nome %><%= transfereVe ? '; como supervisor, você pode transferi-la para outra equipe ou pessoa' : '' %>.</p>
+        <% if (transfereVe) { %>
+          <button type="button" class="botao largo" data-abrir-dialogo="dlg-andamento"><span class="material-symbols-outlined">move_up</span>Transferir demanda</button>
+        <% } %>
         <% if (veInternosAqui) { %>
           <button type="button" class="botao secundario largo" data-abrir-dialogo="dlg-apontamento" title="Apontamento interno (o solicitante não vê)"><span class="material-symbols-outlined">sticky_note_2</span>Apontamento interno</button>
         <% } %>
@@ -224,33 +230,7 @@
   </form>
 </dialog>
 
-<% if (!demanda.encerrada) { %>
-<dialog class="dialogo" id="dlg-andamento" aria-labelledby="dlg-andamento-titulo">
-  <form method="post" action="/demandas/<%= demanda.id %>/andamento" enctype="multipart/form-data" class="dialogo-corpo form-imagens" id="form-andamento" <%- perguntarIntegracao ? 'data-perguntar-integracao' : '' %> <%- triagemErro ? 'data-triagem-erro' : '' %>>
-    <input type="hidden" name="integrar_voalle" value="">
-    <input type="hidden" name="confirmar_triagem_voalle" value="">
-    <%- include('partials/csrf') %>
-    <h2 id="dlg-andamento-titulo"><span class="material-symbols-outlined">sync</span>Novo andamento</h2>
-    <label>Status
-      <select name="status_id" required>
-        <% tipos.forEach(function (t) { %>
-          <option value="<%= t.id %>" <%= t.encerra ? 'data-encerra' : '' %> <%= t.encerra && !triagemFeita(demanda) ? 'disabled' : '' %> <%= demanda.status_id === t.id ? 'selected' : '' %>><%= t.nome %><%= t.encerra ? (triagemFeita(demanda) ? ' (encerra)' : ' (faça a triagem antes)') : '' %></option>
-        <% }) %>
-      </select>
-    </label>
-    <% if (!triagemFeita(demanda)) { %>
-      <p class="dica dica-acao"><span class="material-symbols-outlined">lock</span>Para concluir, faça a triagem antes (categoria e prazo).</p>
-    <% } %>
-    <label>Mensagem ao solicitante <textarea name="texto" rows="4" placeholder="Obrigatória ao concluir (solução) e ao encaminhar ao suporte de terceiros."></textarea></label>
-    <label>Alterar prazo (opcional) <input type="date" name="prazo"></label>
-    <%- include('partials/campo-imagens') %>
-    <div class="dialogo-acoes">
-      <button class="botao"><span class="material-symbols-outlined">send</span>Registrar andamento</button>
-      <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
-    </div>
-  </form>
-</dialog>
-<% } else { %>
+<% if (demanda.encerrada) { %>
 <dialog class="dialogo" id="dlg-reabrir" aria-labelledby="dlg-reabrir-titulo">
   <form method="post" action="/demandas/<%= demanda.id %>/reabrir" class="dialogo-corpo">
     <%- include('partials/csrf') %>
@@ -271,6 +251,63 @@
 </dialog>
 <% } %>
 
+<% } %>
+<%# Novo andamento: a equipe (com a opção Transferência) e o supervisor da equipe que recebeu (só Transferência) %>
+<% if (!demanda.encerrada && (equipeVe || transfereVe)) { %>
+<dialog class="dialogo" id="dlg-andamento" aria-labelledby="dlg-andamento-titulo">
+  <form method="post" action="/demandas/<%= demanda.id %>/andamento" enctype="multipart/form-data" class="dialogo-corpo form-imagens" id="form-andamento" <%- perguntarIntegracao ? 'data-perguntar-integracao' : '' %> <%- triagemErro ? 'data-triagem-erro' : '' %>>
+    <input type="hidden" name="integrar_voalle" value="">
+    <input type="hidden" name="confirmar_triagem_voalle" value="">
+    <%- include('partials/csrf') %>
+    <h2 id="dlg-andamento-titulo"><span class="material-symbols-outlined"><%= equipeVe ? 'sync' : 'move_up' %></span><%= equipeVe ? 'Novo andamento' : 'Transferir demanda' %></h2>
+    <%# Supervisor (sem atender): só a transferência, sem o campo Status %>
+    <label <%= equipeVe ? '' : 'hidden' %>>Status
+      <select name="status_id" required data-status-andamento>
+        <% tipos.forEach(function (t) { %>
+          <option value="<%= t.id %>" <%= t.encerra ? 'data-encerra' : '' %> <%= t.encerra && !triagemFeita(demanda) ? 'disabled' : '' %> <%= demanda.status_id === t.id ? 'selected' : '' %>><%= t.nome %><%= t.encerra ? (triagemFeita(demanda) ? ' (encerra)' : ' (faça a triagem antes)') : '' %></option>
+        <% }) %>
+        <% if (transfereVe) { %><option value="transferencia" <%= !equipeVe ? 'selected' : '' %>>Transferência (outra equipe ou pessoa)</option><% } %>
+      </select>
+    </label>
+    <% if (transfereVe) {
+         // Pessoas de cada equipe que recebe chamados; sem JavaScript, a lista vem em grupos por equipe
+         const atend = locals.atendentes || {}; %>
+    <fieldset class="campo-transferencia" data-transferencia <%= equipeVe ? 'hidden disabled' : '' %>>
+      <legend>Transferir para</legend>
+      <div class="linha">
+        <label>Equipe
+          <select name="equipe_destino" required data-transf-equipe>
+            <% (locals.equipesTransf || []).forEach(function (e) { %>
+              <option value="<%= e.id %>" <%= e.id === demanda.equipe_id ? 'selected' : '' %>><%= e.nome %><%= e.id === demanda.equipe_id ? ' (atual)' : '' %></option>
+            <% }) %>
+          </select>
+        </label>
+        <label>Pessoa <small>(opcional)</small>
+          <select name="responsavel_destino" data-transf-pessoa>
+            <option value="">Ninguém: a equipe define</option>
+            <% (locals.equipesTransf || []).forEach(function (e) { if (!(atend[e.id] || []).length) return; %>
+              <optgroup label="<%= e.nome %>" data-equipe="<%= e.id %>">
+                <% atend[e.id].forEach(function (p) { %><option value="<%= p.id %>"><%= p.nome %><%= p.id === demanda.responsavel_id && e.id === demanda.equipe_id ? ' (responsável atual)' : '' %></option><% }) %>
+              </optgroup>
+            <% }) %>
+          </select>
+        </label>
+      </div>
+      <p class="dica" data-transf-dica>A demanda passa para a equipe escolhida (e para a pessoa, se escolher). Se a categoria for de outra equipe, a equipe nova refaz a triagem.</p>
+    </fieldset>
+    <% } %>
+    <% if (equipeVe && !triagemFeita(demanda)) { %>
+      <p class="dica dica-acao" data-so-andamento><span class="material-symbols-outlined">lock</span>Para concluir, faça a triagem antes (categoria e prazo).</p>
+    <% } %>
+    <label><span data-rotulo-texto data-transf="Motivo da transferência">Mensagem ao solicitante</span> <textarea name="texto" rows="4" placeholder="Obrigatória ao concluir (solução) e ao encaminhar ao suporte de terceiros." data-transf-placeholder="Obrigatório: por que a demanda está sendo transferida (o solicitante vê)."></textarea></label>
+    <label data-so-andamento>Alterar prazo (opcional) <input type="date" name="prazo"></label>
+    <%- include('partials/campo-imagens') %>
+    <div class="dialogo-acoes">
+      <button class="botao" data-botao-andamento data-transf="Transferir"><span class="material-symbols-outlined">send</span><span>Registrar andamento</span></button>
+      <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+    </div>
+  </form>
+</dialog>
 <% } %>
 <%# Apontamento interno: a equipe e quem acompanha com "Ver e registrar apontamentos internos" %>
 <% if (equipeVe || veInternosAqui) { %>
@@ -355,19 +392,19 @@
 </dialog>
 <% } %>
 <% if (equipeVe) {
-     // Valores atuais para o diálogo (pessoa cadastrada: setor da demanda ou do cadastro)
+     // Valores atuais para o diálogo (pessoa cadastrada: equipe gravada na demanda ou a principal do cadastro)
      const pessoaAtual = pessoas.find(function (p) { return p.id === demanda.solicitante_id; });
-     const solAtual = demanda.sem_solicitante ? { solicitante_id: '', setor_id: demanda.solicitante_setor_id }
-       : demanda.solicitante_externo ? { solicitante_id: 'externo', solicitante_nome: demanda.solicitante_externo, setor_id: demanda.solicitante_setor_id }
-       : { solicitante_id: demanda.solicitante_id, setor_id: demanda.solicitante_setor_id || (pessoaAtual && pessoaAtual.setor_id) }; %>
+     const solAtual = demanda.sem_solicitante ? { solicitante_id: '', solicitante_equipe_id: demanda.solicitante_equipe_id }
+       : demanda.solicitante_externo ? { solicitante_id: 'externo', solicitante_nome: demanda.solicitante_externo, solicitante_equipe_id: demanda.solicitante_equipe_id }
+       : { solicitante_id: demanda.solicitante_id, solicitante_equipe_id: demanda.solicitante_equipe_id || (pessoaAtual && pessoaAtual.equipe_id) }; %>
 <dialog class="dialogo" id="dlg-solicitante" aria-labelledby="dlg-solicitante-titulo">
   <form method="post" action="/demandas/<%= demanda.id %>/solicitante" class="dialogo-corpo">
     <%- include('partials/csrf') %>
     <h2 id="dlg-solicitante-titulo"><span class="material-symbols-outlined">person_edit</span><%= demanda.sem_solicitante ? 'Definir solicitante' : 'Alterar solicitante' %></h2>
     <% if (!demanda.sem_solicitante) { %>
-      <p>Atual: <strong><%= demanda.solicitante_nome %></strong><% if (demanda.solicitante_setor) { %> – <%= demanda.solicitante_setor %><% } %></p>
+      <p>Atual: <strong><%= demanda.solicitante_nome %></strong><% if (demanda.solicitante_equipe) { %> – <%= demanda.solicitante_equipe %><% } %></p>
     <% } %>
-    <%- include('partials/campos-solicitante', { pessoas: pessoas, setores: setores, sol: solAtual, permitirSem: false }) %>
+    <%- include('partials/campos-solicitante', { pessoas: pessoas, equipesSol: equipesSol, sol: solAtual, permitirSem: false }) %>
     <label>Motivo <small>(opcional)</small>
       <textarea name="motivo" rows="3" maxlength="1000" placeholder="Por que o solicitante está sendo <%= demanda.sem_solicitante ? 'definido' : 'alterado' %>?"></textarea>
     </label>
@@ -382,6 +419,6 @@
 </dialog>
 <script src="/js/solicitante.js"></script><% } %>
 <%# Modais (data-abrir-dialogo): a equipe e quem acompanha com apontamentos internos usam %>
-<% if (equipeVe || veInternosAqui) { %><script src="/js/demanda.js"></script><% } %>
+<% if (equipeVe || veInternosAqui || transfereVe) { %><script src="/js/demanda.js"></script><% } %>
 <script src="/js/anexos.js"></script>
 <%- include('partials/footer') %>

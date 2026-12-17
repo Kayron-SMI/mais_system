@@ -221,6 +221,8 @@
     var sit = document.getElementById('gaveta-prazo-sit');
     sit.className = 'prazo-tag ' + d.prazoClasse;
     sit.textContent = d.prazoSituacao;
+    poe('gaveta-equipe', d.equipe);
+    document.getElementById('gaveta-equipe').hidden = document.getElementById('gaveta-equipe-rot').hidden = !d.equipe;
     poe('gaveta-resp', d.responsavel);
     poe('gaveta-solic', d.solicitante);
     poe('gaveta-cat', d.categoria);

@@ -1,4 +1,4 @@
-// Administração: cadastros (usuários, perfis de acesso, equipes, setores, categorias, tipos de andamento), servidor,
+// Administração: cadastros (usuários, perfis de acesso, equipes, categorias, tipos de andamento), servidor,
 // backup e manutenção. Cada área exige a sua função (helpers.AREAS_ADMIN), liberada pelo perfil de acesso.
 // Quem administra usuários gerencia os de TODAS as equipes, mas só vê as demandas da própria equipe.
 const fs = require('fs');
@@ -17,14 +17,16 @@ const saude = require('../services/saude');
 const backup = require('../services/backup');
 const manutencao = require('../services/manutencao');
 const perfis = require('../services/perfis');
-const { PERFIS, GRUPOS_FUNCOES, AREAS_ADMIN, temFuncao, areaAdminInicial, perfilLegado, inteiro, texto, cpfValido } = require('../helpers');
+const cadastros = require('../services/cadastros');
+const email = require('../services/email');
+const { PERFIS, GRUPOS_FUNCOES, AREAS_ADMIN, temFuncao, areaAdminInicial, perfilLegado, sqlTemFuncao, inteiro, texto, cpfValido } = require('../helpers');
 
 const router = express.Router();
-// Cada área (/admin/<area>) exige a sua função. /admin/excluidas só redireciona (o painel confere o acesso).
+// Cada área (/admin/<area>) exige a sua função. /admin/excluidas e /admin/setores só redirecionam (o destino confere o acesso).
 const FUNCAO_DA_AREA = Object.fromEntries(AREAS_ADMIN);
 router.use((req, res, next) => {
   const area = req.path.split('/')[1] || '';
-  if (area === '' || area === 'excluidas') return next();
+  if (area === '' || area === 'excluidas' || area === 'setores') return next();
   return temFuncao(req.usuario, FUNCAO_DA_AREA[area]) ? next() : negar(res);
 });
 
@@ -64,6 +66,23 @@ function validacao(msg) {
   return e;
 }
 
+// Nomes das equipes de que o usuário (alias u) faz parte, separados por vírgula
+const EQUIPES_DO_USUARIO = "(SELECT string_agg(eq.nome, ', ' ORDER BY eq.nome) FROM usuario_equipes ue JOIN equipes eq ON eq.id = ue.equipe_id WHERE ue.usuario_id = u.id) AS equipe_nome";
+
+// Grava as equipes de que o usuário faz parte (usuario_equipes). A principal (usuarios.equipe_id) é uma delas.
+// As equipes que ele supervisiona continuam sempre (supervisor é integrante automaticamente).
+async function salvarEquipesUsuario(client, usuarioId, equipeIds) {
+  await client.query('DELETE FROM usuario_equipes WHERE usuario_id = $1', [usuarioId]);
+  if (equipeIds.length) {
+    await client.query(
+      'INSERT INTO usuario_equipes (usuario_id, equipe_id) SELECT $1, unnest($2::int[]) ON CONFLICT DO NOTHING', [usuarioId, equipeIds]
+    );
+  }
+  await client.query(
+    'INSERT INTO usuario_equipes (usuario_id, equipe_id) SELECT usuario_id, equipe_id FROM equipe_supervisores WHERE usuario_id = $1 ON CONFLICT DO NOTHING', [usuarioId]
+  );
+}
+
 const listarEquipes = async () => (await db.query('SELECT * FROM equipes ORDER BY nome')).rows;
 
 router.get('/', (req, res) => {
@@ -74,24 +93,29 @@ router.get('/', (req, res) => {
 // ---------- Usuários ----------
 
 router.get('/usuarios', async (req, res) => {
-  const [{ rows: usuarios }, { rows: setores }, equipes] = await Promise.all([
-    db.query(`SELECT u.*, s.nome AS setor_nome, e.nome AS equipe_nome, p.nome AS perfil_nome FROM usuarios u
-                LEFT JOIN setores s ON s.id = u.setor_id LEFT JOIN equipes e ON e.id = u.equipe_id
+  const [{ rows: usuarios }, equipes] = await Promise.all([
+    db.query(`SELECT u.*, p.nome AS perfil_nome, ep.nome AS equipe_principal_nome,
+                ${EQUIPES_DO_USUARIO},
+                COALESCE((SELECT array_agg(ue.equipe_id) FROM usuario_equipes ue WHERE ue.usuario_id = u.id), '{}') AS equipe_ids,
+                (SELECT string_agg(eq.nome, ', ' ORDER BY eq.nome) FROM equipe_supervisores es JOIN equipes eq ON eq.id = es.equipe_id
+                  WHERE es.usuario_id = u.id) AS supervisiona_nomes,
+                COALESCE((SELECT array_agg(es.equipe_id) FROM equipe_supervisores es WHERE es.usuario_id = u.id), '{}') AS supervisiona_ids
+                FROM usuarios u
+                LEFT JOIN equipes ep ON ep.id = u.equipe_id
                 LEFT JOIN perfis_acesso p ON p.id = u.perfil_id
                WHERE u.excluido_em IS NULL
                ORDER BY u.ativo DESC, u.nome`),
-    db.query('SELECT * FROM setores ORDER BY nome'),
     listarEquipes(),
   ]);
   const semCpf = usuarios.filter((u) => u.ativo && !u.cpf);
-  res.render('admin/usuarios', { titulo: 'Cadastros – Usuários', usuarios, setores, equipes, perfisAcesso: await perfis.listar(), grupos: GRUPOS_FUNCOES, semCpf });
+  res.render('admin/usuarios', { titulo: 'Cadastros – Usuários', usuarios, equipes, perfisAcesso: await perfis.listar(), grupos: GRUPOS_FUNCOES, semCpf });
 });
 
 // Lixeira de usuários (submenu próprio): quem pode voltar e o registro de quem foi excluído de vez
 router.get('/usuarios/lixeira', async (req, res) => {
   const { rows: lixeiraUsuarios } = await db.query(
-    `SELECT u.id, u.nome, u.email_original, COALESCE(p.nome, u.perfil) AS perfil, u.excluido_em, e.nome AS equipe_nome, x.nome AS excluido_por_nome
-       FROM usuarios u LEFT JOIN equipes e ON e.id = u.equipe_id LEFT JOIN usuarios x ON x.id = u.excluido_por
+    `SELECT u.id, u.nome, u.email_original, COALESCE(p.nome, u.perfil) AS perfil, u.excluido_em, ${EQUIPES_DO_USUARIO}, x.nome AS excluido_por_nome
+       FROM usuarios u LEFT JOIN usuarios x ON x.id = u.excluido_por
        LEFT JOIN perfis_acesso p ON p.id = u.perfil_id
       WHERE u.excluido_em IS NOT NULL AND u.apagado_em IS NULL ORDER BY u.excluido_em DESC`
   );
@@ -108,22 +132,23 @@ async function lerUsuario(body) {
     email: texto(body.email).toLowerCase(),
     cpf: texto(body.cpf).replace(/\D/g, ''),
     perfilId: inteiro(body.perfil_id),
-    setorId: inteiro(body.setor_id),
+    // Equipe principal (equipe_id) + as outras de que faz parte (caixas equipe_ids)
     equipeId: inteiro(body.equipe_id),
     senha: body.senha || '',
   };
+  u.equipeIds = [...new Set([u.equipeId, ...[].concat(body.equipe_ids || []).map(inteiro)].filter(Boolean))];
   if (!u.nome) throw validacao('Informe o nome.');
   if (!EMAIL_RE.test(u.email)) throw validacao('E-mail inválido.');
   if (!cpfValido(u.cpf)) throw validacao(`CPF inválido para ${u.nome}. O CPF é obrigatório: identifica a pessoa na Voalle.`);
   const perfil = u.perfilId ? await perfis.buscar(db, u.perfilId) : null;
   if (!perfil) throw validacao('Escolha o perfil de acesso.');
   u.perfil = perfil;
-  if (perfil.funcoes.includes('atendimento')) {
-    if (!u.equipeId) throw validacao(`O perfil ${perfil.nome} atende demandas: escolha a equipe que ${u.nome} atende (ex.: Sistemas (T.I) ou Marketing).`);
-    const { rows } = await db.query('SELECT 1 FROM equipes WHERE id = $1', [u.equipeId]);
-    if (!rows.length) throw validacao('Equipe inválida.');
-  } else {
-    u.equipeId = null; // perfil que não atende demandas não tem equipe
+  // Toda pessoa é de uma equipe (a principal) e pode estar em outras. O perfil diz o que ela faz em cada uma.
+  if (!u.equipeId) throw validacao(`Escolha a equipe de ${u.nome}.`);
+  const { rows: eqs } = await db.query('SELECT id, recebe_chamados FROM equipes WHERE id = ANY($1::int[])', [u.equipeIds]);
+  if (eqs.length !== u.equipeIds.length) throw validacao('Equipe inválida.');
+  if (perfil.funcoes.includes('atendimento') && !eqs.some((e) => e.recebe_chamados)) {
+    throw validacao(`O perfil ${perfil.nome} atende demandas: ${u.nome} precisa estar em ao menos uma equipe que recebe chamados (ex.: Sistemas (T.I) ou Marketing).`);
   }
   if (u.senha && u.senha.length < 8) throw validacao('A senha precisa ter pelo menos 8 caracteres.');
   return u;
@@ -132,11 +157,15 @@ async function lerUsuario(body) {
 router.post('/usuarios', (req, res) => salvar(req, res, '/admin/usuarios', 'Usuário criado.', async () => {
   const u = await lerUsuario(req.body);
   if (!u.senha) throw validacao('Informe a senha inicial.');
-  await db.query(
-    `INSERT INTO usuarios (nome, email, cpf, perfil, perfil_id, setor_id, equipe_id, senha_hash)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-    [u.nome, u.email, u.cpf, perfilLegado(u.perfil.funcoes), u.perfil.id, u.setorId, u.equipeId, await bcrypt.hash(u.senha, 10)]
-  );
+  const senhaHash = await bcrypt.hash(u.senha, 10);
+  await db.transacao(async (client) => {
+    const { rows: [novo] } = await client.query(
+      `INSERT INTO usuarios (nome, email, cpf, perfil, perfil_id, equipe_id, senha_hash)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [u.nome, u.email, u.cpf, perfilLegado(u.perfil.funcoes), u.perfil.id, u.equipeId, senhaHash]
+    );
+    await salvarEquipesUsuario(client, novo.id, u.equipeIds);
+  });
 }));
 
 router.post('/usuarios/:id', (req, res) => salvar(req, res, '/admin/usuarios', 'Usuário atualizado.', async () => {
@@ -153,15 +182,63 @@ router.post('/usuarios/:id', (req, res) => salvar(req, res, '/admin/usuarios', '
   await db.transacao(async (client) => {
     // Mudou o CPF: o ID da pessoa na Voalle será buscado de novo no próximo envio
     await client.query(
-      `UPDATE usuarios SET nome = $1, email = $2, perfil = $3, perfil_id = $4, setor_id = $5, equipe_id = $6, ativo = $7,
-              voalle_pessoa_id = CASE WHEN cpf IS DISTINCT FROM $8 THEN NULL ELSE voalle_pessoa_id END,
-              cpf = $8, senha_hash = COALESCE($10, senha_hash)
-        WHERE id = $9 AND excluido_em IS NULL`,
-      [u.nome, u.email, perfilLegado(u.perfil.funcoes), u.perfil.id, u.setorId, u.equipeId, ativo, u.cpf, id, senhaHash]
+      `UPDATE usuarios SET nome = $1, email = $2, perfil = $3, perfil_id = $4, equipe_id = $5, ativo = $6,
+              voalle_pessoa_id = CASE WHEN cpf IS DISTINCT FROM $7 THEN NULL ELSE voalle_pessoa_id END,
+              cpf = $7, senha_hash = COALESCE($9, senha_hash)
+        WHERE id = $8 AND excluido_em IS NULL`,
+      [u.nome, u.email, perfilLegado(u.perfil.funcoes), u.perfil.id, u.equipeId, ativo, u.cpf, id, senhaHash]
     );
+    await salvarEquipesUsuario(client, id, u.equipeIds);
     await perfis.garantirAdministrador(client);
   });
 }));
+
+// ---------- Cadastros pendentes (pedidos feitos na tela pública /cadastro) ----------
+// Aprovar cria o usuário com os dados do modal (o administrador pode mudar tudo o que a pessoa escolheu) e a senha
+// que ela definiu no pedido. Recusar só registra a decisão (com motivo opcional). Os dois avisam a pessoa por e-mail.
+
+router.get('/usuarios/cadastros', async (req, res) => {
+  const [{ pendentes, decididos }, equipes, perfisAcesso] = await Promise.all([cadastros.listar(), listarEquipes(), perfis.listar()]);
+  res.render('admin/usuarios-cadastros', { titulo: 'Cadastros – Cadastros pendentes', pendentes, decididos, equipes, perfisAcesso });
+});
+
+router.post('/usuarios/cadastros/:id/aprovar', (req, res) => salvar(req, res, '/admin/usuarios/cadastros', 'Cadastro aprovado: a pessoa já pode entrar e foi avisada por e-mail.', async () => {
+  const id = inteiro(req.params.id);
+  const u = await lerUsuario({ ...req.body, senha: '' });
+  const novo = await db.transacao(async (client) => {
+    const { rows: [p] } = await client.query(
+      `SELECT id, senha_hash FROM solicitacoes_cadastro WHERE id = $1 AND situacao = 'pendente' FOR UPDATE`, [id]
+    );
+    if (!p || !p.senha_hash) throw validacao('Este pedido já foi analisado.');
+    const { rows: [criado] } = await client.query(
+      `INSERT INTO usuarios (nome, email, cpf, perfil, perfil_id, equipe_id, senha_hash)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [u.nome, u.email, u.cpf, perfilLegado(u.perfil.funcoes), u.perfil.id, u.equipeId, p.senha_hash]
+    );
+    await salvarEquipesUsuario(client, criado.id, u.equipeIds);
+    await client.query(
+      `UPDATE solicitacoes_cadastro SET situacao = 'aprovado', usuario_id = $1, decidido_por = $2, decidido_em = now(), senha_hash = NULL
+        WHERE id = $3`,
+      [criado.id, req.usuario.id, id]
+    );
+    return criado;
+  });
+  const { rows: equipesNomes } = await db.query('SELECT nome FROM equipes WHERE id = ANY($1::int[]) ORDER BY nome', [u.equipeIds]);
+  await email.cadastroAprovado({ id: novo.id, nome: u.nome, email: u.email, perfil_nome: u.perfil.nome, equipe_nome: equipesNomes.map((e) => e.nome).join(', ') });
+}));
+
+router.post('/usuarios/cadastros/:id/recusar', async (req, res) => {
+  const id = inteiro(req.params.id);
+  const motivo = texto(req.body.motivo).slice(0, 500) || null;
+  const { rows: [p] } = await db.query(
+    `UPDATE solicitacoes_cadastro SET situacao = 'recusado', motivo = $1, decidido_por = $2, decidido_em = now(), senha_hash = NULL
+      WHERE id = $3 AND situacao = 'pendente' RETURNING nome, email`,
+    [motivo, req.usuario.id, id]
+  );
+  if (!p) return voltar(req, res, '/admin/usuarios/cadastros', 'erro', 'Este pedido já foi analisado.');
+  await email.cadastroRecusado(p, motivo);
+  voltar(req, res, '/admin/usuarios/cadastros', 'ok', `Pedido de ${p.nome} recusado. A pessoa foi avisada por e-mail.`);
+});
 
 // ---------- Lixeira de usuários ----------
 // Excluir: move para a lixeira. O usuário perde o acesso na hora e some das listas; e-mail e CPF ficam livres
@@ -171,7 +248,7 @@ router.post('/usuarios/:id', (req, res) => salvar(req, res, '/admin/usuarios', '
 
 async function usuarioNaLixeira(client, id) {
   const { rows: [u] } = await client.query(
-    `SELECT u.*, e.nome AS equipe_nome, p.nome AS perfil_nome FROM usuarios u LEFT JOIN equipes e ON e.id = u.equipe_id
+    `SELECT u.*, ${EQUIPES_DO_USUARIO}, p.nome AS perfil_nome FROM usuarios u
        LEFT JOIN perfis_acesso p ON p.id = u.perfil_id
       WHERE u.id = $1 AND u.excluido_em IS NOT NULL AND u.apagado_em IS NULL FOR UPDATE OF u`,
     [id]
@@ -276,6 +353,8 @@ router.post('/usuarios/:id/apagar', async (req, res) => {
           WHERE id = $2`,
         [`${u.nome} (excluído)`, id]
       );
+      await client.query('DELETE FROM usuario_equipes WHERE usuario_id = $1', [id]);
+      await client.query('DELETE FROM equipe_supervisores WHERE usuario_id = $1', [id]);
     } else {
       await client.query('DELETE FROM usuarios WHERE id = $1', [id]);
     }
@@ -315,8 +394,7 @@ router.post('/perfis/:id', (req, res) => salvar(req, res, '/admin/perfis', 'Perf
   await db.transacao(async (client) => {
     const atual = await perfis.buscar(client, id);
     if (!atual) throw validacao('Perfil não encontrado.');
-    // Perfil que deixa de atender demandas: os usuários dele ficam sem equipe
-    if (!p.funcoes.includes('atendimento')) await client.query('UPDATE usuarios SET equipe_id = NULL WHERE perfil_id = $1', [id]);
+    // Os usuários continuam nas equipes deles: sem a função Atender demandas, só deixam de atender
     await client.query('UPDATE perfis_acesso SET nome = $1, descricao = $2, funcoes = $3 WHERE id = $4', [p.nome, p.descricao, p.funcoes, id]);
     await perfis.atualizarLegado(client, id, p.funcoes);
     await perfis.garantirAdministrador(client);
@@ -339,10 +417,34 @@ router.post('/perfis/:id/excluir', (req, res) => salvar(req, res, '/admin/perfis
 router.get('/equipes', async (req, res) => {
   const { rows: equipes } = await db.query(
     `SELECT e.*,
-            (SELECT count(*) FROM usuarios u WHERE u.equipe_id = e.id AND u.ativo)::int AS qtd_atendentes,
-            (SELECT count(*) FROM demandas d WHERE d.equipe_id = e.id AND NOT d.encerrada AND d.excluida_em IS NULL)::int AS qtd_abertas
-       FROM equipes e ORDER BY e.ativo DESC, e.nome`
+            (SELECT count(*) FROM usuarios u JOIN usuario_equipes ue ON ue.usuario_id = u.id
+              WHERE ue.equipe_id = e.id AND u.ativo AND u.excluido_em IS NULL)::int AS qtd_membros,
+            (SELECT count(*) FROM usuarios u JOIN usuario_equipes ue ON ue.usuario_id = u.id
+              WHERE ue.equipe_id = e.id AND u.ativo AND u.excluido_em IS NULL AND ${sqlTemFuncao('atendimento', 'u')})::int AS qtd_atendentes,
+            (SELECT count(*) FROM demandas d WHERE d.equipe_id = e.id AND NOT d.encerrada AND d.excluida_em IS NULL)::int AS qtd_abertas,
+            COALESCE((SELECT array_agg(es.usuario_id) FROM equipe_supervisores es JOIN usuarios u ON u.id = es.usuario_id
+                       WHERE es.equipe_id = e.id AND u.excluido_em IS NULL), '{}') AS supervisores_ids,
+            COALESCE((SELECT json_agg(json_build_object('id', u.id, 'nome', u.nome || CASE WHEN u.ativo THEN '' ELSE ' (inativo)' END) ORDER BY u.nome)
+                        FROM equipe_supervisores es JOIN usuarios u ON u.id = es.usuario_id
+                       WHERE es.equipe_id = e.id AND u.excluido_em IS NULL), '[]') AS supervisores_lista,
+            (SELECT string_agg(u.nome, ', ' ORDER BY u.nome) FROM equipe_supervisores es JOIN usuarios u ON u.id = es.usuario_id
+              WHERE es.equipe_id = e.id AND u.excluido_em IS NULL) AS supervisores_nomes
+       FROM equipes e ORDER BY e.ativo DESC, e.recebe_chamados DESC, e.nome`
   );
+  // Quem pode ser supervisor ou integrante: qualquer usuário ativo (o perfil não importa). Vai para o seletor.
+  const { rows: pessoas } = await db.query(
+    `SELECT u.id, u.nome, u.email, p.nome AS perfil_nome, ep.nome AS equipe_nome
+       FROM usuarios u LEFT JOIN perfis_acesso p ON p.id = u.perfil_id LEFT JOIN equipes ep ON ep.id = u.equipe_id
+      WHERE u.ativo AND u.excluido_em IS NULL ORDER BY u.nome`
+  );
+  // Integrantes de cada equipe (fora da lixeira; inativos aparecem marcados). principal = a equipe principal da pessoa
+  const { rows: linhasMembros } = await db.query(
+    `SELECT ue.equipe_id, u.id, u.nome, u.email, u.ativo, u.equipe_id = ue.equipe_id AS principal, p.nome AS perfil_nome
+       FROM usuario_equipes ue JOIN usuarios u ON u.id = ue.usuario_id LEFT JOIN perfis_acesso p ON p.id = u.perfil_id
+      WHERE u.excluido_em IS NULL ORDER BY u.nome`
+  );
+  const membros = {};
+  for (const m of linhasMembros) (membros[m.equipe_id] = membros[m.equipe_id] || []).push(m);
   // Listas da Voalle para a configuração da abertura automática (cache de 10 min)
   let voalleListas = null;
   let voalleErro = null;
@@ -357,68 +459,151 @@ router.get('/equipes', async (req, res) => {
       voalleErro = err.message;
     }
   }
-  res.render('admin/equipes', { titulo: 'Cadastros – Equipes', equipes, voalleListas, voalleErro });
+  res.render('admin/equipes', { titulo: 'Cadastros – Equipes', equipes, pessoas, membros, voalleListas, voalleErro });
 });
 
-// Tipo/SLA alternativos da equipe na Voalle: usados só se a abertura simplificada não estiver parametrizada no ERP
-router.post('/equipes/:id/voalle', (req, res) => salvar(req, res, '/admin/equipes', 'Configuração da Voalle salva.', async () => {
-  const id = inteiro(req.params.id);
-  const tipoId = inteiro(req.body.voalle_tipo_id);
-  const slaId = inteiro(req.body.voalle_sla_id);
-  const localId = inteiro(req.body.voalle_local_id);
-  if (tipoId || slaId) {
-    if (!voalle.estaConfigurada()) throw validacao('A integração com a Voalle não está configurada no .env.');
-    if (!tipoId || !slaId) throw validacao('Informe o tipo de solicitação e o SLA juntos (ou deixe os dois vazios).');
-    const ctx = { usuarioId: req.usuario.id };
-    const [tipos, slas] = await Promise.all([voalle.listarTiposSolicitacao(ctx), voalle.listarSlas(ctx)]);
-    if (!tipos.some((tp) => tp.id === tipoId)) throw validacao('Tipo de solicitação não encontrado na Voalle.');
-    const sla = slas.find((s) => s.id === slaId);
-    if (!sla) throw validacao('SLA não encontrado na Voalle.');
-    if (sla.manual) throw validacao('O SLA Manual exige prazo, que só existe depois da triagem. Escolha outro SLA.');
+// Endereço antigo da configuração da Voalle (agora é a etapa Voalle do modal da equipe)
+router.post('/equipes/:id/voalle', (req, res) => res.redirect('/admin/equipes'));
+
+const lista = (v) => [...new Set([].concat(v || []).map(inteiro).filter(Boolean))];
+
+// Dados da equipe no formulário (modal em etapas):
+// - Detalhes: nome, recebe chamados, abertura automática na Voalle (dos chamados que os integrantes abrem) e
+//   supervisores (vários; os já escolhidos que ficaram inativos continuam valendo);
+// - Integrantes (só com integrantes_campo): a lista completa de quem fica na equipe;
+// - Voalle (só com voalle_campo): tipo/SLA/local da abertura (usados se a abertura simplificada não estiver parametrizada no ERP).
+async function lerEquipe(body, atual = null) {
+  const e = {
+    nome: texto(body.nome),
+    recebe: body.recebe_chamados === 'on',
+    voalleAuto: body.voalle_abertura_automatica === 'on',
+    supervisores: lista(body.supervisores),
+    integrantes: body.integrantes_campo === '1' ? lista(body.integrantes) : null,
+    voalle: null,
+  };
+  if (!e.nome) throw validacao('Informe o nome da equipe.');
+  if (e.supervisores.length) {
+    const jaEram = atual ? atual.supervisores : [];
+    const { rows } = await db.query('SELECT id FROM usuarios WHERE id = ANY($1::int[]) AND excluido_em IS NULL AND (ativo OR id = ANY($2::int[]))', [e.supervisores, jaEram]);
+    if (rows.length !== e.supervisores.length) throw validacao('Supervisor inválido: escolha usuários ativos.');
   }
-  await db.query(
-    'UPDATE equipes SET voalle_tipo_id = $1, voalle_sla_id = $2, voalle_local_id = $3 WHERE id = $4',
-    [tipoId, slaId, localId, id]
+  if (body.voalle_campo === '1') {
+    e.voalle = { tipoId: inteiro(body.voalle_tipo_id), slaId: inteiro(body.voalle_sla_id), localId: inteiro(body.voalle_local_id) };
+  }
+  return e;
+}
+
+// Tipo e SLA da Voalle: os dois juntos (ou nenhum), existentes e sem SLA Manual. Só consulta a Voalle se mudaram.
+async function validarVoalle(req, v, atual = null) {
+  if (!v || (!v.tipoId && !v.slaId)) return;
+  if (atual && atual.voalle_tipo_id === v.tipoId && atual.voalle_sla_id === v.slaId) return;
+  if (!voalle.estaConfigurada()) throw validacao('A integração com a Voalle não está configurada no .env.');
+  if (!v.tipoId || !v.slaId) throw validacao('Voalle: informe o tipo de solicitação e o SLA juntos (ou deixe os dois vazios).');
+  const ctx = { usuarioId: req.usuario.id };
+  const [tipos, slas] = await Promise.all([voalle.listarTiposSolicitacao(ctx), voalle.listarSlas(ctx)]);
+  if (!tipos.some((tp) => tp.id === v.tipoId)) throw validacao('Voalle: tipo de solicitação não encontrado.');
+  const sla = slas.find((s) => s.id === v.slaId);
+  if (!sla) throw validacao('Voalle: SLA não encontrado.');
+  if (sla.manual) throw validacao('Voalle: o SLA Manual exige prazo, que só existe depois da triagem. Escolha outro SLA.');
+}
+
+// Integrantes: grava a lista nova da equipe (só usuários fora da lixeira). Quem entra e não tinha equipe principal ganha
+// esta. Quem sai e tinha esta como principal passa para outra equipe dele (preferindo uma que recebe chamados); quem ficaria
+// sem equipe, ou atende e ficaria sem equipe que recebe chamados, não sai. Você não se tira de uma equipe que atende.
+async function salvarIntegrantes(client, req, equipeId, ids, recebe) {
+  const { rows: atuais } = await client.query(
+    `SELECT u.id, u.nome, u.equipe_id, ${sqlTemFuncao('atendimento', 'u')} AS atende
+       FROM usuario_equipes ue JOIN usuarios u ON u.id = ue.usuario_id
+      WHERE ue.equipe_id = $1 AND u.excluido_em IS NULL`,
+    [equipeId]
   );
-}));
+  const atuaisIds = atuais.map((u) => u.id);
+  const entram = ids.filter((id) => !atuaisIds.includes(id));
+  const saem = atuais.filter((u) => !ids.includes(u.id));
+  if (entram.length) {
+    const { rows } = await client.query('SELECT id FROM usuarios WHERE id = ANY($1::int[]) AND excluido_em IS NULL', [entram]);
+    if (rows.length !== entram.length) throw validacao('Integrante inválido: escolha usuários cadastrados.');
+    await client.query('INSERT INTO usuario_equipes (usuario_id, equipe_id) SELECT unnest($1::int[]), $2 ON CONFLICT DO NOTHING', [entram, equipeId]);
+    await client.query('UPDATE usuarios SET equipe_id = $2 WHERE id = ANY($1::int[]) AND equipe_id IS NULL', [entram, equipeId]);
+  }
+  for (const u of saem) {
+    if (u.id === req.usuario.id && (req.usuario.equipes_ids || []).includes(equipeId)) {
+      throw validacao('Você não pode se tirar de uma equipe em que atende. Peça a outro administrador.');
+    }
+    const { rows: outras } = await client.query(
+      `SELECT e.id, e.recebe_chamados FROM usuario_equipes ue JOIN equipes e ON e.id = ue.equipe_id
+        WHERE ue.usuario_id = $1 AND ue.equipe_id <> $2 ORDER BY e.ativo DESC, e.recebe_chamados DESC, e.nome`,
+      [u.id, equipeId]
+    );
+    if (!outras.length) throw validacao(`${u.nome} só faz parte desta equipe: toda pessoa precisa de uma equipe. Inclua outra em Usuários antes de tirar.`);
+    if (u.atende && recebe && !outras.some((o) => o.recebe_chamados)) {
+      throw validacao(`${u.nome} atende demandas e ficaria sem equipe que recebe chamados. Troque o perfil ou inclua outra equipe antes.`);
+    }
+    await client.query('DELETE FROM usuario_equipes WHERE usuario_id = $1 AND equipe_id = $2', [u.id, equipeId]);
+    if (u.equipe_id === equipeId) await client.query('UPDATE usuarios SET equipe_id = $1 WHERE id = $2', [outras[0].id, u.id]);
+  }
+}
+// Supervisores da equipe. Supervisor é integrante automaticamente: entra em usuario_equipes (e, sem equipe principal,
+// fica com esta). Deixar de supervisionar não tira da equipe (tira-se em Integrantes).
+async function salvarSupervisores(client, equipeId, ids) {
+  await client.query('DELETE FROM equipe_supervisores WHERE equipe_id = $1', [equipeId]);
+  if (ids.length) {
+    await client.query('INSERT INTO equipe_supervisores (equipe_id, usuario_id) SELECT $1, unnest($2::int[]) ON CONFLICT DO NOTHING', [equipeId, ids]);
+    await client.query('INSERT INTO usuario_equipes (usuario_id, equipe_id) SELECT unnest($2::int[]), $1 ON CONFLICT DO NOTHING', [equipeId, ids]);
+    await client.query('UPDATE usuarios SET equipe_id = $1 WHERE id = ANY($2::int[]) AND equipe_id IS NULL', [equipeId, ids]);
+  }
+}
+async function nomeLivre(nome, id = null) {
+  const { rows } = await db.query('SELECT 1 FROM equipes WHERE lower(nome) = lower($1) AND id IS DISTINCT FROM $2', [nome, id]);
+  if (rows.length) throw validacao(`Já existe uma equipe chamada ${nome}.`);
+}
 
 router.post('/equipes', (req, res) => salvar(req, res, '/admin/equipes', 'Equipe criada.', async () => {
-  const nome = texto(req.body.nome);
-  if (!nome) throw validacao('Informe o nome da equipe.');
-  await db.query('INSERT INTO equipes (nome) VALUES ($1)', [nome]);
+  const e = await lerEquipe(req.body);
+  await nomeLivre(e.nome);
+  await validarVoalle(req, e.voalle);
+  await db.transacao(async (client) => {
+    const { rows: [nova] } = await client.query(
+      'INSERT INTO equipes (nome, recebe_chamados, voalle_abertura_automatica) VALUES ($1, $2, $3) RETURNING id', [e.nome, e.recebe, e.voalleAuto]
+    );
+    await salvarSupervisores(client, nova.id, e.supervisores);
+    if (e.integrantes) await salvarIntegrantes(client, req, nova.id, [...e.integrantes, ...e.supervisores], e.recebe);
+    if (e.voalle) {
+      await client.query('UPDATE equipes SET voalle_tipo_id = $1, voalle_sla_id = $2, voalle_local_id = $3 WHERE id = $4',
+        [e.voalle.tipoId, e.voalle.slaId, e.voalle.localId, nova.id]);
+    }
+  });
 }));
 
 router.post('/equipes/:id', (req, res) => salvar(req, res, '/admin/equipes', 'Equipe atualizada.', async () => {
   const id = inteiro(req.params.id);
-  const nome = texto(req.body.nome);
-  const ativo = req.body.ativo === 'on';
-  if (!nome) throw validacao('Informe o nome da equipe.');
-  if (!ativo && id === req.usuario.equipe_id) throw validacao('Você não pode desativar a sua própria equipe.');
-  await db.query('UPDATE equipes SET nome = $1, ativo = $2 WHERE id = $3', [nome, ativo, id]);
-}));
-
-// ---------- Setores ----------
-
-router.get('/setores', async (req, res) => {
-  const { rows: setores } = await db.query(
-    `SELECT s.*, (SELECT count(*) FROM usuarios u WHERE u.setor_id = s.id AND u.excluido_em IS NULL)::int AS qtd_usuarios
-       FROM setores s ORDER BY s.ativo DESC, s.nome`
+  const { rows: [atual] } = await db.query(
+    `SELECT e.*, COALESCE((SELECT array_agg(usuario_id) FROM equipe_supervisores WHERE equipe_id = e.id), '{}') AS supervisores
+       FROM equipes e WHERE e.id = $1`, [id]
   );
-  res.render('admin/setores', { titulo: 'Cadastros – Setores', setores });
-});
-
-router.post('/setores', (req, res) => salvar(req, res, '/admin/setores', 'Setor criado.', async () => {
-  const nome = texto(req.body.nome);
-  if (!nome) throw validacao('Informe o nome do setor.');
-  await db.query('INSERT INTO setores (nome, voalle_abertura_automatica) VALUES ($1, $2)', [nome, req.body.voalle_abertura_automatica === 'on']);
+  if (!atual) throw validacao('Equipe não encontrada.');
+  const e = await lerEquipe(req.body, atual);
+  const ativo = req.body.ativo === 'on';
+  await nomeLivre(e.nome, id);
+  await validarVoalle(req, e.voalle, atual);
+  if (!ativo && (req.usuario.equipes_ids || []).includes(id)) throw validacao('Você não pode desativar uma equipe que você atende.');
+  if (!e.recebe && (req.usuario.equipes_ids || []).includes(id)) {
+    throw validacao('Você atende nesta equipe: se ela deixar de receber chamados, você perde o acesso à fila dela. Peça a outro administrador.');
+  }
+  await db.transacao(async (client) => {
+    await client.query('UPDATE equipes SET nome = $1, ativo = $2, recebe_chamados = $3, voalle_abertura_automatica = $4 WHERE id = $5',
+      [e.nome, ativo, e.recebe, e.voalleAuto, id]);
+    await salvarSupervisores(client, id, e.supervisores);
+    if (e.integrantes) await salvarIntegrantes(client, req, id, [...e.integrantes, ...e.supervisores], e.recebe);
+    if (e.voalle) {
+      await client.query('UPDATE equipes SET voalle_tipo_id = $1, voalle_sla_id = $2, voalle_local_id = $3 WHERE id = $4',
+        [e.voalle.tipoId, e.voalle.slaId, e.voalle.localId, id]);
+    }
+  });
 }));
 
-router.post('/setores/:id', (req, res) => salvar(req, res, '/admin/setores', 'Setor atualizado.', async () => {
-  const nome = texto(req.body.nome);
-  if (!nome) throw validacao('Informe o nome do setor.');
-  await db.query('UPDATE setores SET nome = $1, ativo = $2, voalle_abertura_automatica = $3 WHERE id = $4',
-    [nome, req.body.ativo === 'on', req.body.voalle_abertura_automatica === 'on', inteiro(req.params.id)]);
-}));
+// Setores não existem mais (viraram equipes na v1.55.0): o endereço antigo leva para Equipes
+router.get('/setores', (req, res) => res.redirect('/admin/equipes'));
 
 // ---------- Categorias (3 níveis: categoria › subcategoria › item) ----------
 

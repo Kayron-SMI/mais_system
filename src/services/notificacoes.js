@@ -1,7 +1,7 @@
 // Central de notificações: cada evento do histórico gera avisos para as pessoas certas.
 // Regras: nunca notifica o autor; eventos internos só chegam a membros da equipe da demanda.
 const db = require('../db');
-const { fmtData, sqlTemFuncao } = require('../helpers');
+const { fmtData, sqlTemFuncao, sqlMembroEquipe } = require('../helpers');
 
 function resumo(texto, max = 160) {
   const t = String(texto || '').replace(/\s+/g, ' ').trim();
@@ -19,6 +19,8 @@ function montar(e, d, autor, membros) {
 
   switch (e.tipo) {
     case 'abertura':
+      // Encaminhada na abertura: a pessoa escolhida recebe o aviso próprio (e não o genérico)
+      if (dados.encaminhadaPara) itens.push({ ids: [dados.encaminhadaPara], titulo: `Demanda ${n} encaminhada para você: ${d.titulo}` });
       itens.push({ ids: membros, titulo: `Nova demanda ${n}: ${d.titulo}` });
       break;
     case 'triagem':
@@ -66,6 +68,14 @@ function montar(e, d, autor, membros) {
     case 'edicao':
       itens.push({ ids: solicitanteEResp, titulo: `Título e descrição alterados em ${n}` });
       break;
+    case 'transferencia': {
+      // Membros aqui já são os da equipe nova. A pessoa escolhida recebe o aviso dela; sem pessoa, a equipe nova.
+      const destino = dados.responsavelNome || dados.equipeNome || '';
+      if (dados.responsavelId) itens.push({ ids: [dados.responsavelId], titulo: `Demanda ${n} transferida para você: ${d.titulo}` });
+      else if (dados.equipeId !== dados.equipeAnteriorId) itens.push({ ids: membros, titulo: `Demanda ${n} transferida para a equipe ${dados.equipeNome}: ${d.titulo}` });
+      itens.push({ ids: [d.solicitante_id, dados.responsavelAnteriorId], titulo: `Demanda ${n} transferida para ${destino}` });
+      break;
+    }
     case 'voalle_falha':
       itens.push({ ids: d.responsavel_id ? [d.responsavel_id] : membros, titulo: `Falha na integração com a Voalle em ${n}` });
       break;
@@ -84,7 +94,7 @@ async function notificarEvento(executor, evento, { qtdImagens = 0 } = {}) {
   );
   if (!d) return;
   const { rows: m } = await ex.query(
-    `SELECT id FROM usuarios WHERE ativo AND ${sqlTemFuncao('atendimento')} AND equipe_id = $1`, [d.equipe_id]
+    `SELECT id FROM usuarios WHERE ativo AND ${sqlTemFuncao('atendimento')} AND ${sqlMembroEquipe('$1')}`, [d.equipe_id]
   );
   const membros = m.map((r) => r.id);
   const { rows: [a] } = await ex.query('SELECT nome FROM usuarios WHERE id = $1', [evento.autor_id]);
@@ -112,6 +122,19 @@ async function contarNaoLidas(usuarioId) {
   return rows[0].n;
 }
 
+// Para o navegador saber o que chegou sem recarregar: a maior id do usuário (lidas ou não) e as não lidas depois de "desde"
+async function ultimaId(usuarioId) {
+  const { rows } = await db.query('SELECT COALESCE(max(id), 0)::int AS id FROM notificacoes WHERE usuario_id = $1', [usuarioId]);
+  return rows[0].id;
+}
+async function novasDesde(usuarioId, desde, limite = 5) {
+  const { rows } = await db.query(
+    `SELECT id, titulo, texto FROM notificacoes WHERE usuario_id = $1 AND id > $2 AND NOT lida ORDER BY id DESC LIMIT $3`,
+    [usuarioId, desde, limite]
+  );
+  return rows;
+}
+
 async function listar(usuarioId, { somenteNaoLidas = false, limite = 200 } = {}) {
   const { rows } = await db.query(
     `SELECT n.* FROM notificacoes n
@@ -122,4 +145,4 @@ async function listar(usuarioId, { somenteNaoLidas = false, limite = 200 } = {})
   return rows;
 }
 
-module.exports = { notificarEvento, contarNaoLidas, listar };
+module.exports = { notificarEvento, contarNaoLidas, listar, ultimaId, novasDesde };

@@ -69,7 +69,7 @@ async function montarDescricao(d, observacao = '') {
   const { suporte, conclusao } = await andamentosRelevantes(d.id);
   const partes = [
     `Demanda #${d.id} – Mais System (equipe ${d.equipe_nome})`,
-    `Solicitante: ${d.solicitante_nome}${d.solicitante_setor ? ' – ' + d.solicitante_setor : ''}`,
+    `Solicitante: ${d.solicitante_nome}${d.solicitante_equipe ? ' – ' + d.solicitante_equipe : ''}`,
     `Título: ${d.titulo}`,
     '',
     `DEMANDA DO SOLICITANTE:\n${d.descricao}`,
@@ -214,6 +214,16 @@ function aposApontamento() {
 function aposMudarSolicitante(d, autorId, corpo) {
   if (!d.voalle_protocolo) return null;
   return relatar(d, autorId, 'SOLICITANTE ALTERADO', corpo, { registrarSucesso: true, descricao: 'Relato da troca de solicitante na Voalle' });
+}
+
+// Transferência (outra equipe e/ou pessoa): vira relato na solicitação e, se o responsável mudou, atualiza o
+// responsável lá. Sem protocolo, nada a fazer.
+async function aposTransferencia(d, autorId, corpo, { responsavelMudou = false, qtdImagens = 0 } = {}) {
+  if (!d.voalle_protocolo) return null;
+  const r = await relatar(d, autorId, 'TRANSFERÊNCIA', corpo + notaImagens(qtdImagens), { registrarSucesso: true, descricao: 'Relato da transferência na Voalle' });
+  if (!responsavelMudou) return r;
+  const r2 = await aposMudarResponsavel(d, autorId);
+  return r && !r.ok ? r : r2 || r;
 }
 
 // Reabertura: a API não reabre solicitação encerrada. Se ela já foi encerrada na Voalle, abre um NOVO protocolo
@@ -515,6 +525,6 @@ module.exports = {
   verificarMatrizes,
   pessoaIdDoUsuario, solicitanteDe, responsavelDe, montarDescricao,
   sincronizarResponsavel, aposMudarResponsavel, aposTriagem, aposAndamento, aposComentario, aposApontamento,
-  aposReabertura, aposMudarSolicitante, abrirAutomatico,
+  aposReabertura, aposMudarSolicitante, aposTransferencia, abrirAutomatico,
   faltaParaEnviar, prioridadeDoPeso, enviarPelaTriagem, aposExclusao, aposEdicao,
 };

@@ -1,42 +1,61 @@
-<%# Tabela de demandas. Variáveis: demandas, mostrarSolicitante; mostrarEquipe (opcional: com mostrarSolicitante, mostra também a equipe – tela Todas as demandas) %>
-<% const colunaEquipe = !mostrarSolicitante || !!locals.mostrarEquipe; %>
+<%# Tabela de demandas (Demandas da equipe e Meus chamados). Variáveis: demandas, mostrarSolicitante.
+    "Responsável / Equipe" mostra quem atende e a equipe com a demanda AGORA (demandas.equipe_id: depois de uma
+    transferência, a equipe de destino, e não a equipe principal da pessoa). %>
 <% if (!demandas.length) { %>
   <p class="vazio">Nenhuma demanda encontrada.</p>
 <% } else { %>
 <div class="tabela-rolagem">
-<table class="tabela">
+<table class="tabela tabela-demandas">
   <thead>
     <tr>
-      <th>#</th>
-      <th>Título</th>
-      <% if (colunaEquipe) { %><th>Equipe</th><% } %>
-      <% if (mostrarSolicitante) { %><th>Solicitante</th><th>Prioridade</th><% } %>
-      <th>Status</th>
-      <th>Responsável</th>
-      <th>Prazo</th>
-      <th>Voalle</th>
+      <th scope="col">Nº</th>
+      <th scope="col"><%= mostrarSolicitante ? 'Solicitação' : 'Chamado' %></th>
+      <% if (mostrarSolicitante) { %><th scope="col">Solicitante</th><% } %>
+      <th scope="col">Responsável / Equipe</th>
+      <th scope="col">Prazo</th>
+      <th scope="col">Status</th>
+      <th scope="col" class="col-acoes">Ações</th>
     </tr>
   </thead>
   <tbody>
   <% demandas.forEach(function (d) { const vencido = prazoVencido(d); const sit = situacaoPrazo(d); const pr = prioridade(d.peso); %>
     <tr class="<%= vencido ? 'vencida' : (sit === 'hoje' || sit === 'proximo') ? 'prazo-alerta' : '' %> <%= d.encerrada ? 'encerrada' : '' %>">
-      <td><a href="/demandas/<%= d.id %>">#<%= d.id %></a></td>
-      <td><a href="/demandas/<%= d.id %>"><%= d.titulo %></a></td>
-      <% if (colunaEquipe) { %><td><%= d.equipe_nome %></td><% } %>
-      <% if (mostrarSolicitante) { %>
-        <td><%= d.solicitante_nome %><% if (d.solicitante_setor) { %><small> – <%= d.solicitante_setor %></small><% } %></td>
-        <td><span class="prio <%= pr.classe %>"><%= pr.nome %></span></td>
-      <% } %>
-      <td><span class="selo <%= d.encerrada ? 'selo-ok' : '' %>"><%= d.status_nome %></span></td>
-      <td><%= d.responsavel_nome || 'Sem atendente' %></td>
       <td>
-        <%= d.prazo ? fmtData(d.prazo) : 'A definir' %>
-        <% if (vencido) { %><span class="selo selo-alerta">Vencido</span><% } else if (sit === 'hoje') { %><span class="prazo-tag alerta"><span class="material-symbols-outlined">alarm</span>Vence hoje</span><% } else if (sit === 'proximo') { %><span class="prazo-tag alerta"><span class="material-symbols-outlined">schedule</span>Vence em <%= diasParaPrazo(d) %> dia(s)</span><% } %>
+        <div class="celula-2">
+          <a href="/demandas/<%= d.id %>">#<%= d.id %></a>
+          <% if (d.voalle_protocolo) { %><small title="Protocolo na Voalle">Voalle <%= d.voalle_protocolo %></small>
+          <% } else if (mostrarSolicitante && d.voalle_status_integracao) { %><small><span class="selo <%= d.voalle_status_integracao === 'falha' ? 'selo-alerta' : '' %>"><%= STATUS_INTEGRACAO[d.voalle_status_integracao] %></span></small><% } %>
+        </div>
       </td>
       <td>
-        <% if (d.voalle_protocolo) { %><%= d.voalle_protocolo %>
-        <% } else if (mostrarSolicitante && d.voalle_status_integracao) { %><span class="selo <%= d.voalle_status_integracao === 'falha' ? 'selo-alerta' : '' %>"><%= STATUS_INTEGRACAO[d.voalle_status_integracao] %></span>
-        <% } else { %>–<% } %>
+        <div class="celula-2">
+          <a href="/demandas/<%= d.id %>" class="titulo-demanda"><%= d.titulo %></a>
+          <% if (mostrarSolicitante) { %><small><span class="prio <%= pr.classe %>"><%= pr.nome %></span></small><% } %>
+        </div>
+      </td>
+      <% if (mostrarSolicitante) { %>
+      <td>
+        <div class="celula-2">
+          <span><%= d.solicitante_nome %></span>
+          <% if (d.solicitante_equipe) { %><small><%= d.solicitante_equipe %></small><% } %>
+        </div>
+      </td>
+      <% } %>
+      <td>
+        <div class="celula-2">
+          <span class="linha-icone <%= d.responsavel_nome ? '' : 'sem' %>"><span class="material-symbols-outlined" aria-hidden="true">person</span><span class="sr-only">Responsável: </span><%= d.responsavel_nome || 'Sem atendente' %></span>
+          <span class="linha-icone"><span class="material-symbols-outlined" aria-hidden="true">groups</span><span class="sr-only">Equipe: </span><%= d.equipe_nome %></span>
+        </div>
+      </td>
+      <td>
+        <div class="celula-2">
+          <span><%= d.prazo ? fmtData(d.prazo) : 'A definir' %></span>
+          <% if (vencido) { %><small><span class="selo selo-alerta">Vencido</span></small><% } else if (sit === 'hoje') { %><small><span class="prazo-tag alerta"><span class="material-symbols-outlined">alarm</span>Vence hoje</span></small><% } else if (sit === 'proximo') { %><small><span class="prazo-tag alerta"><span class="material-symbols-outlined">schedule</span>Vence em <%= diasParaPrazo(d) %> dia(s)</span></small><% } %>
+        </div>
+      </td>
+      <td><span class="selo <%= d.encerrada ? 'selo-ok' : '' %>"><%= d.status_nome %></span></td>
+      <td class="col-acoes">
+        <a class="icone-botao escuro" href="/demandas/<%= d.id %>" title="Abrir <%= mostrarSolicitante ? 'a demanda' : 'o chamado' %> #<%= d.id %>" aria-label="Abrir #<%= d.id %>"><span class="material-symbols-outlined">open_in_new</span></a>
       </td>
     </tr>
   <% }) %>

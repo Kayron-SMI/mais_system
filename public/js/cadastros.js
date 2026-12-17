@@ -1,12 +1,13 @@
-// Administração > Usuários e Perfis de acesso: modais de edição, áreas (abas) do modal, resumo do perfil,
+// Administração > Usuários, Cadastros pendentes, Perfis de acesso e Equipes: modais de edição, áreas (abas) do modal, resumo do perfil,
 // marcar todas as funções de uma área, funções que dependem de outra, gaveta de visualização e filtros da tabela.
 (function () {
   // ---------- Modais: [data-abrir-dialogo="id"] abre; [data-fechar-dialogo] ou clique no fundo fecha ----------
-  function abrir(dlg) {
+  // area: abre direto numa área do modal (ex.: [data-area="integrantes"] no botão)
+  function abrir(dlg, area) {
     var primeira = dlg.querySelector('[role=tab]');
-    if (primeira) mostrarArea(dlg, primeira.dataset.aba, false);
+    if (primeira) mostrarArea(dlg, area && dlg.querySelector('[role=tab][data-aba="' + area + '"]') ? area : primeira.dataset.aba, false);
     if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
-    var campo = dlg.querySelector('[role=tabpanel]:not([hidden]) input:not([type=hidden]):not([disabled]), [role=tabpanel]:not([hidden]) select, form input:not([type=hidden]):not([disabled])');
+    var campo = dlg.querySelector('[role=tabpanel]:not([hidden]) input:not([type=hidden]):not([disabled]):not(.seletor-validacao), [role=tabpanel]:not([hidden]) select, form input:not([type=hidden]):not([disabled]):not(.seletor-validacao)');
     if (campo) campo.focus();
   }
   function fechar(dlg) {
@@ -24,10 +25,10 @@
       // Editar dentro da gaveta de visualização: fecha a gaveta e abre o modal
       var origem = b.closest('dialog[open]');
       if (origem && origem !== dlg) origem.close();
-      abrir(dlg);
+      abrir(dlg, b.dataset.area);
     });
   });
-  document.querySelectorAll('dialog[id^="dlg-usuario-"], dialog[id^="dlg-perfil-"], dialog[id^="dlg-ver-"]').forEach(function (dlg) {
+  document.querySelectorAll('dialog[id^="dlg-usuario-"], dialog[id^="dlg-perfil-"], dialog[id^="dlg-ver-"], dialog[id^="dlg-cadastro-"], dialog[id^="dlg-equipe-"]').forEach(function (dlg) {
     dlg.addEventListener('click', function (e) {
       if (e.target === dlg || e.target.closest('[data-fechar-dialogo]')) fechar(dlg);
     });
@@ -59,8 +60,8 @@
       t.addEventListener('click', function () { mostrarArea(dlg, t.dataset.aba, false); });
       t.addEventListener('keydown', function (e) {
         var alvo = null;
-        if (e.key === 'ArrowRight') alvo = abas[(i + 1) % abas.length];
-        else if (e.key === 'ArrowLeft') alvo = abas[(i - 1 + abas.length) % abas.length];
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') alvo = abas[(i + 1) % abas.length];
+        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') alvo = abas[(i - 1 + abas.length) % abas.length];
         else if (e.key === 'Home') alvo = abas[0];
         else if (e.key === 'End') alvo = abas[abas.length - 1];
         if (alvo) { e.preventDefault(); mostrarArea(dlg, alvo.dataset.aba, true); }
@@ -76,20 +77,31 @@
     }
   });
 
-  // ---------- Perfil de acesso no modal do usuário: resumo das funções e campo Equipe ----------
+  // ---------- Perfil de acesso no modal do usuário: resumo das funções ----------
   function atualizarPerfil(dlg) {
     var sel = dlg.querySelector('[data-perfil-acesso]');
     if (!sel) return;
     var op = sel.options[sel.selectedIndex];
     var texto = dlg.querySelector('[data-resumo-texto]');
     if (texto) texto.textContent = op && op.value ? op.dataset.funcoes : 'escolha um perfil.';
-    var equipe = dlg.querySelector('[data-campo-equipe]');
-    if (equipe) {
-      var atende = !!(op && op.dataset.atende);
-      equipe.hidden = !atende;
-      equipe.querySelector('select').required = atende;
+  }
+  // Equipes da pessoa (seletor): a principal não aparece em "Também faz parte de" (já conta) e sai de lá se estava
+  function atualizarEquipes(box) {
+    var principal = box.querySelector('[data-equipe-principal]');
+    var outras = box.querySelector('[data-equipes-outras]');
+    if (!principal || !outras || !principal._seletor || !outras._seletor) return;
+    var p = principal._seletor.valores();
+    outras._seletor.excluir = p;
+    var atuais = outras._seletor.valores();
+    if (atuais.some(function (id) { return p.indexOf(id) >= 0; })) {
+      outras._seletor.definir(atuais.filter(function (id) { return p.indexOf(id) < 0; }));
     }
   }
+  document.querySelectorAll('[data-campo-equipes]').forEach(function (box) {
+    var principal = box.querySelector('[data-equipe-principal]');
+    if (principal) principal.addEventListener('seletor:mudou', function () { atualizarEquipes(box); });
+    atualizarEquipes(box);
+  });
   document.querySelectorAll('[data-perfil-acesso]').forEach(function (sel) {
     var dlg = sel.closest('dialog');
     sel.addEventListener('change', function () { atualizarPerfil(dlg); });
@@ -102,8 +114,11 @@
   }
   function atualizarDependencias(form) {
     form.querySelectorAll('input[data-requer]').forEach(function (c) {
-      var base = form.querySelector('input[name=funcoes][type=checkbox][value="' + c.dataset.requer + '"]');
-      var liberada = !!(base && base.checked);
+      // data-requer: uma ou mais funções separadas por espaço (basta uma estar marcada)
+      var liberada = c.dataset.requer.split(' ').some(function (chave) {
+        var base = form.querySelector('input[name=funcoes][type=checkbox][value="' + chave + '"]');
+        return !!(base && base.checked);
+      });
       if (!liberada) c.checked = false;
       c.disabled = !liberada;
       c.closest('label').classList.toggle('desabilitada', !liberada);
@@ -167,4 +182,5 @@
     if (limpar) limpar.addEventListener('click', function () { campos.forEach(function (c) { c.value = ''; }); aplicar(); campos[0].focus(); });
     aplicar(); // o navegador pode ter guardado os filtros ao voltar para a página
   });
+
 })();

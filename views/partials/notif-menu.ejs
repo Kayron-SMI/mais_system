@@ -1,0 +1,30 @@
+<%# Menu do sino (topo). Também é pedido sozinho por /notificacoes/menu, para atualizar sem recarregar a página %>
+<% const notifQtdMenu = locals.notifQtd || 0; const notifRecMenu = locals.notifRecentes || []; %>
+<div class="notif-menu">
+  <div class="notif-menu-topo">
+    <strong>Notificações</strong>
+    <% if (notifQtdMenu) { %>
+    <form method="post" action="/notificacoes/ler-todas">
+      <%- include('csrf') %><input type="hidden" name="voltar" value="<%= caminho %>">
+      <button class="botao-texto">Marcar todas como lidas</button>
+    </form>
+    <% } %>
+  </div>
+  <% if (!notifRecMenu.length) { %>
+    <p class="vazio pequeno">Nenhuma notificação nova.</p>
+  <% } %>
+  <% notifRecMenu.forEach(function (n) { %>
+    <div class="notif-item">
+      <div class="notif-texto">
+        <strong><%= n.titulo %></strong>
+        <% if (n.texto) { %><span><%= n.texto %></span><% } %>
+        <small><%= fmtDataHora(n.criada_em) %></small>
+      </div>
+      <form method="post" action="/notificacoes/<%= n.id %>/ir">
+        <%- include('csrf') %>
+        <button class="botao pequeno">Ir</button>
+      </form>
+    </div>
+  <% }) %>
+  <a class="notif-ver-todas" href="/notificacoes">Ver todas as notificações</a>
+</div>

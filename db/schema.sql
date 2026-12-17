@@ -140,7 +140,7 @@ ALTER TABLE eventos DROP CONSTRAINT IF EXISTS eventos_tipo_check;
 -- (inclui os tipos das versões seguintes: o esquema roda inteiro a cada início e esta regra não pode recusar eventos já gravados)
 ALTER TABLE eventos ADD CONSTRAINT eventos_tipo_check CHECK (tipo IN (
   'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao',
-  'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
+  'transferencia', 'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
 
 -- v1.6.0 – Imagens anexadas a comentários, apontamentos e andamentos
 CREATE TABLE IF NOT EXISTS anexos (
@@ -328,7 +328,7 @@ ALTER TABLE demandas ADD COLUMN IF NOT EXISTS sem_solicitante BOOLEAN NOT NULL D
 ALTER TABLE eventos DROP CONSTRAINT IF EXISTS eventos_tipo_check;
 ALTER TABLE eventos ADD CONSTRAINT eventos_tipo_check CHECK (tipo IN (
   'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao',
-  'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
+  'transferencia', 'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
 
 -- v1.22.0 – Tema da interface escolhido por cada pessoa: auto (segue o sistema operacional), claro ou escuro
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS tema TEXT NOT NULL DEFAULT 'auto';
@@ -381,7 +381,7 @@ ALTER TABLE demandas ADD COLUMN IF NOT EXISTS triagem_voalle_erro TEXT;
 ALTER TABLE eventos DROP CONSTRAINT IF EXISTS eventos_tipo_check;
 ALTER TABLE eventos ADD CONSTRAINT eventos_tipo_check CHECK (tipo IN (
   'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao',
-  'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
+  'transferencia', 'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
 
 -- v1.41.0: lembrete de manutenção periódica para os administradores (Administração > Manutenção)
 CREATE TABLE IF NOT EXISTS configuracoes (
@@ -460,7 +460,7 @@ SELECT v.chave, v.nome, v.descricao, v.funcoes::TEXT[]
     ('solicitante', 'Solicitante', 'Abre e acompanha os próprios chamados.', '{chamados,organizacao}'),
     ('atendente', 'Atendente', 'Atende as demandas da equipe.', '{chamados,atendimento,dashboards,organizacao}'),
     ('admin', 'Administrador', 'Atende a equipe e administra todo o sistema.',
-     '{chamados,atendimento,dashboards,demandas.editar,demandas.excluir,organizacao,formularios,admin.usuarios,admin.perfis,admin.equipes,admin.setores,admin.categorias,admin.andamentos,admin.servidor,admin.backup,admin.manutencao}')
+     '{chamados,atendimento,dashboards,demandas.editar,demandas.excluir,organizacao,formularios,admin.usuarios,admin.perfis,admin.equipes,admin.categorias,admin.andamentos,admin.servidor,admin.backup,admin.manutencao}')
   ) AS v(chave, nome, descricao, funcoes)
  WHERE NOT EXISTS (SELECT 1 FROM perfis_acesso p WHERE p.chave = v.chave)
    AND (NOT EXISTS (SELECT 1 FROM perfis_acesso)
@@ -474,3 +474,113 @@ UPDATE perfis_acesso SET funcoes = array_append(funcoes, 'chamados')
  WHERE NOT ('chamados' = ANY (funcoes))
    AND NOT EXISTS (SELECT 1 FROM configuracoes WHERE chave = 'migracao_funcao_chamados');
 INSERT INTO configuracoes (chave, valor) VALUES ('migracao_funcao_chamados', 'feita') ON CONFLICT (chave) DO NOTHING;
+
+-- ---------- Pedidos de cadastro (tela pública /cadastro) ----------
+-- Quem pede escolhe os dados, o perfil, o setor e a equipe; um administrador (função Usuários) aprova, podendo mudar
+-- tudo, ou recusa. O usuário só é criado na aprovação. A senha (hash) é apagada do pedido quando ele é analisado.
+CREATE TABLE IF NOT EXISTS solicitacoes_cadastro (
+  id           SERIAL PRIMARY KEY,
+  nome         TEXT NOT NULL,
+  email        TEXT NOT NULL,
+  cpf          TEXT NOT NULL,
+  setor_id     INT REFERENCES setores(id) ON DELETE SET NULL,
+  perfil_id    INT REFERENCES perfis_acesso(id) ON DELETE SET NULL,
+  equipe_id    INT REFERENCES equipes(id) ON DELETE SET NULL,
+  senha_hash   TEXT,
+  situacao     TEXT NOT NULL DEFAULT 'pendente' CHECK (situacao IN ('pendente', 'aprovado', 'recusado')),
+  motivo       TEXT,
+  usuario_id   INT REFERENCES usuarios(id) ON DELETE SET NULL,  -- usuário criado na aprovação
+  decidido_por INT REFERENCES usuarios(id) ON DELETE SET NULL,
+  decidido_em  TIMESTAMPTZ,
+  criado_em    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS solicitacoes_cadastro_email_uk ON solicitacoes_cadastro (email) WHERE situacao = 'pendente';
+CREATE UNIQUE INDEX IF NOT EXISTS solicitacoes_cadastro_cpf_uk ON solicitacoes_cadastro (cpf) WHERE situacao = 'pendente';
+CREATE INDEX IF NOT EXISTS solicitacoes_cadastro_situacao_idx ON solicitacoes_cadastro (situacao, criado_em DESC);
+
+-- ---------- Usuário em mais de uma equipe ----------
+-- Equipes de que o usuário faz parte (todos têm ao menos uma). usuarios.equipe_id = equipe PRINCIPAL (sempre uma destas):
+-- é a equipe gravada nos chamados que a pessoa abre e a primeira que abre no atendimento. Quem atende em mais de uma
+-- equipe que recebe chamados troca a equipe da vez no topo da tela.
+CREATE TABLE IF NOT EXISTS usuario_equipes (
+  usuario_id INT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  equipe_id  INT NOT NULL REFERENCES equipes(id) ON DELETE CASCADE,
+  PRIMARY KEY (usuario_id, equipe_id)
+);
+CREATE INDEX IF NOT EXISTS usuario_equipes_equipe_idx ON usuario_equipes (equipe_id);
+-- A equipe principal sempre conta como uma das equipes do usuário (traz os cadastros de antes desta tabela)
+INSERT INTO usuario_equipes (usuario_id, equipe_id)
+  SELECT id, equipe_id FROM usuarios WHERE equipe_id IS NOT NULL ON CONFLICT DO NOTHING;
+
+-- ---------- v1.55.0: setores viram equipes; supervisores por equipe ----------
+-- Não há mais setores: toda pessoa é de uma ou mais equipes (usuario_equipes) e o perfil de acesso diz o que ela faz.
+-- recebe_chamados: a equipe aparece em "Abrir chamado" e tem fila de atendimento (Sistemas, Marketing, NOC, Suporte...).
+ALTER TABLE equipes ADD COLUMN IF NOT EXISTS recebe_chamados BOOLEAN NOT NULL DEFAULT TRUE;
+-- Chamados abertos POR pessoas desta equipe abrem protocolo na Voalle sozinhos (antes: regra do setor).
+-- FALSE = ficam só no sistema e a equipe que atende envia manualmente.
+ALTER TABLE equipes ADD COLUMN IF NOT EXISTS voalle_abertura_automatica BOOLEAN NOT NULL DEFAULT TRUE;
+-- Equipe de quem pediu (antes: setor do solicitante). Gravada na abertura (equipe principal de quem abre, ou a informada
+-- no registro de atendimento); não muda se a pessoa trocar de equipe depois.
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS solicitante_equipe_id INT REFERENCES equipes(id);
+CREATE INDEX IF NOT EXISTS demandas_solicitante_equipe_idx ON demandas (solicitante_equipe_id);
+-- Supervisores de cada equipe (Administração > Equipes). Uma pessoa pode supervisionar várias equipes. O supervisor vê e
+-- comenta as demandas que a equipe recebe e as que os membros dela abrem, e vê os dashboards delas. Não atende.
+CREATE TABLE IF NOT EXISTS equipe_supervisores (
+  equipe_id  INT NOT NULL REFERENCES equipes(id) ON DELETE CASCADE,
+  usuario_id INT NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  PRIMARY KEY (equipe_id, usuario_id)
+);
+CREATE INDEX IF NOT EXISTS equipe_supervisores_usuario_idx ON equipe_supervisores (usuario_id);
+-- Setores (tabela e colunas setor_id/solicitante_setor_id ficam só como legado): cada setor ainda não convertido vira
+-- uma equipe. Usa a equipe de mesmo nome, se houver (ex.: setor "Sistemas" = equipe "Sistemas (T.I)"); senão cria uma
+-- equipe que NÃO recebe chamados. As pessoas do setor entram na equipe, os chamados antigos guardam a equipe do
+-- solicitante e a regra "sem abertura automática na Voalle" passa para a equipe. Roda de novo só para setores que
+-- vierem de um backup antigo restaurado (setores.equipe_id vazio).
+ALTER TABLE setores ADD COLUMN IF NOT EXISTS equipe_id INT REFERENCES equipes(id);
+DO $$
+DECLARE
+  s RECORD;
+  eid INT;
+BEGIN
+  FOR s IN SELECT * FROM setores WHERE equipe_id IS NULL ORDER BY id LOOP
+    SELECT id INTO eid FROM equipes
+     WHERE lower(nome) = lower(s.nome) OR lower(regexp_replace(nome, '\s*\(.*\)\s*$', '')) = lower(s.nome)
+     ORDER BY (lower(nome) = lower(s.nome)) DESC, id LIMIT 1;
+    IF eid IS NULL THEN
+      INSERT INTO equipes (nome, ativo, recebe_chamados, voalle_abertura_automatica)
+           VALUES (s.nome, s.ativo, FALSE, s.voalle_abertura_automatica) RETURNING id INTO eid;
+    ELSIF NOT s.voalle_abertura_automatica THEN
+      UPDATE equipes SET voalle_abertura_automatica = FALSE WHERE id = eid;
+    END IF;
+    UPDATE setores SET equipe_id = eid WHERE id = s.id;
+    INSERT INTO usuario_equipes (usuario_id, equipe_id)
+      SELECT u.id, eid FROM usuarios u WHERE u.setor_id = s.id AND u.apagado_em IS NULL ON CONFLICT DO NOTHING;
+    UPDATE usuarios SET equipe_id = eid WHERE setor_id = s.id AND equipe_id IS NULL AND apagado_em IS NULL;
+    -- Mesma regra da tela antiga: o setor informado na abertura vale primeiro; senão, o do cadastro do solicitante
+    UPDATE demandas d SET solicitante_equipe_id = eid
+     WHERE d.solicitante_equipe_id IS NULL
+       AND (d.solicitante_setor_id = s.id
+            OR (d.solicitante_setor_id IS NULL AND NOT d.sem_solicitante
+                AND EXISTS (SELECT 1 FROM usuarios u WHERE u.id = d.solicitante_id AND u.setor_id = s.id)));
+    UPDATE solicitacoes_cadastro SET equipe_id = eid WHERE setor_id = s.id AND equipe_id IS NULL AND situacao = 'pendente';
+  END LOOP;
+END $$;
+-- Chamados sem setor: guardam a equipe principal do solicitante
+UPDATE demandas d SET solicitante_equipe_id = u.equipe_id FROM usuarios u
+ WHERE d.solicitante_equipe_id IS NULL AND d.solicitante_setor_id IS NULL AND NOT d.sem_solicitante
+   AND u.id = d.solicitante_id AND u.equipe_id IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM configuracoes WHERE chave = 'migracao_setores_equipes');
+INSERT INTO configuracoes (chave, valor) VALUES ('migracao_setores_equipes', 'feita') ON CONFLICT (chave) DO NOTHING;
+-- Funções que saíram: Setores (Administração) e Supervisão do perfil (agora é por equipe)
+UPDATE perfis_acesso SET funcoes = array_remove(array_remove(funcoes, 'admin.setores'), 'demandas.supervisao')
+ WHERE 'admin.setores' = ANY (funcoes) OR 'demandas.supervisao' = ANY (funcoes);
+
+-- v1.58.0: supervisor é integrante da equipe que supervisiona (automático). Idempotente.
+INSERT INTO usuario_equipes (usuario_id, equipe_id)
+SELECT es.usuario_id, es.equipe_id FROM equipe_supervisores es ON CONFLICT DO NOTHING;
+UPDATE usuarios u SET equipe_id = (SELECT es.equipe_id FROM equipe_supervisores es JOIN equipes e ON e.id = es.equipe_id
+                                    WHERE es.usuario_id = u.id ORDER BY e.ativo DESC, e.nome LIMIT 1)
+ WHERE u.equipe_id IS NULL AND EXISTS (SELECT 1 FROM equipe_supervisores es WHERE es.usuario_id = u.id);
+
+-- v1.58.0: o tipo de evento 'transferencia' (Novo andamento > Transferência) entrou nas regras eventos_tipo_check acima
+-- (todas precisam aceitar os tipos novos: o esquema roda inteiro a cada início).

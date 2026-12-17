@@ -1,7 +1,8 @@
 <%#
-  Campos "Solicitante" + "Setor do solicitante" (nova demanda e Definir/Alterar solicitante).
-  Parâmetros: pessoas, setores, sol = { solicitante_id, solicitante_nome, setor_id }, permitirSem (opção "Sem solicitante").
-  Comportamento em /js/solicitante.js (nome de fora, setor sugerido pelo cadastro, Voalle desligada sem solicitante).
+  Campos "Solicitante" + "Equipe do solicitante" (nova demanda e Definir/Alterar solicitante).
+  Parâmetros: pessoas, equipesSol (todas as equipes ativas), sol = { solicitante_id, solicitante_nome, solicitante_equipe_id },
+  permitirSem (opção "Sem solicitante").
+  Comportamento em /js/solicitante.js (nome de fora, equipe sugerida pelo cadastro, Voalle desligada sem solicitante).
 %>
 <div class="campos-solicitante" data-solicitante>
   <label>Solicitante
@@ -13,7 +14,7 @@
       <option value="externo" <%= sol.solicitante_id === 'externo' ? 'selected' : '' %>>Outra pessoa (não cadastrada no sistema)</option>
       <optgroup label="Pessoas cadastradas">
         <% pessoas.forEach(function (p) { %>
-          <option value="<%= p.id %>" data-setor="<%= p.setor_id || '' %>" <%= String(sol.solicitante_id) === String(p.id) ? 'selected' : '' %>><%= p.nome %></option>
+          <option value="<%= p.id %>" data-equipe="<%= p.equipe_id || '' %>" <%= String(sol.solicitante_id) === String(p.id) ? 'selected' : '' %>><%= p.nome %></option>
         <% }) %>
       </optgroup>
     </select>
@@ -21,11 +22,11 @@
   <label data-sol-externo <%= sol.solicitante_id === 'externo' ? '' : 'hidden' %>>Nome do solicitante
     <input name="solicitante_nome" maxlength="120" value="<%= sol.solicitante_nome || '' %>" placeholder="Nome de quem pediu" <%= sol.solicitante_id === 'externo' ? 'required' : 'disabled' %>>
   </label>
-  <label>Setor do solicitante
-    <select name="setor_id" data-sol-setor <%= sol.solicitante_id === 'nenhum' ? '' : 'required' %>>
+  <label>Equipe do solicitante
+    <select name="solicitante_equipe_id" data-sol-equipe <%= sol.solicitante_id === 'nenhum' ? '' : 'required' %>>
       <option value=""><%= permitirSem ? 'Escolha… (opcional sem solicitante)' : 'Escolha…' %></option>
-      <% setores.forEach(function (s) { %>
-        <option value="<%= s.id %>" <%= s.voalle_abertura_automatica === false ? 'data-sem-auto' : '' %> <%= String(sol.setor_id) === String(s.id) ? 'selected' : '' %>><%= s.nome %><%= s.voalle_abertura_automatica === false ? ' (sem abertura automática na Voalle)' : '' %></option>
+      <% equipesSol.forEach(function (e) { %>
+        <option value="<%= e.id %>" <%= e.voalle_abertura_automatica === false ? 'data-sem-auto' : '' %> <%= String(sol.solicitante_equipe_id) === String(e.id) ? 'selected' : '' %>><%= e.nome %><%= e.voalle_abertura_automatica === false ? ' (sem abertura automática na Voalle)' : '' %></option>
       <% }) %>
     </select>
   </label>

@@ -1,0 +1,10 @@
+<%# Equipes ativas para o seletor (public/js/seletor.js): uma vez por página. Parâmetro: equipes (com ativo e recebe_chamados) %>
+<%
+  const fonteEquipes = {
+    colunas: ['Equipe', 'Recebe chamados'],
+    itens: equipes.filter(function (e) { return e.ativo; }).map(function (e) {
+      return { id: e.id, nome: e.nome, icone: e.recebe_chamados ? 'inbox' : null, valores: [e.recebe_chamados ? 'Sim' : 'Não'] };
+    }),
+  };
+%>
+<script type="application/json" id="fonte-equipes"><%- JSON.stringify(fonteEquipes).replace(/</g, '\\u003c') %></script>

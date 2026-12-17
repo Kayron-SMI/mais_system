@@ -1,7 +1,7 @@
 // Central de notificações do usuário logado
 const express = require('express');
 const db = require('../db');
-const { listar, contarNaoLidas } = require('../services/notificacoes');
+const { listar, contarNaoLidas, ultimaId, novasDesde } = require('../services/notificacoes');
 const { inteiro, texto, temFuncao } = require('../helpers');
 
 const router = express.Router();
@@ -19,8 +19,20 @@ router.get('/', async (req, res) => {
 });
 
 // Usado pelo navegador para atualizar o contador sem recarregar a página
+// ?desde=<id>: também as não lidas que chegaram depois dela (viram aviso na tela) e a maior id atual
 router.get('/contagem', async (req, res) => {
-  res.json({ naoLidas: await contarNaoLidas(req.usuario.id) });
+  const desde = inteiro(req.query.desde);
+  if (desde === null || desde === undefined || Number.isNaN(desde) || desde < 0) return res.json({ naoLidas: await contarNaoLidas(req.usuario.id) });
+  const [naoLidas, novas, ultima] = await Promise.all([contarNaoLidas(req.usuario.id), novasDesde(req.usuario.id, desde), ultimaId(req.usuario.id)]);
+  res.json({ naoLidas, novas, ultima });
+});
+
+// Menu do sino, para o navegador trocar sem recarregar a página (contador e últimas vêm do app.js).
+// "voltar" = a página aberta (para onde "Marcar todas como lidas" volta)
+router.get('/menu', (req, res) => {
+  const voltar = texto(req.query.voltar);
+  res.locals.caminho = voltar.startsWith('/') && !voltar.startsWith('//') ? voltar : '/notificacoes';
+  res.render('partials/notif-menu');
 });
 
 // Botão "Ir para a demanda": marca como lida e abre a demanda

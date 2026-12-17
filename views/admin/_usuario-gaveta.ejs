@@ -21,8 +21,9 @@
       <dt>CPF</dt><dd><% if (u.cpf) { %><%= fmtCpf(u.cpf) %><% } else { %><span class="selo selo-alerta"><span class="material-symbols-outlined">badge</span>Sem CPF</span><% } %></dd>
       <dt>Voalle</dt>
       <dd><% if (u.voalle_pessoa_id) { %><span class="selo"><span class="material-symbols-outlined">link</span>Pessoa #<%= u.voalle_pessoa_id %></span><% } else { %><span class="suave"><%= u.cpf ? 'Ainda não buscada (é buscada pelo CPF no primeiro envio)' : 'Sem CPF, não é encontrada' %></span><% } %></dd>
-      <dt>Setor</dt><dd><%= u.setor_nome || '–' %></dd>
-      <dt>Equipe que atende</dt><dd><%= u.equipe_nome || '–' %></dd>
+      <dt>Equipe principal</dt><dd><%= u.equipe_principal_nome || '–' %></dd>
+      <dt>Equipes</dt><dd><%= u.equipe_nome || '–' %></dd>
+      <% if (u.supervisiona_nomes) { %><dt>Supervisiona</dt><dd><%= u.supervisiona_nomes %></dd><% } %>
       <dt>Perfil de acesso</dt><dd><% if (perfil) { %><%= perfil.nome %><% } else { %><span class="selo selo-alerta"><span class="material-symbols-outlined">key_off</span>Sem perfil</span><% } %></dd>
       <dt>Cadastrado em</dt><dd><%= fmtDataHora(u.criado_em) %></dd>
     </dl>

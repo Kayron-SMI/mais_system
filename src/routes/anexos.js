@@ -10,7 +10,8 @@ const router = express.Router();
 router.get('/:id', async (req, res) => {
   const id = inteiro(req.params.id);
   const { rows } = await db.query(
-    `SELECT a.arquivo, a.mime, a.nome_original, e.interno, d.solicitante_id, d.equipe_id
+    `SELECT a.arquivo, a.mime, a.nome_original, e.interno, d.solicitante_id, d.equipe_id,
+            d.responsavel_id, d.sem_solicitante, d.solicitante_externo
        FROM anexos a JOIN eventos e ON e.id = a.evento_id JOIN demandas d ON d.id = a.demanda_id
       WHERE a.id = $1 AND d.excluida_em IS NULL`,
     [id]

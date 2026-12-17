@@ -5,10 +5,16 @@
   const dias = function (v) { return v === null ? '–' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }); };
   const LEG_PRAZO = [{ classe: 'ok', nome: 'No prazo' }, { classe: 'atraso', nome: 'Atrasadas' }, { classe: 'neutro', nome: 'Sem prazo' }];
   // todas = Dashboards de todas as equipes (área Acompanhamento): a equipe vira filtro; urlBase = endereço desta tela
-  const todasEquipes = !!locals.todas;
+  // Sem todas: as equipes da pessoa (as em que atende e as que supervisiona; equipesPainel). Com mais de uma, a equipe vira filtro
+  const todasEquipes = !!locals.todas || equipes.length > 1;
+  const recorte = (locals.equipesPainel || []).filter(function (e) { return !filtros.equipe || e.id === filtros.equipe; });
+  const comSupervisao = recorte.some(function (e) { return e.supervisiona; });
+  const textoRecorte = locals.todas ? (filtros.equipe ? 'Só demandas desta equipe.' : 'Demandas de todas as equipes.')
+    : comSupervisao ? (recorte.length === 1 ? 'Demandas que a equipe recebe e as que os membros dela abrem.' : 'Demandas que as suas equipes recebem e, nas que você supervisiona, também as que os membros abrem.')
+    : recorte.length === 1 ? 'Só demandas desta equipe.' : 'Só demandas das suas equipes.';
   const urlBase = locals.urlBase || '/painel/dashboards';
 %>
-<h1><span class="material-symbols-outlined">monitoring</span> <%= titulo %></h1>
+<h1 id="dash-titulo" data-filtro-parte><span class="material-symbols-outlined">monitoring</span> <%= titulo %></h1>
 
 <%
   const F = filtros;
@@ -19,19 +25,20 @@
   const filtrado = F.status !== 'todos' || F.entrega !== 'todas' || F.responsavel !== 'todos' || !!F.equipe;
   const nomeEquipe = F.equipe ? ((equipes.find(function (e) { return e.id === F.equipe; }) || {}).nome || 'Todas') : 'Todas';
 %>
-<form class="filtros dash-filtros" method="get" data-personalizado="<%= F.personalizado ? '1' : '0' %>">
+<%# Filtros aplicados na hora (sem botão Filtrar): indicadores e gráficos são trocados sem recarregar a página %>
+<form class="filtros dash-filtros" method="get" action="<%= urlBase %>" id="form-dash" data-filtro-auto data-filtro-swap data-personalizado="<%= F.personalizado ? '1' : '0' %>">
   <fieldset class="segmentado" aria-label="Agrupar por">
     <% Object.keys(agrupamentos).forEach(function (a) { %>
-      <label class="<%= F.agrupamento === a ? 'ativo' : '' %>"><input type="radio" name="agrupamento" value="<%= a %>" <%= F.agrupamento === a ? 'checked' : '' %> data-enviar-ao-mudar><%= agrupamentos[a].nome %></label>
+      <label><input type="radio" name="agrupamento" value="<%= a %>" <%= F.agrupamento === a ? 'checked' : '' %> data-enviar-ao-mudar><%= agrupamentos[a].nome %></label>
     <% }) %>
   </fieldset>
-  <label>De <input type="date" name="de" value="<%= F.de %>"></label>
-  <label>Até <input type="date" name="ate" value="<%= F.ate %>"></label>
+  <label id="f-de" data-filtro-parte>De <input type="date" name="de" value="<%= F.de %>"></label>
+  <label id="f-ate" data-filtro-parte>Até <input type="date" name="ate" value="<%= F.ate %>"></label>
   <% if (todasEquipes) { %>
   <label>Equipe
-    <select name="equipe" data-enviar-ao-mudar>
-      <option value="">Todas as equipes</option>
-      <% equipes.forEach(function (e) { %><option value="<%= e.id %>" <%= F.equipe === e.id ? 'selected' : '' %>><%= e.nome %></option><% }) %>
+    <select name="equipe">
+      <option value=""><%= locals.todas ? 'Todas as equipes' : 'Todas as suas equipes' %></option>
+      <% equipes.forEach(function (e) { const so = (locals.equipesPainel || []).some(function (x) { return x.id === e.id && x.supervisiona && !x.atende; }); %><option value="<%= e.id %>" <%= F.equipe === e.id ? 'selected' : '' %>><%= e.nome %><%= so ? ' (supervisão)' : '' %></option><% }) %>
     </select>
   </label>
   <% } %>
@@ -47,7 +54,7 @@
       </optgroup>
     </select>
   </label>
-  <label>Atendente
+  <label id="f-atendente" data-filtro-parte>Atendente
     <select name="responsavel">
       <option value="todos" <%= F.responsavel === 'todos' ? 'selected' : '' %>>Todos</option>
       <option value="sem" <%= F.responsavel === 'sem' ? 'selected' : '' %>>Sem atendente</option>
@@ -63,11 +70,11 @@
       <% }) %>
     </select>
   </label>
-  <div class="grupo-botoes">
-    <button class="botao"><span class="material-symbols-outlined">filter_alt</span>Filtrar</button>
-    <% if (F.personalizado || filtrado) { %><a class="botao secundario" href="<%= urlBase %>?agrupamento=<%= F.agrupamento %>">Limpar filtros</a><% } %>
+  <div class="grupo-botoes" id="f-limpar" data-filtro-parte>
+    <% if (F.personalizado || filtrado) { %><a class="botao secundario" href="<%= urlBase %>?agrupamento=<%= F.agrupamento %>"><span class="material-symbols-outlined">filter_alt_off</span>Limpar filtros</a><% } %>
   </div>
 </form>
+<div id="dash-conteudo" data-filtro-parte>
 <% F.avisos.forEach(function (a) { %>
   <div class="aviso alerta"><span class="material-symbols-outlined">warning</span><span><%= a %></span></div>
 <% }) %>
@@ -76,7 +83,7 @@
   <span><strong><%= fmtData(F.de) %> a <%= fmtData(F.ate) %></strong><%= F.personalizado ? '' : ' (' + agrupamentos[F.agrupamento].padrao + ')' %>
   <% if (todasEquipes) { %> · Equipe: <strong><%= nomeEquipe %></strong><% } %>
   · Status: <strong><%= nomeStatus %></strong> · Entrega: <strong><%= entregas[F.entrega] %></strong> · Atendente: <strong><%= nomeAtendente %></strong>.
-  Abertas contam pela data de abertura; entregues, pela data de conclusão. <%= todasEquipes ? (F.equipe ? 'Só demandas desta equipe.' : 'Demandas de todas as equipes.') : 'Só demandas da sua equipe.' %></span>
+  Abertas contam pela data de abertura; entregues, pela data de conclusão. <%= textoRecorte %></span>
 </p>
 
 <section class="indicadores" aria-label="Indicadores">
@@ -189,6 +196,7 @@
     <% } %>
   </section>
 <% }) %>
+</div>
 </div>
 <div class="tooltip-grafico" id="tooltip-grafico" role="status" hidden></div>
 <script src="/js/graficos.js"></script>

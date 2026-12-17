@@ -1,7 +1,7 @@
 // E-mails automáticos. Sem SMTP_HOST configurado, os e-mails são apenas exibidos no console.
 const nodemailer = require('nodemailer');
 const db = require('../db');
-const { fmtData, sqlTemFuncao } = require('../helpers');
+const { fmtData, sqlTemFuncao, sqlMembroEquipe } = require('../helpers');
 
 let transporte = null;
 function obterTransporte() {
@@ -58,7 +58,7 @@ async function enviar({ para, assunto, html }) {
 // E-mails dos membros ativos da equipe que atende a demanda
 async function emailsEquipe(equipeId) {
   const { rows } = await db.query(
-    `SELECT email FROM usuarios WHERE ativo AND ${sqlTemFuncao('atendimento')} AND equipe_id = $1`,
+    `SELECT email FROM usuarios WHERE ativo AND ${sqlTemFuncao('atendimento')} AND ${sqlMembroEquipe('$1')}`,
     [equipeId]
   );
   return rows.map((r) => r.email);
@@ -71,7 +71,8 @@ async function novaDemanda(d, qtdImagens = 0) {
     para: await emailsEquipe(d.equipe_id),
     assunto: `[Demanda #${d.id}] Nova demanda (${d.equipe_nome}): ${d.titulo}`,
     html: montarHtml('Nova demanda aberta', [
-      ['Solicitante', `${d.solicitante_nome}${d.solicitante_setor ? ' – ' + d.solicitante_setor : ''}`],
+      ['Solicitante', `${d.solicitante_nome}${d.solicitante_equipe ? ' – ' + d.solicitante_equipe : ''}`],
+      ['Responsável', d.responsavel_nome],
       ['Título', d.titulo],
       ['Descrição', d.descricao],
       ['Imagens', qtdImagens ? qtdImagens + (qtdImagens > 1 ? ' imagens anexadas (veja no sistema)' : ' imagem anexada (veja no sistema)') : ''],
@@ -192,4 +193,43 @@ async function alertaServidor(a, para) {
   });
 }
 
-module.exports = { alertaServidor, avisoPrazo, novaDemanda, triagem, andamento, comentario, voalleCriada, demandaExcluida, demandaRestaurada, linkDemanda };
+// ---------- Pedidos de cadastro (tela pública /cadastro) ----------
+function linkSistema(caminho) {
+  return (process.env.APP_URL || 'http://localhost:4000').replace(/\/$/, '') + caminho;
+}
+
+// Para os administradores (função Usuários). Sem CPF no e-mail: ele aparece só na tela de análise.
+async function cadastroSolicitado(p, para) {
+  await enviar({
+    para,
+    assunto: `[Mais System] Pedido de cadastro: ${p.nome}`,
+    html: montarHtml('Novo pedido de cadastro', [
+      ['Nome', p.nome], ['E-mail', p.email], ['Perfil pedido', p.perfil_nome], ['Equipe', p.equipe_nome],
+    ], linkSistema('/admin/usuarios/cadastros'), 'Analisar o pedido'),
+  });
+}
+
+// Para quem pediu: acesso liberado, com o perfil e a equipe definidos pelo administrador
+async function cadastroAprovado(u) {
+  await enviar({
+    para: u.email,
+    assunto: '[Mais System] Seu cadastro foi aprovado',
+    html: montarHtml('Seu acesso ao Mais System foi liberado', [
+      ['Nome', u.nome], ['Perfil de acesso', u.perfil_nome], ['Equipe', u.equipe_nome],
+      ['Como entrar', 'Use o seu e-mail e a senha que você escolheu no pedido.'],
+    ], linkSistema('/login'), 'Entrar no Mais System'),
+  });
+}
+
+async function cadastroRecusado(p, motivo) {
+  await enviar({
+    para: p.email,
+    assunto: '[Mais System] Seu pedido de cadastro não foi aprovado',
+    html: montarHtml('Seu pedido de cadastro não foi aprovado', [
+      ['Nome', p.nome], ['Motivo', motivo || 'Não informado.'],
+      ['Dúvidas', 'Fale com o administrador do sistema.'],
+    ], linkSistema('/login'), 'Abrir o Mais System'),
+  });
+}
+
+module.exports = { cadastroSolicitado, cadastroAprovado, cadastroRecusado, alertaServidor, avisoPrazo, novaDemanda, triagem, andamento, comentario, voalleCriada, demandaExcluida, demandaRestaurada, linkDemanda };

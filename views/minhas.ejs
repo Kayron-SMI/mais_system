@@ -3,14 +3,24 @@
   <h1>Meus chamados</h1>
   <a class="botao" href="/demandas/nova"><span class="material-symbols-outlined">add</span>Abrir chamado</a>
 </div>
-<form class="filtros" method="get">
-  <select name="status" onchange="this.form.submit()">
-    <option value="todas" <%= filtros.status === 'todas' ? 'selected' : '' %>>Todas</option>
-    <option value="abertas" <%= filtros.status === 'abertas' ? 'selected' : '' %>>Em aberto</option>
-    <option value="encerradas" <%= filtros.status === 'encerradas' ? 'selected' : '' %>>Encerradas</option>
-  </select>
-  <input type="search" name="q" value="<%= filtros.q %>" placeholder="Buscar por título, nº ou protocolo">
-  <button class="botao secundario">Filtrar</button>
+<%# Filtros aplicados na hora (sem botão Filtrar): a lista é trocada sem recarregar a página %>
+<form class="barra-filtros" method="get" action="/demandas/minhas" id="form-minhas" role="search" data-filtro-auto data-filtro-swap>
+  <label class="campo-pesquisa">
+    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+    <span class="sr-only">Pesquisar</span>
+    <input type="search" name="q" value="<%= filtros.q %>" placeholder="Pesquisar: título, nº ou protocolo" autocomplete="off">
+  </label>
+  <div class="barra-filtros-acoes">
+    <label class="sr-only" for="minhas-status">Situação</label>
+    <select name="status" id="minhas-status" aria-label="Situação">
+      <option value="todas" <%= filtros.status === 'todas' ? 'selected' : '' %>>Todos os chamados</option>
+      <option value="abertas" <%= filtros.status === 'abertas' ? 'selected' : '' %>>Em aberto</option>
+      <option value="encerradas" <%= filtros.status === 'encerradas' ? 'selected' : '' %>>Encerrados</option>
+    </select>
+    <button type="button" class="icone-botao escuro" data-filtro-recarregar title="Atualizar a lista" aria-label="Atualizar a lista"><span class="material-symbols-outlined">refresh</span></button>
+  </div>
 </form>
-<%- include('partials/tabela-demandas', { demandas, mostrarSolicitante: false }) %>
+<div id="minhas-resultado" data-filtro-parte>
+  <%- include('partials/tabela-demandas', { demandas, mostrarSolicitante: false }) %>
+</div>
 <%- include('partials/footer') %>

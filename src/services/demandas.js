@@ -10,7 +10,7 @@ const SELECT_DEMANDA = `
          CASE WHEN d.sem_solicitante THEN 'Sem solicitante' ELSE COALESCE(d.solicitante_externo, s.nome) END AS solicitante_nome,
          s.nome AS solicitante_usuario_nome,
          CASE WHEN d.solicitante_externo IS NULL AND NOT d.sem_solicitante THEN s.email END AS solicitante_email,
-         COALESCE(ds.nome, ss.nome) AS solicitante_setor, ab.nome AS aberta_por_nome,
+         se.nome AS solicitante_equipe, ab.nome AS aberta_por_nome, -- equipe de quem pediu (gravada na abertura)
          s.cpf   AS solicitante_cpf, s.voalle_pessoa_id AS solicitante_voalle_pessoa_id,
          r.nome  AS responsavel_nome, r.email AS responsavel_email,
          r.cpf   AS responsavel_cpf, r.voalle_pessoa_id AS responsavel_voalle_pessoa_id,
@@ -19,8 +19,7 @@ const SELECT_DEMANDA = `
     FROM demandas d
     JOIN equipes eq          ON eq.id = d.equipe_id
     JOIN usuarios s          ON s.id  = d.solicitante_id
-    LEFT JOIN setores ss     ON ss.id = s.setor_id AND NOT d.sem_solicitante
-    LEFT JOIN setores ds     ON ds.id = d.solicitante_setor_id
+    LEFT JOIN equipes se      ON se.id = d.solicitante_equipe_id
     LEFT JOIN usuarios ab    ON ab.id = d.aberta_por
     LEFT JOIN usuarios r     ON r.id  = d.responsavel_id
     LEFT JOIN categorias c   ON c.id  = d.categoria_id
@@ -72,13 +71,17 @@ function sqlPeriodo(periodo, p) {
 }
 
 // todas: true = de todas as equipes (só para quem tem a função "Ver todas as demandas"; equipeId vira filtro opcional)
-async function listarDemandas({ equipeId = null, solicitanteId = null, todas = false, responsavel = 'todos', status = 'abertas', q = '', periodo = null } = {}) {
+// escopo: { atende: [ids], supervisiona: [ids] } (helpers.escopoPainel, tela Demandas): as demandas que as equipes em que
+// a pessoa atende recebem + as que as equipes que ela supervisiona recebem ou os membros delas abriram (helpers.supervisiona)
+async function listarDemandas({ equipeId = null, solicitanteId = null, todas = false, escopo = null, responsavel = 'todos', status = 'abertas', q = '', periodo = null } = {}) {
   const where = [];
   const params = [];
   const p = (v) => { params.push(v); return `$${params.length}`; };
 
-  if (!equipeId && !solicitanteId && !todas) throw new Error('listarDemandas exige equipeId, solicitanteId ou todas');
+  if (!equipeId && !solicitanteId && !todas && !escopo) throw new Error('listarDemandas exige equipeId, solicitanteId, escopo ou todas');
+  if (escopo && !escopo.atende.length && !escopo.supervisiona.length) return [];
   where.push('d.excluida_em IS NULL'); // lixeira não aparece nas listas
+  if (escopo) where.push(sqlEscopo(p(escopo.atende), p(escopo.supervisiona)));
   if (equipeId) where.push(`d.equipe_id = ${p(equipeId)}`);
   if (solicitanteId) where.push(`d.solicitante_id = ${p(solicitanteId)} AND NOT d.sem_solicitante`); // sem solicitante não é "minha"
 
@@ -113,13 +116,13 @@ async function listarDemandas({ equipeId = null, solicitanteId = null, todas = f
 // Kanban: abertas + finalizadas nos últimos DIAS_FINALIZADAS dias, na ordem organizada pelo responsável.
 // Coluna: encerrada = finalizadas; senão a etapa do tipo de andamento (nao_iniciada | andamento).
 const DIAS_FINALIZADAS = 30;
-// Kanban INDIVIDUAL: só as demandas da equipe em que o usuário é o responsável
+// Kanban INDIVIDUAL: só as demandas das equipes em que o usuário atende (equipeIds) e de que ele é o responsável
 // Com filtro por período, a regra dos DIAS_FINALIZADAS não vale: as finalizadas seguem o período escolhido.
-async function listarKanban(equipeId, usuarioId, periodo = null) {
-  if (!equipeId || !usuarioId) throw new Error('listarKanban exige equipeId e usuarioId');
+async function listarKanban(equipeIds, usuarioId, periodo = null) {
+  if (!Array.isArray(equipeIds) || !usuarioId) throw new Error('listarKanban exige equipeIds e usuarioId');
   const params = [];
   const p = (v) => { params.push(v); return `$${params.length}`; };
-  const where = [`d.equipe_id = ${p(equipeId)}`, 'd.excluida_em IS NULL', `d.responsavel_id = ${p(usuarioId)}`];
+  const where = [`d.equipe_id = ANY(${p(equipeIds)}::int[])`, 'd.excluida_em IS NULL', `d.responsavel_id = ${p(usuarioId)}`];
   if (periodo && periodo.ativos.length) where.push(...sqlPeriodo(periodo, p));
   else where.push(`(NOT d.encerrada OR d.concluida_em >= now() - make_interval(days => ${p(DIAS_FINALIZADAS)}::int))`);
   const { rows } = await db.query(
@@ -138,29 +141,41 @@ async function listarKanban(equipeId, usuarioId, periodo = null) {
   return colunas;
 }
 
-// Grava a ordem de uma coluna do Kanban (só demandas da equipe, fora da lixeira e de que o usuário é o responsável)
-async function salvarOrdemKanban(equipeId, usuarioId, ids) {
+// Grava a ordem de uma coluna do Kanban (só demandas das equipes do usuário, fora da lixeira e de que ele é o responsável)
+async function salvarOrdemKanban(equipeIds, usuarioId, ids) {
   const { rowCount } = await db.query(
     `UPDATE demandas d SET kanban_posicao = o.pos
        FROM unnest($2::int[]) WITH ORDINALITY AS o(id, pos)
-      WHERE d.id = o.id AND d.equipe_id = $1 AND d.responsavel_id = $3 AND d.excluida_em IS NULL`,
-    [equipeId, ids, usuarioId]
+      WHERE d.id = o.id AND d.equipe_id = ANY($1::int[]) AND d.responsavel_id = $3 AND d.excluida_em IS NULL`,
+    [equipeIds, ids, usuarioId]
   );
   return rowCount;
 }
 
-// Membros (ativos, com a função Atender demandas) de uma equipe
-async function listarEquipe(equipeId) {
+// Membros (ativos, com a função Atender demandas) de uma equipe ou de uma lista de equipes
+async function listarEquipe(equipe) {
+  const ids = Array.isArray(equipe) ? equipe : [equipe];
   const { rows } = await db.query(
     `SELECT id, nome, perfil, email FROM usuarios
-      WHERE ativo AND ${sqlTemFuncao('atendimento')} AND equipe_id = $1 ORDER BY nome`,
-    [equipeId]
+      WHERE ativo AND ${sqlTemFuncao('atendimento')}
+        AND EXISTS (SELECT 1 FROM usuario_equipes ue WHERE ue.usuario_id = usuarios.id AND ue.equipe_id = ANY($1::int[]))
+      ORDER BY nome`,
+    [ids]
   );
   return rows;
 }
 
-async function listarEquipesAtivas() {
-  const { rows } = await db.query('SELECT id, nome FROM equipes WHERE ativo ORDER BY nome');
+// Recorte da tela Demandas (parâmetros int[]): recebidas pelas equipes em que atende (pAtende) + recebidas pelas
+// supervisionadas ou abertas por membros delas (pSupervisiona; mesma regra de helpers.supervisiona)
+function sqlEscopo(pAtende, pSupervisiona) {
+  return `(d.equipe_id = ANY(${pAtende}::int[]) OR d.equipe_id = ANY(${pSupervisiona}::int[]) OR d.solicitante_equipe_id = ANY(${pSupervisiona}::int[]))`;
+}
+
+// Equipes ativas. recebem: true = só as que recebem chamados (Abrir chamado)
+async function listarEquipesAtivas({ recebem = false } = {}) {
+  const { rows } = await db.query(
+    `SELECT id, nome, recebe_chamados, voalle_abertura_automatica FROM equipes WHERE ativo ${recebem ? 'AND recebe_chamados' : ''} ORDER BY nome`
+  );
   return rows;
 }
 
@@ -192,5 +207,5 @@ async function statusInicial(executor = db) {
 }
 
 module.exports = {
-  buscarDemanda, listarDemandas, listarKanban, lerPeriodo, ROTULOS_PERIODO, salvarOrdemKanban, DIAS_FINALIZADAS, listarEquipe, listarEquipesAtivas, listarTiposAndamento, arvoreCategorias, statusInicial,
+  buscarDemanda, listarDemandas, listarKanban, lerPeriodo, ROTULOS_PERIODO, salvarOrdemKanban, DIAS_FINALIZADAS, listarEquipe, listarEquipesAtivas, sqlEscopo, listarTiposAndamento, arvoreCategorias, statusInicial,
 };

@@ -6,7 +6,10 @@
     <dl class="dados">
       <dt>Nome</dt><dd><%= usuario.nome %></dd>
       <dt>E-mail</dt><dd><%= usuario.email %></dd>
-      <dt>Setor</dt><dd><%= usuario.setor_nome || '–' %></dd>
+      <dt>Equipe principal</dt><dd><%= usuario.equipe_principal_nome || '–' %></dd>
+      <% const outrasEquipes = (usuario.membro_equipes || []).filter(function (e) { return e.id !== usuario.equipe_principal_id; }); %>
+      <% if (outrasEquipes.length) { %><dt>Também faz parte de</dt><dd><%= outrasEquipes.map(function (e) { return e.nome; }).join(', ') %></dd><% } %>
+      <% if ((usuario.supervisiona_ids || []).length) { %><dt>Supervisiona</dt><dd><a href="/painel"><%= (usuario.supervisiona_nomes || []).join(', ') %></a></dd><% } %>
       <dt>Perfil de acesso</dt><dd><%= usuario.perfil_nome || '–' %></dd>
       <dt>Funções</dt>
       <dd>
@@ -17,9 +20,9 @@
       </dd>
     </dl>
     <% if (temFuncao(usuario, 'admin.usuarios')) { %>
-    <p class="dica">Para mudar nome, e-mail, CPF, setor ou o perfil de acesso, use <a href="/admin/usuarios">Administração › Usuários</a>.</p>
+    <p class="dica">Para mudar nome, e-mail, CPF, equipes ou o perfil de acesso, use <a href="/admin/usuarios">Administração › Usuários</a>.</p>
     <% } else { %>
-    <p class="dica">Para mudar nome, e-mail, setor ou o perfil de acesso, fale com um administrador.</p>
+    <p class="dica">Para mudar nome, e-mail, equipes ou o perfil de acesso, fale com um administrador.</p>
     <% } %>
   </section>
   <section class="cartao">

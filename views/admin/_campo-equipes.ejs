@@ -1,0 +1,20 @@
+<%#
+  Equipes de uma pessoa (modal do usuário e aprovação de cadastro): a principal (equipe_id, obrigatória) e as outras
+  de que ela faz parte (equipe_ids), escolhidas pelo seletor (lupa). Parâmetros: equipes (todas), principal (id), outras (ids),
+  supervisionadas (ids: as equipes que a pessoa supervisiona ficam travadas em "Também faz parte de").
+  A principal é a equipe gravada nos chamados que a pessoa abre. Quem atende precisa estar em uma equipe que recebe chamados.
+  A página inclui uma vez admin/_fonte-equipes e carrega /js/seletor.js.
+%>
+<%
+  const supIds = locals.supervisionadas || [];
+  const outrasIds = [...new Set((outras || []).concat(supIds))].filter(function (id) { return id !== principal; });
+  const itensEquipes = equipes.map(function (e) { return { id: e.id, nome: e.nome + (e.ativo ? '' : ' (inativa)'), icone: e.recebe_chamados ? 'inbox' : null }; });
+%>
+<div class="campo-equipes largura-total" data-campo-equipes>
+  <%- include('../partials/campo-seletor', { nome: 'equipe_id', rotulo: 'Equipe principal', fonte: 'fonte-equipes', itens: itensEquipes, selecionados: principal ? [principal] : [],
+        multiplo: false, obrigatorio: true, titulo: 'Selecione a equipe principal', vazio: 'Nenhuma equipe escolhida', mensagem: 'Escolha a equipe principal.',
+        dica: 'Vai nos chamados que a pessoa abre (o supervisor dessa equipe acompanha).', extra: 'data-equipe-principal' }) %>
+  <%- include('../partials/campo-seletor', { nome: 'equipe_ids', rotulo: 'Também faz parte de', fonte: 'fonte-equipes', itens: itensEquipes, selecionados: outrasIds,
+        multiplo: true, obrigatorio: false, titulo: 'Selecione as outras equipes', vazio: 'Nenhuma outra equipe', extra: 'data-equipes-outras', travados: supIds, motivoTravado: 'Supervisiona esta equipe (tire a supervisão em Equipes para tirar daqui)',
+        dica: 'Opcional. Quem atende demandas precisa estar em ao menos uma equipe que recebe chamados (<span class="material-symbols-outlined icone-dica" aria-hidden="true">inbox</span>); com mais de uma, as telas Demandas da equipe e Dashboards têm o filtro Equipe. Quem supervisiona uma equipe faz parte dela automaticamente (sem o X).' }) %>
+</div>

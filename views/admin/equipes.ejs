@@ -1,83 +1,66 @@
 <%- include('../partials/header') %>
-<h1><span class="material-symbols-outlined">groups</span> Equipes</h1>
+<%
+  // Situação com ícone e texto (nunca só a cor)
+  const sim = function (v, textoSim, textoNao) {
+    return v ? '<span class="situacao-sim"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>' + textoSim + '</span>'
+      : '<span class="situacao-nao"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>' + textoNao + '</span>';
+  };
+  const voalleNaTela = !!voalleListas || !!voalleErro;
+%>
+<div class="titulo-acao">
+  <h1><span class="material-symbols-outlined">groups</span> Equipes</h1>
+  <button type="button" class="botao" data-abrir-dialogo="dlg-equipe-nova"><span class="material-symbols-outlined">group_add</span>Nova equipe</button>
+</div>
+<p class="dica">Toda pessoa faz parte de uma ou mais equipes; o perfil de acesso diz o que ela faz. As equipes que <strong>recebem chamados</strong> aparecem em "Abrir chamado" e só os integrantes delas que atendem veem as demandas (nem o administrador de outra equipe). Em cada equipe: <strong>Detalhes</strong> (nome, supervisores e regras), <strong>Integrantes</strong> e <strong>Voalle</strong> (tipo e SLA da abertura).</p>
 
 <section class="cartao">
-  <h2>Nova equipe</h2>
-  <p class="dica">Cada equipe tem a própria fila de demandas e painel. Só os membros da equipe veem as demandas dela, inclusive em relação aos administradores de outras equipes. Os solicitantes escolhem a equipe ao abrir a demanda.</p>
-  <form method="post" action="/admin/equipes" class="form-linha">
-    <%- include('../partials/csrf') %>
-    <input name="nome" placeholder="Nome da equipe" required>
-    <button class="botao">Criar</button>
-  </form>
-</section>
-
-<section class="cartao">
-  <h2>Equipes</h2>
-  <table class="tabela tabela-edicao">
-    <thead><tr><th>Nome</th><th>Atendentes ativos</th><th>Demandas abertas</th><th>Ativa</th><th></th></tr></thead>
+  <div class="cartao-cabecalho">
+    <h2>Equipes <small class="contador" data-filtro-contagem="tabela-equipes"><%= equipes.length %></small></h2>
+  </div>
+  <div class="filtros-tabela" role="search" aria-label="Pesquisar equipes" data-filtros-tabela="tabela-equipes">
+      <label class="busca-tabela">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" placeholder="Pesquisar equipe ou supervisor" aria-label="Pesquisar equipe" data-filtro="busca">
+      </label>
+  </div>
+  <div class="tabela-rolagem">
+  <table class="tabela tabela-equipes" id="tabela-equipes">
+    <thead><tr><th>Equipe</th><th>Supervisores</th><th>Integrantes</th><th>Recebe chamados</th><th>Voalle (chamados dos integrantes)</th><th>Ativa</th><th class="col-acoes">Ações</th></tr></thead>
     <tbody>
-    <% equipes.forEach(function (e) { const f = 'e' + e.id; %>
-      <tr class="<%= e.ativo ? '' : 'inativo' %>">
-        <td><input form="<%= f %>" name="nome" value="<%= e.nome %>" required></td>
-        <td><%= e.qtd_atendentes %></td>
-        <td><%= e.qtd_abertas %></td>
-        <td><input form="<%= f %>" name="ativo" type="checkbox" <%= e.ativo ? 'checked' : '' %>></td>
-        <td><form id="<%= f %>" method="post" action="/admin/equipes/<%= e.id %>"><%- include('../partials/csrf') %><button class="botao secundario">Salvar</button></form></td>
+    <% equipes.forEach(function (e) { %>
+      <tr class="<%= e.ativo ? '' : 'inativo' %>" data-busca="<%= e.nome %> <%= e.supervisores_nomes || '' %>">
+        <td><strong><%= e.nome %></strong></td>
+        <td><%= e.supervisores_nomes || '–' %></td>
+        <td><%= e.qtd_membros %><% if (e.recebe_chamados) { %> <small>(<%= e.qtd_atendentes %> atende<%= e.qtd_atendentes === 1 ? '' : 'm' %>)</small><% } %></td>
+        <td><%- sim(e.recebe_chamados, 'Sim', 'Não') %></td>
+        <td><% if (e.voalle_abertura_automatica) { %><span class="situacao-neutra"><span class="material-symbols-outlined" aria-hidden="true">cloud_done</span>Automática</span><% } else { %><span class="situacao-neutra"><span class="material-symbols-outlined" aria-hidden="true">cloud_off</span>Só no sistema</span><% } %></td>
+        <td><%- sim(e.ativo, 'Ativa', 'Inativa') %></td>
+        <td class="col-acoes">
+          <div class="acoes-linha">
+            <button type="button" class="icone-botao escuro" data-abrir-dialogo="dlg-equipe-<%= e.id %>" data-area="integrantes" title="Integrantes" aria-label="Integrantes de <%= e.nome %>"><span class="material-symbols-outlined">group</span></button>
+            <% if (voalleNaTela) { %><button type="button" class="icone-botao escuro" data-abrir-dialogo="dlg-equipe-<%= e.id %>" data-area="voalle" title="Voalle" aria-label="Voalle de <%= e.nome %>"><span class="material-symbols-outlined">cloud_sync</span></button><% } %>
+            <button type="button" class="icone-botao escuro" data-abrir-dialogo="dlg-equipe-<%= e.id %>" title="Editar" aria-label="Editar <%= e.nome %>"><span class="material-symbols-outlined">edit</span></button>
+          </div>
+        </td>
       </tr>
     <% }) %>
     </tbody>
   </table>
+  </div>
+  <p class="vazio" data-filtro-vazio="tabela-equipes" hidden>Nenhuma equipe com essa pesquisa.</p>
 </section>
 
-<section class="cartao">
-  <h2><span class="material-symbols-outlined">cloud_sync</span> Voalle – tipo e SLA da equipe</h2>
-  <p class="dica">
-    <strong>Toda demanda nova abre automaticamente um protocolo na Voalle.</strong>
-    <strong>Sem tipo/SLA aqui</strong>: abertura simplificada, só com descrição e solicitante. O tipo e o local vêm do ERP (<em>Parâmetros &gt; Service Desk &gt; "Abre Solicitação - Via API"</em>), e no cabeçalho do protocolo aparece o <strong>nome do tipo</strong> no lugar do título, porque a abertura simplificada não tem campo de título.
-    <strong>Com tipo e SLA aqui</strong>: abertura detalhada, com o <strong>título da demanda</strong> no cabeçalho do protocolo. O SLA não pode ser Manual, porque na abertura ainda não há prazo; a matriz da categoria ajusta SLA e prazo na triagem.
-  </p>
-  <% if (voalleErro) { %>
-    <div class="aviso erro"><span class="material-symbols-outlined">error</span><span>Não foi possível carregar as listas da Voalle: <%= voalleErro %></span></div>
-  <% } else if (!voalleListas) { %>
-    <p class="vazio">A integração com a Voalle não está configurada no servidor (.env).</p>
-  <% } else { %>
-    <div class="grade-voalle-equipes">
-    <% equipes.filter(function (e) { return e.ativo; }).forEach(function (e) { %>
-      <form method="post" action="/admin/equipes/<%= e.id %>/voalle" class="cartao-interno">
-        <%- include('../partials/csrf') %>
-        <h3><%= e.nome %> <% if (e.voalle_tipo_id && e.voalle_sla_id) { %><span class="selo selo-ok">Abre com título</span><% } else { %><span class="selo">Abertura simplificada</span><% } %></h3>
-        <label>Tipo de solicitação
-          <select name="voalle_tipo_id">
-            <option value="">– (nenhum)</option>
-            <% Object.keys(voalleListas.tiposPorEquipe).forEach(function (grupo) { %>
-              <optgroup label="<%= grupo %>">
-              <% voalleListas.tiposPorEquipe[grupo].forEach(function (tp) { %>
-                <option value="<%= tp.id %>" <%= e.voalle_tipo_id === tp.id ? 'selected' : '' %>><%= tp.nome %> (<%= tp.codigo %>)</option>
-              <% }) %>
-              </optgroup>
-            <% }) %>
-          </select>
-        </label>
-        <label>SLA
-          <select name="voalle_sla_id">
-            <option value="">– (nenhum)</option>
-            <% voalleListas.slas.forEach(function (s) { %>
-              <option value="<%= s.id %>" <%= e.voalle_sla_id === s.id ? 'selected' : '' %>><%= s.nome %></option>
-            <% }) %>
-          </select>
-        </label>
-        <label>Local de atendimento
-          <select name="voalle_local_id">
-            <option value="">Padrão do tipo de solicitação</option>
-            <% voalleListas.locais.forEach(function (l) { %>
-              <option value="<%= l.id %>" <%= e.voalle_local_id === l.id ? 'selected' : '' %>><%= l.nome %></option>
-            <% }) %>
-          </select>
-        </label>
-        <button class="botao"><span class="material-symbols-outlined">save</span>Salvar</button>
-      </form>
-    <% }) %>
-    </div>
-  <% } %>
-</section>
+<%
+  // Pessoas para o seletor (supervisores e integrantes): usuários ativos, fora da lixeira
+  const fontePessoas = {
+    colunas: ['Nome', 'E-mail', 'Perfil', 'Equipe principal'],
+    itens: pessoas.map(function (p) { return { id: p.id, nome: p.nome, valores: [p.email, p.perfil_nome, p.equipe_nome] }; }),
+  };
+%>
+<script type="application/json" id="fonte-pessoas"><%- JSON.stringify(fontePessoas).replace(/</g, '\\u003c') %></script>
+<%- include('_equipe-dialogo', { e: null }) %>
+<% equipes.forEach(function (e) { %><%- include('_equipe-dialogo', { e: e }) %><% }) %>
+<script src="/js/seletor.js"></script>
+<script src="/js/cadastros.js"></script>
+<script src="/js/equipes.js"></script>
 <%- include('../partials/footer') %>

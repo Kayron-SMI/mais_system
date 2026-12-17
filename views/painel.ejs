@@ -1,35 +1,92 @@
 <%- include('partials/header') %>
-<h1><span class="material-symbols-outlined">view_list</span> <%= titulo %></h1>
-<form class="filtros" method="get">
-  <label>Responsável
-    <select name="responsavel">
-      <option value="todos" <%= filtros.responsavel === 'todos' ? 'selected' : '' %>>Todos</option>
-      <option value="sem" <%= filtros.responsavel === 'sem' ? 'selected' : '' %>>Sem atendente</option>
-      <% equipe.forEach(function (u) { %>
-        <option value="<%= u.id %>" <%= filtros.responsavel === String(u.id) ? 'selected' : '' %>><%= u.nome %></option>
-      <% }) %>
-    </select>
+<%
+  // equipes: as em que a pessoa atende, as que supervisiona e, com "Ver todas as demandas" (todas), as outras
+  // ({ id, nome, atende, supervisiona, outra }); filtros.equipe = a escolhida
+  // Filtros aplicados na hora (sem botão Filtrar): a pesquisa fica na barra; equipe, responsável, status e período ficam
+  // no modal Filtros. A lista é trocada sem recarregar a página (data-filtro-swap: só as partes [data-filtro-parte]).
+  const supervisiona = equipes.some(function (e) { return e.supervisiona; });
+  const vendoTodas = !!locals.todas;
+  const suas = equipes.filter(function (e) { return !e.outra; });
+  const outras = equipes.filter(function (e) { return e.outra; });
+  const nomeSup = equipes.filter(function (e) { return e.supervisiona; }).map(function (e) { return e.nome; }).join(', ');
+  const etiquetasLista = locals.etiquetas || [];
+  const qtdFiltrosLista = locals.qtdFiltros || 0;
+%>
+<h1 id="painel-titulo" data-filtro-parte><span class="material-symbols-outlined">view_list</span> <%= titulo %></h1>
+<form class="barra-filtros" method="get" action="/painel" id="form-painel" role="search" data-filtro-auto data-filtro-swap>
+  <label class="campo-pesquisa">
+    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+    <span class="sr-only">Pesquisar</span>
+    <input type="search" name="q" value="<%= filtros.q %>" placeholder="Pesquisar: título, descrição, solicitante, nº ou protocolo" autocomplete="off">
   </label>
-  <label>Status
-    <select name="status">
-      <option value="abertas" <%= filtros.status === 'abertas' ? 'selected' : '' %>>Em aberto</option>
-      <option value="vencidas" <%= filtros.status === 'vencidas' ? 'selected' : '' %>>Prazo vencido</option>
-      <option value="encerradas" <%= filtros.status === 'encerradas' ? 'selected' : '' %>>Encerradas</option>
-      <option value="todas" <%= filtros.status === 'todas' ? 'selected' : '' %>>Todas</option>
-      <optgroup label="Por andamento">
-      <% tipos.forEach(function (t) { %>
-        <option value="<%= t.id %>" <%= filtros.status === String(t.id) ? 'selected' : '' %>><%= t.nome %></option>
-      <% }) %>
-      </optgroup>
-    </select>
-  </label>
-  <label>Busca
-    <input type="search" name="q" value="<%= filtros.q %>" placeholder="Título, solicitante, nº, protocolo">
-  </label>
-  <button class="botao secundario">Filtrar</button>
-  <%- include('partials/filtro-periodo', { dicaPeriodo: 'Com Conclusão preenchida, o status "Em aberto" vira "Todas".' }) %>
+  <div class="barra-filtros-acoes">
+    <button type="button" class="botao secundario" data-abrir-filtros="dlg-filtros" aria-haspopup="dialog" aria-controls="dlg-filtros">
+      <span class="material-symbols-outlined">filter_alt</span>Filtros<span id="filtros-qtd" data-filtro-parte><% if (qtdFiltrosLista) { %><span class="filtro-qtd" aria-label="<%= qtdFiltrosLista %> filtro(s) ativo(s)"><%= qtdFiltrosLista %></span><% } %></span>
+    </button>
+    <button type="button" class="icone-botao escuro" data-filtro-recarregar title="Atualizar a lista" aria-label="Atualizar a lista"><span class="material-symbols-outlined">refresh</span></button>
+  </div>
+
+  <dialog class="dialogo dialogo-largo dialogo-filtros" id="dlg-filtros" aria-labelledby="dlg-filtros-titulo">
+    <button type="button" class="icone-botao escuro dialogo-fechar" data-fechar-filtros title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
+    <div class="dialogo-corpo">
+      <h2 id="dlg-filtros-titulo"><span class="material-symbols-outlined">filter_alt</span> Filtros</h2>
+      <p class="dica">Cada escolha já atualiza a lista. Os filtros ativos aparecem acima da lista, com o X para tirar.</p>
+      <div class="filtros-grade">
+        <% if (equipes.length > 1) { %>
+        <label id="f-equipe" data-filtro-parte>Equipe
+          <select name="equipe">
+            <option value=""><%= vendoTodas ? 'Todas as equipes' : 'Todas as suas equipes' %></option>
+            <% const opcoes = function (lista) { lista.forEach(function (e) { %>
+              <option value="<%= e.id %>" <%= filtros.equipe === e.id ? 'selected' : '' %>><%= e.nome %><%= e.supervisiona && !e.atende ? ' (supervisão)' : '' %></option>
+            <% }) }; %>
+            <% if (vendoTodas && suas.length && outras.length) { %>
+              <optgroup label="Suas equipes"><% opcoes(suas) %></optgroup>
+              <optgroup label="Outras equipes"><% opcoes(outras) %></optgroup>
+            <% } else { opcoes(equipes); } %>
+          </select>
+        </label>
+        <% } %>
+        <label id="f-responsavel" data-filtro-parte>Responsável
+          <select name="responsavel">
+            <option value="todos" <%= filtros.responsavel === 'todos' ? 'selected' : '' %>>Todos</option>
+            <option value="sem" <%= filtros.responsavel === 'sem' ? 'selected' : '' %>>Sem atendente</option>
+            <% equipe.forEach(function (u) { %>
+              <option value="<%= u.id %>" <%= filtros.responsavel === String(u.id) ? 'selected' : '' %>><%= u.nome %></option>
+            <% }) %>
+          </select>
+        </label>
+        <label id="f-status" data-filtro-parte>Status
+          <select name="status">
+            <option value="abertas" <%= filtros.status === 'abertas' ? 'selected' : '' %>>Em aberto</option>
+            <option value="vencidas" <%= filtros.status === 'vencidas' ? 'selected' : '' %>>Prazo vencido</option>
+            <option value="encerradas" <%= filtros.status === 'encerradas' ? 'selected' : '' %>>Encerradas</option>
+            <option value="todas" <%= filtros.status === 'todas' ? 'selected' : '' %>>Todas</option>
+            <optgroup label="Por andamento">
+            <% tipos.forEach(function (t) { %>
+              <option value="<%= t.id %>" <%= filtros.status === String(t.id) ? 'selected' : '' %>><%= t.nome %></option>
+            <% }) %>
+            </optgroup>
+          </select>
+        </label>
+      </div>
+      <p class="dica">Período: com Conclusão preenchida, o status "Em aberto" vira "Todas".</p>
+      <%- include('partials/filtro-periodo-campos') %>
+      <div class="dialogo-acoes">
+        <button type="button" class="botao" data-fechar-filtros><span class="material-symbols-outlined">check</span>Concluir</button>
+        <span id="f-limpar" data-filtro-parte><% if (locals.limparFiltros) { %><button type="button" class="botao secundario" data-tirar-filtro="<%= JSON.stringify(limparFiltros) %>">Limpar filtros</button><% } %></span>
+      </div>
+    </div>
+  </dialog>
 </form>
-<%- include('partials/resumo-periodo') %>
-<p class="contagem"><%= demandas.length %> demanda(s)</p>
-<%- include('partials/tabela-demandas', { demandas, mostrarSolicitante: true }) %>
+
+<div id="painel-resultado" data-filtro-parte>
+  <div class="filtros-ativos" aria-label="Filtros ativos"><% etiquetasLista.forEach(function (et) { %><span class="chip chip-seletor"><%= et.rotulo %><button type="button" class="chip-tirar" data-tirar-filtro="<%= JSON.stringify(et.tirar) %>" title="Tirar o filtro" aria-label="Tirar o filtro <%= et.rotulo %>"><span class="material-symbols-outlined">close</span></button></span><% }) %><% if (etiquetasLista.length > 1) { %><button type="button" class="botao-texto" data-tirar-filtro="<%= JSON.stringify(limparFiltros) %>"><span class="material-symbols-outlined">filter_alt_off</span>Limpar filtros</button><% } %></div>
+  <% if (vendoTodas) { %>
+    <p class="dica">Você vê as demandas de <strong>todas as equipes</strong> (função Ver todas as demandas)<%= supervisiona ? '; escolhendo uma equipe que você supervisiona (' + nomeSup + '), aparecem também as que os integrantes dela abrem' : '' %>. Nas demandas de equipes em que você não atende, você vê e comenta, mas quem atende é a equipe da demanda.</p>
+  <% } else if (supervisiona) { %>
+    <p class="dica">Você supervisiona <strong><%= nomeSup %></strong>: aparecem também as demandas que os integrantes abrem para outras equipes. Nas demandas de equipes em que você não atende, você vê e comenta, mas quem atende é a equipe da demanda.</p>
+  <% } %>
+  <p class="contagem" role="status"><%= demandas.length %> demanda(s)</p>
+  <%- include('partials/tabela-demandas', { demandas, mostrarSolicitante: true }) %>
+</div>
 <%- include('partials/footer') %>

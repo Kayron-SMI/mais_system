@@ -1,0 +1,31 @@
+<%#
+  Campo que escolhe itens cadastrados pelo seletor (modal com busca e tabela; public/js/seletor.js).
+  Parâmetros: nome (name dos inputs), rotulo, fonte (id do JSON com { colunas, itens }), itens (lista { id, nome, icone } para
+  mostrar os nomes já escolhidos), selecionados (ids), multiplo, obrigatorio, titulo (do modal), vazio (texto sem nada
+  escolhido), mensagem (aviso quando obrigatório e vazio), dica, extra (atributos a mais no campo, ex.: data-x),
+  travados (ids que ficam sempre e não têm o X) e motivoTravado (dica deles).
+  A página precisa carregar /js/seletor.js e ter o JSON da fonte (ex.: admin/_fonte-equipes).
+%>
+<%
+  const sel = (locals.selecionados || []).map(Number);
+  const lista = locals.itens || [];
+  const idCampo = 'cs-' + nome + '-' + Math.random().toString(36).slice(2, 8);
+  const vazioTxt = locals.vazio || 'Nenhum';
+  const travados = (locals.travados || []).map(Number);
+%>
+<div class="campo-seletor" data-campo-seletor data-nome="<%= nome %>" data-fonte="<%= fonte %>" data-multiplo="<%= locals.multiplo ? '1' : '0' %>"
+     data-obrigatorio="<%= locals.obrigatorio ? '1' : '0' %>" data-titulo="<%= locals.titulo || rotulo %>" data-vazio="<%= vazioTxt %>"
+     data-mensagem="<%= locals.mensagem || 'Escolha um item.' %>" data-seletor-nome="<%= nome %>" data-travados="<%= travados.join(',') %>" data-motivo-travado="<%= locals.motivoTravado || '' %>" <%- locals.extra || '' %>>
+  <span class="campo-seletor-rotulo" id="<%= idCampo %>"><%= rotulo %><% if (locals.obrigatorio) { %> <span class="obrigatorio">*</span><% } %></span>
+  <div class="campo-seletor-caixa">
+    <div class="campo-seletor-itens" data-seletor-itens role="group" aria-labelledby="<%= idCampo %>">
+      <% sel.forEach(function (id) { const it = lista.find(function (x) { return x.id === id; }) || { nome: '#' + id }; %>
+        <span class="chip chip-seletor" data-id="<%= id %>" data-rotulo="<%= it.nome %>" <% if (travados.includes(id)) { %>title="<%= locals.motivoTravado || '' %>"<% } %>><% if (it.icone) { %><span class="material-symbols-outlined" aria-hidden="true"><%= it.icone %></span><% } %><span><%= it.nome %></span><% if (travados.includes(id)) { %><span class="material-symbols-outlined chip-trava" aria-label="fixa">lock</span><% } else if (locals.multiplo || !locals.obrigatorio) { %><button type="button" class="chip-tirar" data-tirar="<%= id %>" title="Tirar" aria-label="Tirar <%= it.nome %>"><span class="material-symbols-outlined" aria-hidden="true">close</span></button><% } %><input type="hidden" name="<%= nome %>" value="<%= id %>"></span>
+      <% }) %>
+      <% if (!sel.length) { %><span class="campo-seletor-vazio"><%= vazioTxt %></span><% } %>
+    </div>
+    <% if (locals.obrigatorio) { %><input class="seletor-validacao" data-seletor-validacao tabindex="-1" aria-hidden="true" required value="<%= sel.join(',') %>"><% } %>
+    <button type="button" class="icone-botao escuro" data-abrir-seletor title="Pesquisar" aria-label="<%= locals.titulo || ('Selecionar ' + rotulo) %>"><span class="material-symbols-outlined">search</span></button>
+  </div>
+  <% if (locals.dica) { %><small><%- dica %></small><% } %>
+</div>

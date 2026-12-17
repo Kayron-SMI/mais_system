@@ -23,49 +23,45 @@
   if (temFuncao(usuario, 'chamados')) {
     itens.push({ href: '/demandas/minhas', icone: 'support_agent', rotulo: 'Meus chamados', ativo: caminho === '/demandas/minhas' || caminho === '/demandas/nova' });
   }
+  // Demandas da equipe: as das equipes em que atende e das que supervisiona; com "Ver todas as demandas", de todas
+  // (filtro Equipe dentro da tela). Kanban e Excluídas: só quem atende; os outros ficam só com a lista.
+  const equipesMenu = equipesDoPainel(usuario);
+  const veTodas = temFuncao(usuario, 'demandas.ver_todas');
+  const dicaEquipes = veTodas ? 'Todas as equipes' : equipesMenu.length === 1 ? equipesMenu[0].nome : equipesMenu.length + ' equipes';
   if (daEquipe) {
-    itens.push({ href: '/painel', icone: 'inbox', rotulo: 'Demandas', dica: usuario.equipe_nome,
+    itens.push({ href: '/painel', icone: 'inbox', rotulo: 'Demandas da equipe', dica: dicaEquipes,
       ativo: caminho === '/painel' || caminho.startsWith('/painel/kanban') || caminho.startsWith('/painel/excluidas'),
       subs: [
-        { href: '/painel', icone: 'view_list', rotulo: 'Lista da equipe', ativo: caminho === '/painel' },
+        { href: '/painel', icone: 'view_list', rotulo: 'Lista', ativo: caminho === '/painel' },
         { href: '/painel/kanban', icone: 'view_kanban', rotulo: 'Kanban', ativo: caminho.startsWith('/painel/kanban') },
         { href: '/painel/excluidas', icone: 'delete', rotulo: 'Excluídas', ativo: caminho.startsWith('/painel/excluidas') },
       ] });
+  } else if (equipesMenu.length || veTodas) {
+    itens.push({ href: '/painel', icone: 'inbox', rotulo: 'Demandas da equipe', dica: dicaEquipes, ativo: caminho === '/painel' });
   }
-  // Todas as demandas (de todas as equipes): função "Ver todas as demandas"; com "Dashboards de todas as equipes",
-  // vira submenu com a lista e os dashboards
-  if (temFuncao(usuario, 'demandas.ver_todas')) {
-    const todasAtivo = caminho.startsWith('/demandas/todas');
-    if (temFuncao(usuario, 'dashboards.todas')) {
-      itens.push({ href: '/demandas/todas', icone: 'travel_explore', rotulo: 'Todas as demandas', dica: 'Todas as equipes', ativo: todasAtivo,
-        subs: [
-          { href: '/demandas/todas', icone: 'view_list', rotulo: 'Lista de todas', ativo: caminho === '/demandas/todas' },
-          { href: '/demandas/todas/dashboards', icone: 'monitoring', rotulo: 'Dashboards', ativo: caminho.startsWith('/demandas/todas/dashboards') },
-        ] });
-    } else {
-      itens.push({ href: '/demandas/todas', icone: 'travel_explore', rotulo: 'Todas as demandas', ativo: todasAtivo });
-    }
+  // Dashboards: logo abaixo de Demandas da equipe. Das equipes em que atende (com a função Dashboards) e das que supervisiona; com "Dashboards de todas
+  // as equipes", de todas
+  if ((daEquipe && temFuncao(usuario, 'dashboards')) || ehSupervisor(usuario) || temFuncao(usuario, 'dashboards.todas')) {
+    itens.push({ href: '/painel/dashboards', icone: 'monitoring', rotulo: 'Dashboards', ativo: caminho.startsWith('/painel/dashboards') });
   }
-  // Organização pessoal: logo abaixo de Demandas (quem não é de equipe: logo abaixo de Meus chamados)
+  // Organização pessoal: abaixo de Demandas da equipe e Dashboards (quem não tem: logo abaixo de Meus chamados)
   if (temFuncao(usuario, 'organizacao')) {
     itens.push({ href: '/organizacao', icone: 'dashboard_customize', rotulo: 'Organização pessoal', ativo: caminho.startsWith('/organizacao') });
-  }
-  if (daEquipe && temFuncao(usuario, 'dashboards')) {
-    itens.push({ href: '/painel/dashboards', icone: 'monitoring', rotulo: 'Dashboards', ativo: caminho.startsWith('/painel/dashboards') });
   }
   if (temFuncao(usuario, 'formularios')) {
     itens.push({ href: '/formularios', icone: 'assignment', rotulo: 'Formulários', ativo: caminho.startsWith('/formularios') });
   }
   // Administração: só as áreas liberadas pelo perfil de acesso (helpers.AREAS_ADMIN)
+  const pendentesTopo = locals.cadastrosPendentes || 0;
   const subsAdmin = [
-    // Usuários tem um 2º nível (abre ao passar o mouse): a lista e a lixeira
-    { href: '/admin/usuarios', icone: 'person', rotulo: 'Usuários', funcao: 'admin.usuarios', subs: [
+    // Usuários tem um 2º nível (abre ao passar o mouse): a lista, os cadastros pendentes e a lixeira
+    { href: '/admin/usuarios', icone: 'person', rotulo: 'Usuários', funcao: 'admin.usuarios', pendentes: pendentesTopo, subs: [
       { href: '/admin/usuarios', icone: 'group', rotulo: 'Usuários', ativo: caminho === '/admin/usuarios' },
+      { href: '/admin/usuarios/cadastros', icone: 'how_to_reg', rotulo: 'Cadastros pendentes', pendentes: pendentesTopo, ativo: caminho.startsWith('/admin/usuarios/cadastros') },
       { href: '/admin/usuarios/lixeira', icone: 'person_remove', rotulo: 'Lixeira de usuários', ativo: caminho.startsWith('/admin/usuarios/lixeira') },
     ] },
     { href: '/admin/perfis', icone: 'badge', rotulo: 'Perfis de acesso', funcao: 'admin.perfis' },
     { href: '/admin/equipes', icone: 'groups', rotulo: 'Equipes', funcao: 'admin.equipes' },
-    { href: '/admin/setores', icone: 'apartment', rotulo: 'Setores', funcao: 'admin.setores' },
     { href: '/admin/categorias', icone: 'category', rotulo: 'Categorias', funcao: 'admin.categorias' },
     { href: '/admin/andamentos', icone: 'timeline', rotulo: 'Tipos de andamento', funcao: 'admin.andamentos' },
     { href: '/admin/servidor', icone: 'dns', rotulo: 'Servidor', funcao: 'admin.servidor' },
@@ -74,7 +70,8 @@
   ].filter(function (s) { return temFuncao(usuario, s.funcao); })
    .map(function (s) { return Object.assign({}, s, { ativo: caminho.startsWith(s.href) }); });
   if (subsAdmin.length) {
-    itens.push({ href: subsAdmin[0].href, icone: 'admin_panel_settings', rotulo: 'Administração', ativo: caminho.startsWith('/admin'), subs: subsAdmin });
+    itens.push({ href: subsAdmin[0].href, icone: 'admin_panel_settings', rotulo: 'Administração', ativo: caminho.startsWith('/admin'), subs: subsAdmin,
+      pendentes: subsAdmin.some(function (s) { return s.funcao === 'admin.usuarios'; }) ? pendentesTopo : 0 });
   }
   itens.push({ href: '/notificacoes', icone: 'notifications', rotulo: 'Notificações', ativo: caminho.startsWith('/notificacoes'), qtd: notifQtdTopo });
   itens.push({ href: '/conta', icone: 'account_circle', rotulo: 'Minha conta', ativo: caminho === '/conta' });
@@ -95,6 +92,7 @@
           <span class="material-symbols-outlined"><%= it.icone %></span>
           <span class="rotulo"><%= it.rotulo %></span>
           <% if (it.qtd) { %><span class="chip qtd-menu" data-notif-qtd><%= it.qtd > 99 ? '99+' : it.qtd %></span><% } %>
+          <% if (it.pendentes) { %><span class="chip qtd-menu" title="Cadastros aguardando aprovação"><%= it.pendentes > 99 ? '99+' : it.pendentes %><span class="sr-only"> cadastro(s) aguardando aprovação</span></span><% } %>
           <% if (it.subs) { %><span class="material-symbols-outlined seta">chevron_right</span><% } %>
         </a>
         <div class="submenu" role="group" aria-label="<%= it.rotulo %>">
@@ -103,11 +101,11 @@
             <% (it.subs || []).forEach(function (s) { %>
               <% if (s.subs) { /* 2º nível: abre ao lado, ao passar o mouse ou com o foco */ %>
               <div class="sub-grupo <%= s.ativo ? 'ativo' : '' %>">
-                <a href="<%= s.href %>" class="<%= s.ativo ? 'ativo' : '' %>"><span class="material-symbols-outlined"><%= s.icone %></span><%= s.rotulo %><span class="material-symbols-outlined seta">chevron_right</span></a>
+                <a href="<%= s.href %>" class="<%= s.ativo ? 'ativo' : '' %>"><span class="material-symbols-outlined"><%= s.icone %></span><%= s.rotulo %><% if (s.pendentes) { %><span class="chip qtd-menu qtd-sub" title="Cadastros aguardando aprovação"><%= s.pendentes %></span><% } %><span class="material-symbols-outlined seta">chevron_right</span></a>
                 <div class="submenu submenu-2" role="group" aria-label="<%= s.rotulo %>">
                   <div class="submenu-painel">
                     <% s.subs.forEach(function (s2) { %>
-                      <a href="<%= s2.href %>" class="<%= s2.ativo ? 'ativo' : '' %>" <%- s2.ativo ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined"><%= s2.icone %></span><%= s2.rotulo %></a>
+                      <a href="<%= s2.href %>" class="<%= s2.ativo ? 'ativo' : '' %>" <%- s2.ativo ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined"><%= s2.icone %></span><%= s2.rotulo %><% if (s2.pendentes) { %><span class="chip qtd-menu qtd-sub"><%= s2.pendentes %><span class="sr-only"> aguardando</span></span><% } %></a>
                     <% }) %>
                   </div>
                 </div>
@@ -129,7 +127,6 @@
 <div class="area">
 <header class="barra-topo">
   <button type="button" class="icone-botao escuro abrir-menu" id="abrir-menu" aria-controls="lateral" aria-expanded="false" aria-label="Abrir menu"><span class="material-symbols-outlined">menu</span></button>
-  <% if (daEquipe) { %><span class="equipe-topo" title="Sua equipe"><span class="material-symbols-outlined">groups</span><%= usuario.equipe_nome %></span><% } %>
   <div class="acoes-topo">
     <% const TEMAS = [['claro', 'light_mode', 'Claro'], ['escuro', 'dark_mode', 'Escuro'], ['auto', 'contrast', 'Automático (do sistema)']]; %>
     <details class="menu-pontos tema-topo">
@@ -145,40 +142,13 @@
     <details class="notif">
       <summary class="icone-botao escuro" title="Notificações" aria-label="Notificações: <%= notifQtdTopo %> não lida(s)">
         <span class="material-symbols-outlined">notifications</span>
-        <span class="badge" id="notif-badge" <%= notifQtdTopo ? '' : 'hidden' %>><%= notifQtdTopo > 99 ? '99+' : notifQtdTopo %></span>
+        <span class="badge" id="notif-badge" data-qtd="<%= notifQtdTopo %>" data-ultima="<%= locals.notifUltima || 0 %>" <%= notifQtdTopo ? '' : 'hidden' %>><%= notifQtdTopo > 99 ? '99+' : notifQtdTopo %></span>
       </summary>
-      <div class="notif-menu">
-        <div class="notif-menu-topo">
-          <strong>Notificações</strong>
-          <% if (notifQtdTopo) { %>
-          <form method="post" action="/notificacoes/ler-todas">
-            <%- include('csrf') %><input type="hidden" name="voltar" value="<%= caminho %>">
-            <button class="botao-texto">Marcar todas como lidas</button>
-          </form>
-          <% } %>
-        </div>
-        <% if (!notifRecTopo.length) { %>
-          <p class="vazio pequeno">Nenhuma notificação nova.</p>
-        <% } %>
-        <% notifRecTopo.forEach(function (n) { %>
-          <div class="notif-item">
-            <div class="notif-texto">
-              <strong><%= n.titulo %></strong>
-              <% if (n.texto) { %><span><%= n.texto %></span><% } %>
-              <small><%= fmtDataHora(n.criada_em) %></small>
-            </div>
-            <form method="post" action="/notificacoes/<%= n.id %>/ir">
-              <%- include('csrf') %>
-              <button class="botao pequeno">Ir</button>
-            </form>
-          </div>
-        <% }) %>
-        <a class="notif-ver-todas" href="/notificacoes">Ver todas as notificações</a>
-      </div>
+      <%- include('notif-menu') %>
     </details>
     <a href="/conta" class="usuario-topo" title="Minha conta">
       <span class="avatar"><%= usuario.nome.trim().charAt(0).toUpperCase() %></span>
-      <span class="usuario-nome"><%= usuario.nome %><% if (usuario.setor_nome) { %><small><%= usuario.setor_nome %></small><% } %></span>
+      <span class="usuario-nome"><%= usuario.nome %><% if (usuario.equipe_principal_nome) { %><small><%= usuario.equipe_principal_nome %></small><% } %></span>
     </a>
     <form method="post" action="/logout">
       <%- include('csrf') %>

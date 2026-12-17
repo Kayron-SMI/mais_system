@@ -1,0 +1,16 @@
+<%#
+  Cena das telas de acesso (Entrar e Cadastrar): fundo com padrão de ícones, ondas da marca e o seletor em pílula.
+  Uso: include('partials/acesso-inicio', { aba: 'entrar' | 'cadastrar', largo: true|false }) ... include('partials/acesso-fim')
+%>
+<div class="acesso-padrao" aria-hidden="true"></div>
+<svg class="acesso-onda" viewBox="0 0 1440 400" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+  <path class="onda-fundo" d="M0 250 C 300 170 620 310 900 235 S 1300 120 1440 190 V400 H0 Z"/>
+  <path class="onda-frente" d="M0 215 C 320 115 560 125 820 200 S 1240 300 1440 140 V400 H0 Z"/>
+</svg>
+<div class="acesso-caixa<%= locals.largo ? ' largo' : '' %>">
+  <nav class="acesso-alternar" aria-label="Entrar ou pedir cadastro">
+    <a href="/login" <%- aba === 'entrar' ? 'aria-current="page" class="ativo"' : '' %>>Entrar</a>
+    <a href="/cadastro" <%- aba === 'cadastrar' ? 'aria-current="page" class="ativo"' : '' %>>Cadastrar</a>
+  </nav>
+  <section class="acesso-cartao">
+    <img src="/img/icone.png" alt="Mais Internet" class="acesso-logo" width="64" height="64">

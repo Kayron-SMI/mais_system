@@ -2,6 +2,9 @@
 <%
   const daEquipe = ehEquipe(usuario);
   const atendimento = daEquipe && valores.modo === 'atendimento';
+  // Atende em mais de uma equipe: escolhe em qual registrar o atendimento (padrão: a principal)
+  const variasEquipes = daEquipe && usuario.equipes.length > 1;
+  const equipeAtend = valores.equipe_atendimento || usuario.equipe_id;
 %>
 <h1>Abrir chamado</h1>
 <section class="cartao estreito">
@@ -18,7 +21,7 @@
         </label>
         <label class="opcao-equipe">
           <input type="radio" name="modo" value="atendimento" <%= atendimento ? 'checked' : '' %>>
-          <span>Registrar um atendimento meu<small>Alguém pediu para você: fica na <%= usuario.equipe_nome %> com você como responsável.</small></span>
+          <span>Registrar um atendimento meu<small>Alguém pediu para você: fica <%= variasEquipes ? 'na equipe que você escolher' : 'na ' + usuario.equipe_nome %> com você como responsável.</small></span>
         </label>
       </div>
     </fieldset>
@@ -34,17 +37,42 @@
           </label>
         <% }) %>
       </div>
+      <%# Encaminhar para: quem atende na equipe escolhida (public/js/encaminhar.js filtra pela equipe; sem JavaScript, por grupos) %>
+      <label class="campo-encaminhar">Encaminhar para <small>(opcional)</small>
+        <select name="responsavel_id" data-encaminhar>
+          <option value="">Ninguém: a equipe define o responsável</option>
+          <% equipes.forEach(function (e) { const lista = atendentes[e.id] || []; if (!lista.length) return; %>
+            <optgroup label="<%= e.nome %>" data-equipe="<%= e.id %>">
+              <% lista.forEach(function (p) { %><option value="<%= p.id %>" <%= String(valores.responsavel_id) === String(p.id) && String(valores.equipe_id) === String(e.id) ? 'selected' : '' %>><%= p.nome %></option><% }) %>
+            </optgroup>
+          <% }) %>
+        </select>
+        <small data-encaminhar-dica>Escolha alguém que atende na equipe para a demanda já chegar com responsável.</small>
+      </label>
     </fieldset>
 
     <% if (daEquipe) { %>
+    <% if (variasEquipes) { %>
+    <fieldset data-so-modo="atendimento" <%= atendimento ? '' : 'hidden disabled' %>>
+      <legend>Em qual equipe?</legend>
+      <div class="opcoes-equipe">
+        <% usuario.equipes.forEach(function (e) { %>
+          <label class="opcao-equipe">
+            <input type="radio" name="equipe_atendimento" value="<%= e.id %>" required <%= String(equipeAtend) === String(e.id) ? 'checked' : '' %>>
+            <span><%= e.nome %></span>
+          </label>
+        <% }) %>
+      </div>
+    </fieldset>
+    <% } %>
     <fieldset data-so-modo="atendimento" <%= atendimento ? '' : 'hidden disabled' %>>
       <legend>Quem pediu?</legend>
-      <%- include('partials/campos-solicitante', { pessoas: pessoas, setores: setores, sol: valores, permitirSem: true }) %>
+      <%- include('partials/campos-solicitante', { pessoas: pessoas, equipesSol: equipesSol, sol: valores, permitirSem: true }) %>
       <% if (voalleAtiva) { %>
         <input type="hidden" name="voalle_campo" value="1">
         <label class="check"><input type="checkbox" name="enviar_voalle" data-sol-voalle <%= valores.enviar_voalle === false || valores.solicitante_id === 'nenhum' ? '' : 'checked' %> <%= valores.solicitante_id === 'nenhum' ? 'disabled' : '' %>> Enviar para a Voalle (abre um protocolo lá)</label>
         <p class="dica">Desmarque para a demanda ficar <strong>só no sistema</strong>. Ao concluir, o sistema pergunta se você deseja integrar à Voalle. <strong>Sem solicitante</strong>, ela fica só no sistema até você definir quem pediu.</p>
-        <p class="dica" data-sol-aviso-setor hidden><span class="material-symbols-outlined">cloud_off</span><span>Este setor está <strong>sem abertura automática na Voalle</strong> (Cadastros &gt; Setores): a demanda fica só no sistema, e o envio à Voalle é manual.</span></p>
+        <p class="dica" data-sol-aviso-equipe hidden><span class="material-symbols-outlined">cloud_off</span><span>Esta equipe está <strong>sem abertura automática na Voalle</strong> (Administração &gt; Equipes): a demanda fica só no sistema, e o envio à Voalle é manual.</span></p>
       <% } %>
     </fieldset>
     <% } %>
@@ -56,11 +84,12 @@
       <textarea name="descricao" rows="8" placeholder="Explique o pedido com o máximo de detalhes: o que, onde, cliente/contrato envolvido, exemplos..." required><%= valores.descricao || '' %></textarea>
     </label>
     <%- include('partials/campo-imagens') %>
-    <p class="dica" data-so-modo="pedido" <%= atendimento ? 'hidden' : '' %>>A equipe escolhida define responsável, categoria e prazo. Você recebe tudo por e-mail.</p>
+    <p class="dica" data-so-modo="pedido" <%= atendimento ? 'hidden' : '' %>>A equipe escolhida define categoria e prazo (e o responsável, se você não encaminhou para alguém). Você recebe tudo por e-mail.</p>
     <p class="dica" data-so-modo="atendimento" <%= atendimento ? '' : 'hidden' %>>Você fica como responsável. Categoria, prioridade e prazo são definidos na triagem, na tela da demanda.</p>
     <button class="botao"><span class="material-symbols-outlined">send</span>Abrir demanda</button>
   </form>
 </section>
 <script src="/js/anexos.js"></script>
+<script src="/js/encaminhar.js"></script>
 <% if (daEquipe) { %><script src="/js/solicitante.js"></script><script src="/js/demanda-nova.js"></script><% } %>
 <%- include('partials/footer') %>

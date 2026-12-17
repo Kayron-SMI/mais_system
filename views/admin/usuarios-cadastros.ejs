@@ -1,0 +1,113 @@
+<%- include('../partials/header') %>
+<h1><span class="material-symbols-outlined">how_to_reg</span> Cadastros pendentes</h1>
+
+<section class="cartao">
+  <div class="cartao-cabecalho">
+    <h2>Aguardando aprovação <small class="contador"><%= pendentes.length %></small></h2>
+  </div>
+  <p class="dica">Pedidos feitos na tela <strong>Cadastrar</strong> do login. A pessoa escolheu o perfil e a equipe; em <strong>Analisar</strong> você confere, muda o que precisar e aprova (o usuário é criado com a senha que ela definiu) ou recusa. Nos dois casos ela recebe um e-mail.</p>
+  <% if (!pendentes.length) { %>
+    <p class="vazio">Nenhum pedido de cadastro aguardando.</p>
+  <% } else { %>
+  <div class="tabela-rolagem">
+  <table class="tabela">
+    <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil pedido</th><th>Equipe</th><th>Pedido em</th><th></th></tr></thead>
+    <tbody>
+    <% pendentes.forEach(function (p) { %>
+      <tr>
+        <td><%= p.nome %></td>
+        <td><%= p.email %></td>
+        <td><%= p.perfil_nome || '–' %></td>
+        <td><%= p.equipe_nome || '–' %></td>
+        <td><%= fmtDataHora(p.criado_em) %></td>
+        <td><button type="button" class="botao secundario pequeno" data-abrir-dialogo="dlg-cadastro-<%= p.id %>"><span class="material-symbols-outlined">fact_check</span>Analisar</button></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <% } %>
+</section>
+
+<% if (decididos.length) { %>
+<section class="cartao">
+  <div class="cartao-cabecalho"><h2>Últimas decisões</h2></div>
+  <div class="tabela-rolagem">
+  <table class="tabela">
+    <thead><tr><th>Nome</th><th>E-mail</th><th>Situação</th><th>Por</th><th>Quando</th><th>Motivo</th></tr></thead>
+    <tbody>
+    <% decididos.forEach(function (p) { %>
+      <tr>
+        <td><%= p.nome %></td>
+        <td><%= p.email %></td>
+        <td><% if (p.situacao === 'aprovado') { %><span class="selo-cadastro aprovado"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>Aprovado</span><% } else { %><span class="selo-cadastro recusado"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Recusado</span><% } %></td>
+        <td><%= p.decidido_por_nome || '–' %></td>
+        <td><%= fmtDataHora(p.decidido_em) %></td>
+        <td><%= p.motivo || '–' %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+<% } %>
+
+<% pendentes.forEach(function (p) {
+  const dlg = 'dlg-cadastro-' + p.id;
+  const perfilAtual = perfisAcesso.find(function (x) { return x.id === p.perfil_id; });
+%>
+<dialog class="dialogo dialogo-largo" id="<%= dlg %>" aria-labelledby="<%= dlg %>-titulo">
+  <div class="dialogo-corpo">
+    <h2 id="<%= dlg %>-titulo"><span class="material-symbols-outlined">how_to_reg</span>Pedido de <%= p.nome %></h2>
+    <p class="dica">Pedido em <%= fmtDataHora(p.criado_em) %>. Os campos vêm com o que a pessoa escolheu: mude o que precisar antes de aprovar.</p>
+    <form method="post" action="/admin/usuarios/cadastros/<%= p.id %>/aprovar" data-envio-fetch>
+      <%- include('../partials/csrf') %>
+      <div class="grade-form grade-dialogo">
+        <label>Nome <span class="obrigatorio">*</span>
+          <input name="nome" value="<%= p.nome %>" required>
+        </label>
+        <label>E-mail <span class="obrigatorio">*</span>
+          <input name="email" type="email" value="<%= p.email %>" required>
+        </label>
+        <label>CPF <span class="obrigatorio">*</span>
+          <input name="cpf" class="campo-cpf" value="<%= fmtCpf(p.cpf) %>" placeholder="000.000.000-00" inputmode="numeric" maxlength="14" pattern="\d{3}\.?\d{3}\.?\d{3}-?\d{2}" title="CPF com 11 dígitos" autocomplete="off" required>
+        </label>
+        <label>Perfil de acesso <span class="obrigatorio">*</span>
+          <select name="perfil_id" required data-perfil-acesso>
+            <% if (!perfilAtual) { %><option value="">Escolha…</option><% } %>
+            <% perfisAcesso.forEach(function (x) {
+                 const nomes = x.funcoes.map(function (f) { return FUNCOES[f].rotulo; }); %>
+              <option value="<%= x.id %>" <%= perfilAtual && perfilAtual.id === x.id ? 'selected' : '' %> data-atende="<%= x.funcoes.includes('atendimento') ? '1' : '' %>" data-funcoes="<%= nomes.length ? nomes.join(' · ') : 'Nenhuma função além de Notificações e Minha conta.' %>"><%= x.nome %></option>
+            <% }) %>
+          </select>
+        </label>
+        <%- include('_campo-equipes', { equipes: equipes, principal: p.equipe_id, outras: [] }) %>
+        <div class="resumo-perfil largura-total" aria-live="polite">
+          <span class="material-symbols-outlined">verified_user</span>
+          <span><strong>Funções deste perfil:</strong> <span data-resumo-texto><%= perfilAtual ? (perfilAtual.funcoes.map(function (f) { return FUNCOES[f].rotulo; }).join(' · ') || 'Nenhuma função além de Notificações e Minha conta.') : 'escolha um perfil.' %></span></span>
+        </div>
+      </div>
+      <div class="dialogo-acoes" data-acoes-form>
+        <button class="botao"><span class="material-symbols-outlined">how_to_reg</span>Aprovar e criar usuário</button>
+        <button type="button" class="botao-texto" data-fechar-dialogo>Cancelar</button>
+      </div>
+    </form>
+
+    <details class="recusar-cadastro">
+      <summary><span class="material-symbols-outlined" aria-hidden="true">person_off</span>Recusar o pedido</summary>
+      <form method="post" action="/admin/usuarios/cadastros/<%= p.id %>/recusar" data-confirmar="<%= 'Recusar o pedido de cadastro de ' + p.nome + '? A pessoa recebe um e-mail.' %>">
+        <%- include('../partials/csrf') %>
+        <label>Motivo (vai no e-mail para a pessoa; opcional)
+          <textarea name="motivo" rows="2" maxlength="500"></textarea>
+        </label>
+        <button class="botao perigo"><span class="material-symbols-outlined">person_off</span>Recusar pedido</button>
+      </form>
+    </details>
+  </div>
+</dialog>
+<% }) %>
+<script src="/js/cpf.js"></script>
+<%- include('_fonte-equipes', { equipes: equipes }) %>
+<script src="/js/seletor.js"></script>
+<script src="/js/cadastros.js"></script>
+<%- include('../partials/footer') %>
