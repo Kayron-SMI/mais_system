@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **17/12/2026** · Versão **1.45.0**
+> Última atualização: **17/12/2026** · Versão **1.45.1**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -146,7 +146,7 @@ O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um c
 Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma barra fina no topo.
 
 - **Topo:** a **equipe** do usuário (ex.: *Sistemas (T.I)*), o sino de notificações, o nome (abre *Minha conta*) e *Sair*.
-- **Menu lateral:** os itens abaixo (não há botão de abrir no menu: abrir um chamado fica em *Meus chamados*). Itens com **›** têm **submenus**, que abrem ao **passar o mouse** (depois de um instante, para não abrir sem querer) ou com o teclado (Tab). Clicar no item abre a tela principal dele.
+- **Menu lateral:** os itens abaixo (não há botão de abrir no menu: abrir um chamado fica em *Meus chamados*). Itens com **›** têm **submenus** (e um item do submenu com **›** abre um 2º nível ao lado, como *Administração › Usuários*), que abrem ao **passar o mouse** (depois de um instante, para não abrir sem querer) ou com o teclado (Tab). Clicar no item abre a tela principal dele.
 
 | Item | Quem vê | Submenus |
 |---|---|---|
@@ -155,7 +155,7 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 | **Organização pessoal** | Função *Organização pessoal* | – (fica logo abaixo de *Demandas*; quem não tem *Demandas* vê logo abaixo de *Meus chamados*) |
 | **Dashboards** | Função *Dashboards* | – (agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
 | **Formulários** | Função *Formulários* | – (as abas Perguntas, Respostas, Resumo e Configurações ficam dentro de cada formulário) |
-| **Administração** | Quem tem alguma função de Administração (só as áreas liberadas aparecem) | Usuários, **Lixeira de usuários**, **Perfis de acesso**, Equipes, Setores, Categorias, Tipos de andamento, **Servidor** (saúde e alertas; seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9) |
+| **Administração** | Quem tem alguma função de Administração (só as áreas liberadas aparecem) | **Usuários** (com um 2º nível, que abre ao lado ao passar o mouse: *Usuários* e *Lixeira de usuários*), **Perfis de acesso**, Equipes, Setores, Categorias, Tipos de andamento, **Servidor** (saúde e alertas; seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9) |
 | Notificações (com o nº de não lidas) | Todos | – |
 | Minha conta | Todos | – |
 
@@ -794,7 +794,7 @@ Telas de cadastro do menu **Administração**, em `/admin/...`. Cada tela exige 
 
   As funções **não** são marcadas por pessoa: vêm do perfil. Para liberar ou tirar uma função de alguém, troque o perfil dele ou edite o perfil (em *Perfis de acesso*). Campo obrigatório vazio em outra área abre a área dele. O CPF é formatado enquanto se digita (000.000.000-00). Se houver usuários ativos **sem CPF**, um aviso no topo lista quem são. Se algum dado não passar na validação (CPF inválido, e-mail ou CPF já cadastrados, equipe faltando, senha curta), nada é gravado e a mensagem aparece no modal, **sem apagar o que foi digitado**. *Cancelar* (ou Esc) descarta o que não foi salvo. O envio é feito por `fetch` (`data-envio-fetch` em [public/js/app.js](public/js/app.js); o servidor responde JSON quando recebe o cabeçalho `x-resposta: json`). Modais, painel lateral e filtros: [public/js/cadastros.js](public/js/cadastros.js) e [views/admin/_usuario-gaveta.ejs](views/admin/_usuario-gaveta.ejs).
 
-  **Excluir usuário** (área *Remover* do modal, menos na própria conta, com confirmação): o usuário vai para a **Lixeira de usuários**, tela própria no menu *Administração › Lixeira de usuários* (`/admin/usuarios/lixeira`, logo abaixo de *Usuários*; mesma função *Usuários*).
+  **Excluir usuário** (área *Remover* do modal, menos na própria conta, com confirmação): o usuário vai para a **Lixeira de usuários**, tela própria no menu *Administração › Usuários › Lixeira de usuários* (`/admin/usuarios/lixeira`; mesma função *Usuários*).
   - perde o acesso na hora (a sessão aberta cai na próxima ação) e some de todas as listas;
   - o **e-mail e o CPF ficam livres** para outro cadastro, e uma cópia fica guardada para a restauração;
   - as demandas em que ele era o **responsável** voltam para *Sem atendente*, com um apontamento interno registrando isso;
@@ -1477,6 +1477,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 17/12/2026 | 1.45.1 | Menu: *Lixeira de usuários* passou a ficar **dentro de Usuários**. Em *Administração*, passar o mouse em *Usuários* abre um 2º nível ao lado, com *Usuários* (lista) e *Lixeira de usuários*. Também abre com o teclado. No celular, os dois níveis aparecem abertos, um abaixo do outro. |
 | 17/12/2026 | 1.45.0 | **Lixeira de usuários em tela própria:** saiu do fim da tela *Usuários* e virou o submenu *Administração › Lixeira de usuários* (`/admin/usuarios/lixeira`, mesma função *Usuários*), com a lixeira e o registro dos excluídos definitivamente. Restaurar, excluir do histórico e remover registro voltam para essa tela. Tirado o texto de ajuda acima da lista de usuários. |
 | 17/12/2026 | 1.44.0 | **Usuários: filtros e painel lateral.** Busca (nome, e-mail ou CPF) e filtros somados por **setor**, **perfil de acesso**, **equipe** e **situação** (ativos, inativos, sem CPF), com o total "N de M" e *Limpar filtros*. Novo ícone de **olho** em cada linha: painel lateral só de leitura com os dados, o **ID na Voalle**, o perfil e as funções, e o botão **Editar**, que abre o modal. O ID da pessoa na Voalle também ganhou destaque na área *Dados* do modal de edição. |
 | 17/12/2026 | 1.43.0 | **Perfis de acesso** e **cadastro de usuários em modal**. As permissões passam a vir de **perfis de acesso** (conjuntos de funções), criados e editados em *Administração > Perfis de acesso* (novo submenu). As funções ficam agrupadas por área (*Atendimento*, *Ferramentas*, *Administração*), e cada área da Administração virou uma função separada. Assim, dá para tirar uma área de um administrador, por exemplo. Cada usuário recebe um perfil. A atualização cria **Solicitante**, **Atendente** e **Administrador** (todas as funções) a partir do perfil fixo de cada um, e as funções por usuário da 1.42.0 deixam de valer (o Administrador já inclui *Formulários*). A tela **Usuários** ficou enxuta (nome, e-mail, setor e busca), e criar ou editar é feito num **modal** com as áreas *Dados*, *Acesso*, *Senha* e *Remover*. Proteções: sempre sobra um usuário com *Usuários* e *Perfis de acesso*; ninguém tira o próprio acesso. *Minha conta* mostra o perfil e as funções. Novos: tabela `perfis_acesso`, `usuarios.perfil_id`, [src/services/perfis.js](src/services/perfis.js), [views/admin/perfis.ejs](views/admin/perfis.ejs), [public/js/cadastros.js](public/js/cadastros.js). |

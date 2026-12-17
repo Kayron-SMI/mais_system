@@ -182,6 +182,15 @@ body.com-menu { padding-left: var(--lateral-w); }
   transition: opacity var(--m-panel) var(--ease) 150ms, transform var(--m-panel) var(--ease) 150ms, visibility 0s linear 150ms; }
 .menu-grupo:focus-within > .submenu { transition-delay: 0s; }
 .menu-grupo.tem-sub:hover > .menu-link .seta { transform: translateX(3px); transition-duration: var(--m-in); }
+/* 2º nível do submenu (ex.: Administração > Usuários > Lixeira de usuários): abre ao lado do item */
+.sub-grupo { position: relative; }
+.sub-grupo > a .seta { margin-left: auto; font-size: 1.1rem; transition: transform var(--m-out) var(--ease); }
+.sub-grupo:hover > a .seta { transform: translateX(3px); transition-duration: var(--m-in); }
+.sub-grupo:hover > a { background: var(--hover); }
+.submenu.submenu-2 { top: calc(-1 * var(--s-2) - 1px); }
+.sub-grupo:hover > .submenu-2, .sub-grupo:focus-within > .submenu-2 { opacity: 1; visibility: visible; transform: none; pointer-events: auto;
+  transition: opacity var(--m-panel) var(--ease) 150ms, transform var(--m-panel) var(--ease) 150ms, visibility 0s linear 150ms; }
+.sub-grupo:focus-within > .submenu-2 { transition-delay: 0s; }
 .submenu-painel { min-width: 220px; padding: var(--s-2); background: var(--superficie); border: 1px solid var(--divisor); border-radius: var(--raio); box-shadow: var(--sombra-8); }
 .submenu-titulo { display: flex; flex-direction: column; padding: var(--s-1) var(--s-3) var(--s-2); font-weight: 500; font-size: .78rem; letter-spacing: .04em; text-transform: uppercase; color: var(--suave); }
 .submenu-titulo small { text-transform: none; letter-spacing: 0; font-size: .78rem; font-weight: 400; }
@@ -536,6 +545,9 @@ dialog.dialogo::backdrop { background: rgba(0, 0, 0, .5); }
   .submenu-painel { min-width: 0; padding: 0; border: 0; box-shadow: none; background: none; }
   .submenu-titulo { display: none; }
   html.menu-recolhido .menu-grupo:not(.tem-sub) .submenu { display: none; }
+  /* 2º nível: também aberto, logo abaixo do item */
+  .submenu.submenu-2, .sub-grupo:hover > .submenu-2, .sub-grupo:focus-within > .submenu-2 { position: static; opacity: 1; visibility: visible; transform: none; pointer-events: auto; padding: 0 0 0 var(--s-5); transition: none; }
+  .sub-grupo > a .seta { display: none; }
   .barra-topo { padding: 0 var(--s-3); }
   main { padding: var(--s-4) var(--s-3) var(--s-7); }
   .usuario-nome { display: none; }

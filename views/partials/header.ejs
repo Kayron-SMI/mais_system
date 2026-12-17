@@ -42,8 +42,11 @@
   }
   // Administração: só as áreas liberadas pelo perfil de acesso (helpers.AREAS_ADMIN)
   const subsAdmin = [
-    { href: '/admin/usuarios', icone: 'person', rotulo: 'Usuários', funcao: 'admin.usuarios' },
-    { href: '/admin/usuarios/lixeira', icone: 'person_remove', rotulo: 'Lixeira de usuários', funcao: 'admin.usuarios' },
+    // Usuários tem um 2º nível (abre ao passar o mouse): a lista e a lixeira
+    { href: '/admin/usuarios', icone: 'person', rotulo: 'Usuários', funcao: 'admin.usuarios', subs: [
+      { href: '/admin/usuarios', icone: 'group', rotulo: 'Usuários', ativo: caminho === '/admin/usuarios' },
+      { href: '/admin/usuarios/lixeira', icone: 'person_remove', rotulo: 'Lixeira de usuários', ativo: caminho.startsWith('/admin/usuarios/lixeira') },
+    ] },
     { href: '/admin/perfis', icone: 'badge', rotulo: 'Perfis de acesso', funcao: 'admin.perfis' },
     { href: '/admin/equipes', icone: 'groups', rotulo: 'Equipes', funcao: 'admin.equipes' },
     { href: '/admin/setores', icone: 'apartment', rotulo: 'Setores', funcao: 'admin.setores' },
@@ -53,8 +56,7 @@
     { href: '/admin/backup', icone: 'backup', rotulo: 'Backup', funcao: 'admin.backup' },
     { href: '/admin/manutencao', icone: 'build', rotulo: 'Manutenção', funcao: 'admin.manutencao' },
   ].filter(function (s) { return temFuncao(usuario, s.funcao); })
-   // Usuários não fica marcado na Lixeira de usuários (/admin/usuarios/lixeira)
-   .map(function (s) { return Object.assign({}, s, { ativo: caminho.startsWith(s.href) && !(s.href === '/admin/usuarios' && caminho.startsWith('/admin/usuarios/lixeira')) }); });
+   .map(function (s) { return Object.assign({}, s, { ativo: caminho.startsWith(s.href) }); });
   if (subsAdmin.length) {
     itens.push({ href: subsAdmin[0].href, icone: 'admin_panel_settings', rotulo: 'Administração', ativo: caminho.startsWith('/admin'), subs: subsAdmin });
   }
@@ -83,7 +85,20 @@
           <div class="submenu-painel">
             <div class="submenu-titulo"><%= it.rotulo %><% if (it.dica) { %><small><%= it.dica %></small><% } %></div>
             <% (it.subs || []).forEach(function (s) { %>
+              <% if (s.subs) { /* 2º nível: abre ao lado, ao passar o mouse ou com o foco */ %>
+              <div class="sub-grupo <%= s.ativo ? 'ativo' : '' %>">
+                <a href="<%= s.href %>" class="<%= s.ativo ? 'ativo' : '' %>"><span class="material-symbols-outlined"><%= s.icone %></span><%= s.rotulo %><span class="material-symbols-outlined seta">chevron_right</span></a>
+                <div class="submenu submenu-2" role="group" aria-label="<%= s.rotulo %>">
+                  <div class="submenu-painel">
+                    <% s.subs.forEach(function (s2) { %>
+                      <a href="<%= s2.href %>" class="<%= s2.ativo ? 'ativo' : '' %>" <%- s2.ativo ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined"><%= s2.icone %></span><%= s2.rotulo %></a>
+                    <% }) %>
+                  </div>
+                </div>
+              </div>
+              <% } else { %>
               <a href="<%= s.href %>" class="<%= s.ativo ? 'ativo' : '' %>" <%- s.ativo ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined"><%= s.icone %></span><%= s.rotulo %></a>
+              <% } %>
             <% }) %>
             <% if (!it.subs) { %><a href="<%= it.href %>" class="so-recolhido"><span class="material-symbols-outlined"><%= it.icone %></span>Abrir</a><% } %>
           </div>

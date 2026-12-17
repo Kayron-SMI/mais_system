@@ -217,7 +217,7 @@ router.post('/usuarios/:id/excluir', async (req, res) => {
   }
 
   if (!resultado) return voltar(req, res, '/admin/usuarios', 'erro', 'Usuário não encontrado.');
-  let msg = `Usuário ${resultado.u.nome} movido para a lixeira: perdeu o acesso, e o e-mail e o CPF ficaram livres. Dá para restaurar em Administração › Lixeira de usuários.`;
+  let msg = `Usuário ${resultado.u.nome} movido para a lixeira: perdeu o acesso, e o e-mail e o CPF ficaram livres. Dá para restaurar em Administração › Usuários › Lixeira de usuários.`;
   if (resultado.emAberto) msg += ` ${resultado.emAberto} demanda(s) em aberto voltaram para "Sem atendente".`;
   voltar(req, res, '/admin/usuarios', 'ok', msg);
 });
