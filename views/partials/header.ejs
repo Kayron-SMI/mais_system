@@ -18,9 +18,11 @@
 <% if (usuario) {
   const daEquipe = ehEquipe(usuario);
   // Itens do menu lateral. subs = submenus (abrem ao passar o mouse)
-  const itens = [
-    { href: '/demandas/minhas', icone: 'support_agent', rotulo: 'Meus chamados', ativo: caminho === '/demandas/minhas' || caminho === '/demandas/nova' },
-  ];
+  const itens = [];
+  // Meus chamados (abrir e acompanhar os próprios): função "Abrir chamados"
+  if (temFuncao(usuario, 'chamados')) {
+    itens.push({ href: '/demandas/minhas', icone: 'support_agent', rotulo: 'Meus chamados', ativo: caminho === '/demandas/minhas' || caminho === '/demandas/nova' });
+  }
   if (daEquipe) {
     itens.push({ href: '/painel', icone: 'inbox', rotulo: 'Demandas', dica: usuario.equipe_nome,
       ativo: caminho === '/painel' || caminho.startsWith('/painel/kanban') || caminho.startsWith('/painel/excluidas'),
@@ -29,6 +31,20 @@
         { href: '/painel/kanban', icone: 'view_kanban', rotulo: 'Kanban', ativo: caminho.startsWith('/painel/kanban') },
         { href: '/painel/excluidas', icone: 'delete', rotulo: 'Excluídas', ativo: caminho.startsWith('/painel/excluidas') },
       ] });
+  }
+  // Todas as demandas (de todas as equipes): função "Ver todas as demandas"; com "Dashboards de todas as equipes",
+  // vira submenu com a lista e os dashboards
+  if (temFuncao(usuario, 'demandas.ver_todas')) {
+    const todasAtivo = caminho.startsWith('/demandas/todas');
+    if (temFuncao(usuario, 'dashboards.todas')) {
+      itens.push({ href: '/demandas/todas', icone: 'travel_explore', rotulo: 'Todas as demandas', dica: 'Todas as equipes', ativo: todasAtivo,
+        subs: [
+          { href: '/demandas/todas', icone: 'view_list', rotulo: 'Lista de todas', ativo: caminho === '/demandas/todas' },
+          { href: '/demandas/todas/dashboards', icone: 'monitoring', rotulo: 'Dashboards', ativo: caminho.startsWith('/demandas/todas/dashboards') },
+        ] });
+    } else {
+      itens.push({ href: '/demandas/todas', icone: 'travel_explore', rotulo: 'Todas as demandas', ativo: todasAtivo });
+    }
   }
   // Organização pessoal: logo abaixo de Demandas (quem não é de equipe: logo abaixo de Meus chamados)
   if (temFuncao(usuario, 'organizacao')) {

@@ -4,6 +4,9 @@
   const num = function (v) { return Number(v || 0).toLocaleString('pt-BR'); };
   const dias = function (v) { return v === null ? '–' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }); };
   const LEG_PRAZO = [{ classe: 'ok', nome: 'No prazo' }, { classe: 'atraso', nome: 'Atrasadas' }, { classe: 'neutro', nome: 'Sem prazo' }];
+  // todas = Dashboards de todas as equipes (área Acompanhamento): a equipe vira filtro; urlBase = endereço desta tela
+  const todasEquipes = !!locals.todas;
+  const urlBase = locals.urlBase || '/painel/dashboards';
 %>
 <h1><span class="material-symbols-outlined">monitoring</span> <%= titulo %></h1>
 
@@ -13,7 +16,8 @@
     : ((tipos.find(function (t) { return String(t.id) === String(F.status); }) || {}).nome || 'Todos');
   const nomeAtendente = F.responsavel === 'todos' ? 'Todos' : F.responsavel === 'sem' ? 'Sem atendente'
     : ((atendentes.find(function (a) { return String(a.id) === String(F.responsavel); }) || {}).nome || 'Todos');
-  const filtrado = F.status !== 'todos' || F.entrega !== 'todas' || F.responsavel !== 'todos';
+  const filtrado = F.status !== 'todos' || F.entrega !== 'todas' || F.responsavel !== 'todos' || !!F.equipe;
+  const nomeEquipe = F.equipe ? ((equipes.find(function (e) { return e.id === F.equipe; }) || {}).nome || 'Todas') : 'Todas';
 %>
 <form class="filtros dash-filtros" method="get" data-personalizado="<%= F.personalizado ? '1' : '0' %>">
   <fieldset class="segmentado" aria-label="Agrupar por">
@@ -23,6 +27,14 @@
   </fieldset>
   <label>De <input type="date" name="de" value="<%= F.de %>"></label>
   <label>Até <input type="date" name="ate" value="<%= F.ate %>"></label>
+  <% if (todasEquipes) { %>
+  <label>Equipe
+    <select name="equipe" data-enviar-ao-mudar>
+      <option value="">Todas as equipes</option>
+      <% equipes.forEach(function (e) { %><option value="<%= e.id %>" <%= F.equipe === e.id ? 'selected' : '' %>><%= e.nome %></option><% }) %>
+    </select>
+  </label>
+  <% } %>
   <label>Status
     <select name="status">
       <option value="todos" <%= F.status === 'todos' ? 'selected' : '' %>>Todos</option>
@@ -40,7 +52,7 @@
       <option value="todos" <%= F.responsavel === 'todos' ? 'selected' : '' %>>Todos</option>
       <option value="sem" <%= F.responsavel === 'sem' ? 'selected' : '' %>>Sem atendente</option>
       <% atendentes.forEach(function (a) { %>
-        <option value="<%= a.id %>" <%= String(F.responsavel) === String(a.id) ? 'selected' : '' %>><%= a.nome %></option>
+        <option value="<%= a.id %>" <%= String(F.responsavel) === String(a.id) ? 'selected' : '' %>><%= a.nome %><%= todasEquipes && !F.equipe && a.equipe_nome ? ' (' + a.equipe_nome + ')' : '' %></option>
       <% }) %>
     </select>
   </label>
@@ -53,7 +65,7 @@
   </label>
   <div class="grupo-botoes">
     <button class="botao"><span class="material-symbols-outlined">filter_alt</span>Filtrar</button>
-    <% if (F.personalizado || filtrado) { %><a class="botao secundario" href="/painel/dashboards?agrupamento=<%= F.agrupamento %>">Limpar filtros</a><% } %>
+    <% if (F.personalizado || filtrado) { %><a class="botao secundario" href="<%= urlBase %>?agrupamento=<%= F.agrupamento %>">Limpar filtros</a><% } %>
   </div>
 </form>
 <% F.avisos.forEach(function (a) { %>
@@ -62,8 +74,9 @@
 <p class="dica dash-resumo">
   <span class="material-symbols-outlined">info</span>
   <span><strong><%= fmtData(F.de) %> a <%= fmtData(F.ate) %></strong><%= F.personalizado ? '' : ' (' + agrupamentos[F.agrupamento].padrao + ')' %>
+  <% if (todasEquipes) { %> · Equipe: <strong><%= nomeEquipe %></strong><% } %>
   · Status: <strong><%= nomeStatus %></strong> · Entrega: <strong><%= entregas[F.entrega] %></strong> · Atendente: <strong><%= nomeAtendente %></strong>.
-  Abertas contam pela data de abertura; entregues, pela data de conclusão. Só demandas da sua equipe.</span>
+  Abertas contam pela data de abertura; entregues, pela data de conclusão. <%= todasEquipes ? (F.equipe ? 'Só demandas desta equipe.' : 'Demandas de todas as equipes.') : 'Só demandas da sua equipe.' %></span>
 </p>
 
 <section class="indicadores" aria-label="Indicadores">

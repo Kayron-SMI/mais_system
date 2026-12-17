@@ -1,4 +1,5 @@
-<%# Tabela de demandas. Variáveis: demandas, mostrarSolicitante %>
+<%# Tabela de demandas. Variáveis: demandas, mostrarSolicitante; mostrarEquipe (opcional: com mostrarSolicitante, mostra também a equipe – tela Todas as demandas) %>
+<% const colunaEquipe = !mostrarSolicitante || !!locals.mostrarEquipe; %>
 <% if (!demandas.length) { %>
   <p class="vazio">Nenhuma demanda encontrada.</p>
 <% } else { %>
@@ -8,7 +9,7 @@
     <tr>
       <th>#</th>
       <th>Título</th>
-      <% if (!mostrarSolicitante) { %><th>Equipe</th><% } %>
+      <% if (colunaEquipe) { %><th>Equipe</th><% } %>
       <% if (mostrarSolicitante) { %><th>Solicitante</th><th>Prioridade</th><% } %>
       <th>Status</th>
       <th>Responsável</th>
@@ -21,7 +22,7 @@
     <tr class="<%= vencido ? 'vencida' : (sit === 'hoje' || sit === 'proximo') ? 'prazo-alerta' : '' %> <%= d.encerrada ? 'encerrada' : '' %>">
       <td><a href="/demandas/<%= d.id %>">#<%= d.id %></a></td>
       <td><a href="/demandas/<%= d.id %>"><%= d.titulo %></a></td>
-      <% if (!mostrarSolicitante) { %><td><%= d.equipe_nome %></td><% } %>
+      <% if (colunaEquipe) { %><td><%= d.equipe_nome %></td><% } %>
       <% if (mostrarSolicitante) { %>
         <td><%= d.solicitante_nome %><% if (d.solicitante_setor) { %><small> – <%= d.solicitante_setor %></small><% } %></td>
         <td><span class="prio <%= pr.classe %>"><%= pr.nome %></span></td>

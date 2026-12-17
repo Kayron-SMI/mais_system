@@ -41,6 +41,17 @@ function podeAtender(usuario, demanda) {
   return ehEquipe(usuario) && !!demanda && usuario.equipe_id === demanda.equipe_id;
 }
 
+// Acompanha a demanda sem ser da equipe: função "Ver todas as demandas" (vê e comenta em qualquer equipe)
+function podeAcompanhar(usuario, demanda) {
+  return !!demanda && temFuncao(usuario, 'demandas.ver_todas');
+}
+
+// Vê (e registra) os eventos internos (apontamentos): a equipe da demanda, ou quem acompanha com a função
+// "Ver e registrar apontamentos internos"
+function veInternos(usuario, demanda) {
+  return podeAtender(usuario, demanda) || (podeAcompanhar(usuario, demanda) && temFuncao(usuario, 'demandas.apontamentos'));
+}
+
 // CPF: só dígitos e com dígitos verificadores válidos
 function cpfValido(valor) {
   const c = String(valor || '').replace(/\D/g, '');
@@ -141,10 +152,17 @@ function texto(valor) {
 // requer: só vale junto com outra função (ex.: Dashboards precisa de Atender demandas).
 const GRUPOS_FUNCOES = [
   { chave: 'atendimento', rotulo: 'Atendimento', icone: 'inbox', funcoes: [
+    { chave: 'chamados', rotulo: 'Abrir chamados', icone: 'add_comment', descricao: 'Tela Meus chamados: abrir chamados para as equipes (e registrar atendimentos) e acompanhar os próprios. Desmarcado, Meus chamados some do menu.' },
     { chave: 'atendimento', rotulo: 'Atender demandas da equipe', icone: 'support_agent', descricao: 'Lista, Kanban, triagem, andamentos e Voalle. O usuário precisa ter uma equipe.' },
     { chave: 'dashboards', rotulo: 'Dashboards', icone: 'monitoring', descricao: 'Gráficos e indicadores da equipe.', requer: 'atendimento' },
     { chave: 'demandas.editar', rotulo: 'Editar título e descrição', icone: 'edit_note', descricao: 'Enquanto a demanda não foi para a Voalle.', requer: 'atendimento' },
     { chave: 'demandas.excluir', rotulo: 'Excluir demandas e cuidar da lixeira', icone: 'delete', descricao: 'Excluir, restaurar e apagar de vez as demandas da equipe.', requer: 'atendimento' },
+  ] },
+  // Acompanhamento: ver as demandas de TODAS as equipes (exceção à separação entre equipes), sem atender
+  { chave: 'acompanhamento', rotulo: 'Acompanhamento', icone: 'travel_explore', funcoes: [
+    { chave: 'demandas.ver_todas', rotulo: 'Ver todas as demandas', icone: 'visibility', descricao: 'Vê as demandas de todas as equipes (tela Todas as demandas) e comenta nelas. Não faz triagem, andamentos nem envio à Voalle.' },
+    { chave: 'demandas.apontamentos', rotulo: 'Ver e registrar apontamentos internos', icone: 'sticky_note_2', descricao: 'Nas demandas de todas as equipes. Desmarcado, só a equipe que atende vê os apontamentos.', requer: 'demandas.ver_todas' },
+    { chave: 'dashboards.todas', rotulo: 'Dashboards de todas as equipes', icone: 'monitoring', descricao: 'Os mesmos gráficos e indicadores dos Dashboards, juntando todas as equipes, com filtro por equipe e por atendente.', requer: 'demandas.ver_todas' },
   ] },
   { chave: 'ferramentas', rotulo: 'Ferramentas', icone: 'construction', funcoes: [
     { chave: 'organizacao', rotulo: 'Organização pessoal', icone: 'dashboard_customize', descricao: 'Quadro pessoal de tarefas (privado de cada um).' },
@@ -183,6 +201,16 @@ function areaAdminInicial(usuario) {
   const a = AREAS_ADMIN.find(([, f]) => temFuncao(usuario, f));
   return a ? `/admin/${a[0]}` : null;
 }
+// Primeira tela depois de entrar (endereço "/"): a da equipe, Meus chamados ou a primeira tela liberada pelo perfil
+function telaInicial(usuario) {
+  if (ehEquipe(usuario)) return '/painel';
+  if (temFuncao(usuario, 'chamados')) return '/demandas/minhas';
+  if (temFuncao(usuario, 'demandas.ver_todas')) return '/demandas/todas';
+  if (temFuncao(usuario, 'organizacao')) return '/organizacao';
+  if (temFuncao(usuario, 'formularios')) return '/formularios';
+  return areaAdminInicial(usuario) || '/notificacoes';
+}
+
 // Coluna antiga usuarios.perfil (solicitante/atendente/admin): continua preenchida a partir das funções do perfil
 // de acesso, só para compatibilidade (backups antigos, registros da lixeira). Nenhuma permissão usa essa coluna.
 function perfilLegado(funcoes) {
@@ -199,6 +227,6 @@ function sqlTemFuncao(chave, alias = 'usuarios') {
 const VERSAO_SISTEMA = require('../package.json').version;
 
 module.exports = {
-  VERSAO_SISTEMA, GRUPOS_FUNCOES, FUNCOES, temFuncao, normalizarFuncoes, AREAS_ADMIN, areaAdminInicial, perfilLegado, sqlTemFuncao, PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
-  ehEquipe, podeAtender, cpfValido, fmtCpf, fmtData, fmtDataHora, hoje, prazoVencido, triagemFeita, inteiro, texto,
+  VERSAO_SISTEMA, GRUPOS_FUNCOES, FUNCOES, temFuncao, normalizarFuncoes, AREAS_ADMIN, areaAdminInicial, telaInicial, perfilLegado, sqlTemFuncao, PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
+  ehEquipe, podeAtender, podeAcompanhar, veInternos, cpfValido, fmtCpf, fmtData, fmtDataHora, hoje, prazoVencido, triagemFeita, inteiro, texto,
 };

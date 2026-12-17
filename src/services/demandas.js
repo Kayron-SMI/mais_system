@@ -71,12 +71,13 @@ function sqlPeriodo(periodo, p) {
   return w;
 }
 
-async function listarDemandas({ equipeId = null, solicitanteId = null, responsavel = 'todos', status = 'abertas', q = '', periodo = null } = {}) {
+// todas: true = de todas as equipes (só para quem tem a função "Ver todas as demandas"; equipeId vira filtro opcional)
+async function listarDemandas({ equipeId = null, solicitanteId = null, todas = false, responsavel = 'todos', status = 'abertas', q = '', periodo = null } = {}) {
   const where = [];
   const params = [];
   const p = (v) => { params.push(v); return `$${params.length}`; };
 
-  if (!equipeId && !solicitanteId) throw new Error('listarDemandas exige equipeId ou solicitanteId');
+  if (!equipeId && !solicitanteId && !todas) throw new Error('listarDemandas exige equipeId, solicitanteId ou todas');
   where.push('d.excluida_em IS NULL'); // lixeira não aparece nas listas
   if (equipeId) where.push(`d.equipe_id = ${p(equipeId)}`);
   if (solicitanteId) where.push(`d.solicitante_id = ${p(solicitanteId)} AND NOT d.sem_solicitante`); // sem solicitante não é "minha"

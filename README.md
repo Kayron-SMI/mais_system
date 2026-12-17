@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **17/12/2026** · Versão **1.48.0**
+> Última atualização: **17/12/2026** · Versão **1.51.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -80,22 +80,27 @@ Comentários podem ser trocados a qualquer momento pelos dois lados, e cada come
 - Cada **equipe de atendimento** (Sistemas (T.I), Marketing...) tem **fila, painel e e-mails próprios**.
 - Ao abrir uma demanda, **qualquer usuário** escolhe para qual equipe ela vai. A demanda entra **só** no painel dessa equipe.
 - **Uma equipe não vê as demandas da outra.** Isso vale também para quem tem todas as funções: o administrador da equipe Sistemas **não vê** as demandas do Marketing (nem pelo painel, nem pelo link direto).
+- **Única exceção: a função *Ver todas as demandas*** (área *Acompanhamento*, seção 2.2), dada pelo perfil de acesso. Quem a tem **vê e comenta** as demandas de **todas** as equipes (tela *Todas as demandas*), mas **não atende**: triagem, assumir, andamentos, reabrir, excluir e Voalle continuam só com a equipe da demanda. Apontamentos internos, só com a função *Ver e registrar apontamentos internos*.
 - Atendentes e administradores pertencem a **uma** equipe. Solicitantes não pertencem a nenhuma.
 - As equipes são cadastradas pelo admin em *Administração > Equipes*.
 
 ### 2.2 Perfis de acesso e funções
 O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um conjunto de **funções**. Os perfis são criados e editados em *Administração > Perfis de acesso* (seção 8), e cada usuário recebe um perfil no cadastro (*Administração > Usuários*). Quem está num perfil usa **só** as funções dele. Mudar as funções de um perfil vale na hora para todos os usuários dele.
 
-**Todos, em qualquer perfil:** entrar, *Minha conta* (trocar a senha), abrir chamado para **qualquer** equipe, *Meus chamados* (ver e comentar os próprios), ver o protocolo Voalle e *Notificações*.
+**Todos, em qualquer perfil:** entrar, *Minha conta* (trocar a senha), *Notificações* e abrir (pelo link ou pela notificação) as demandas em que a pessoa é o solicitante, para ver e comentar. Abrir chamado e a tela *Meus chamados* dependem da função **Abrir chamados**.
 
 **Funções** (catálogo `GRUPOS_FUNCOES` em [src/helpers.js](src/helpers.js)), agrupadas por área:
 
 | Área | Função | O que libera |
 |---|---|---|
+| Atendimento | **Abrir chamados** | Tela *Meus chamados* (no menu) com o botão *Abrir chamado*: abrir chamados para **qualquer** equipe e acompanhar os próprios. Também é por ela que a equipe **registra um atendimento**. Desmarcada, *Meus chamados* some do menu e `/demandas/minhas`, `/demandas/nova` e o envio respondem *Acesso negado* (a pessoa ainda abre, pelo link ou pela notificação, uma demanda em que já é solicitante). Na atualização para a 1.50.0, entrou em **todos** os perfis que já existiam. |
 | Atendimento | **Atender demandas da equipe** | *Demandas* da equipe (lista, Kanban, Excluídas para consulta), detalhe, comentário, apontamento interno, triagem, assumir, andamento, reabrir, Voalle e registrar atendimento próprio. **O usuário precisa de uma equipe.** Também define quem recebe os avisos da equipe (nova demanda, prazos). |
 | Atendimento | **Dashboards** | Gráficos da equipe. Precisa de *Atender demandas*. |
 | Atendimento | **Editar título e descrição** | Na própria equipe, antes de ir para a Voalle. Precisa de *Atender demandas*. |
 | Atendimento | **Excluir demandas e cuidar da lixeira** | Excluir (com motivo e confirmação), restaurar, excluir definitivamente e remover registros. Precisa de *Atender demandas*. |
+| Acompanhamento | **Ver todas as demandas** | Tela *Todas as demandas* (`/demandas/todas`): as demandas de **todas as equipes**, com filtro de equipe, situação e busca. Abre qualquer demanda e **comenta** (o comentário avisa o solicitante e a equipe, por notificação e e-mail, e vira relato na Voalle como qualquer comentário). **Não atende** (triagem, assumir, andamentos, reabrir, excluir, Voalle). Não precisa ter equipe. Sem a função abaixo, **não vê** os apontamentos internos. |
+| Acompanhamento | **Ver e registrar apontamentos internos** | Nas demandas que vê por *Ver todas as demandas*: vê os apontamentos e eventos internos (e as imagens deles) e registra apontamentos pelo botão *Apontamento interno* no cartão *Acompanhamento*. Desmarcada, só a equipe que atende vê. Precisa de *Ver todas as demandas*. |
+| Acompanhamento | **Dashboards de todas as equipes** | Tela *Todas as demandas > Dashboards* (`/demandas/todas/dashboards`): os mesmos dashboards da equipe (seção 3.4), mas com as demandas de **todas as equipes** e o filtro **Equipe**. Precisa de *Ver todas as demandas*. |
 | Ferramentas | **Organização pessoal** | Quadro pessoal privado (seção 3.5). |
 | Ferramentas | **Formulários** | Seção 3.10. |
 | Administração | **Usuários** | Cadastro de usuários de **todas** as equipes, senhas, perfil de cada um e lixeira de usuários. |
@@ -109,8 +114,8 @@ O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um c
 
 | Perfil | Funções |
 |---|---|
-| **Solicitante** | Organização pessoal |
-| **Atendente** | Atender demandas, Dashboards e Organização pessoal |
+| **Solicitante** | Abrir chamados e Organização pessoal |
+| **Atendente** | Abrir chamados, Atender demandas, Dashboards e Organização pessoal |
 | **Administrador** | Todas |
 
 - **Nenhum perfil vê demandas de outra equipe**, nem com todas as funções: o atendimento é sempre da equipe do usuário.
@@ -127,10 +132,12 @@ O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um c
 
 | Tela | Endereço | Quem usa | O que faz |
 |---|---|---|---|
-| **Login** | `/login` | Todos | E-mail e senha. Depois de entrar, quem atende demandas (função *Atender demandas*, com equipe) vai para *Demandas* (lista da equipe), e os demais vão para Meus chamados. |
+| **Login** | `/login` | Todos | E-mail e senha. Depois de entrar, quem atende demandas (função *Atender demandas*, com equipe) vai para *Demandas* (lista da equipe); quem tem *Abrir chamados*, para Meus chamados; os demais, para a primeira tela liberada pelo perfil (Todas as demandas, Organização pessoal, Formulários, Administração ou, sem nenhuma, Notificações). |
 | **Minha conta** | `/conta` | Todos | Mostra nome, e-mail, setor, **perfil de acesso** e as funções dele, e permite trocar a senha (mínimo de 8 caracteres). O **tema** (Claro, Escuro ou Automático) fica no ícone de sol/lua da barra superior, em todas as telas. |
-| **Abrir chamado** | `/demandas/nova` | Todos (pelo botão **Abrir chamado** em *Meus chamados*) | Quem pede **abre um chamado**; a equipe que recebe trata como **demanda**. Escolher a **equipe** (Sistemas (T.I), Marketing...) e informar **título** (até 200 caracteres) e **descrição**, com **imagens** opcionais (seção 5.2). Prazo, categoria e responsável são definidos pela equipe. Quem atende demandas também pode **registrar um atendimento próprio**: informam o **solicitante** (cadastrado ou de fora) e o **setor**, ficam como responsáveis e escolhem se vai para a Voalle (seção 4.1). |
-| **Meus chamados** | `/demandas/minhas` | Todos | Tem o botão **Abrir chamado** (o único lugar para abrir). Lista os chamados do usuário, de todas as equipes, com equipe, status, responsável, prazo e protocolo Voalle. Filtros: todas, em aberto, encerradas e busca. |
+| **Abrir chamado** | `/demandas/nova` | Função *Abrir chamados* (pelo botão **Abrir chamado** em *Meus chamados*) | Quem pede **abre um chamado**; a equipe que recebe trata como **demanda**. Escolher a **equipe** (Sistemas (T.I), Marketing...) e informar **título** (até 200 caracteres) e **descrição**, com **imagens** opcionais (seção 5.2). Prazo, categoria e responsável são definidos pela equipe. Quem atende demandas também pode **registrar um atendimento próprio**: informam o **solicitante** (cadastrado ou de fora) e o **setor**, ficam como responsáveis e escolhem se vai para a Voalle (seção 4.1). |
+| **Todas as demandas** | `/demandas/todas` | Função *Ver todas as demandas* | Demandas de **todas as equipes**: filtros por equipe, situação (*Em aberto*, padrão; *Vencidas*, *Encerradas*, *Todas*) e busca (título, nº, solicitante, protocolo); até 500 por vez. A demanda abre com o cartão **Acompanhamento** no lugar de *Ações*: comentar e, com a função de apontamentos, *Apontamento interno*. |
+| **Dashboards de todas as equipes** | `/demandas/todas/dashboards` | Função *Dashboards de todas as equipes* | Os dashboards da seção 3.4 com as demandas de todas as equipes, filtráveis por **equipe**, atendente, status, situação de entrega e período. |
+| **Meus chamados** | `/demandas/minhas` | Função *Abrir chamados* | Tem o botão **Abrir chamado** (o único lugar para abrir). Lista os chamados do usuário, de todas as equipes, com equipe, status, responsável, prazo e protocolo Voalle. Filtros: todas, em aberto, encerradas e busca. |
 | **Demandas – equipe** (lista) | `/painel` | Função *Atender demandas* | **Só as demandas da equipe do usuário.** Filtros: **responsável** (todos, *Sem atendente*, cada membro da equipe), **status** (em aberto, prazo vencido, encerradas, todas ou um andamento específico) e **busca** (título, descrição, solicitante, nº `#123` ou protocolo), mais o **filtro por período** (botão **Período**, que abre um modal): **abertura**, **conclusão** e **prazo**, cada um com *De* e *Até* e um atalho (*Hoje*, *Últimos 7 dias*, *Últimos 30 dias*, *Este mês*, *Mês passado*, *Este ano*). Os períodos se somam; *Até* vazio = "a partir de"; datas invertidas são corrigidas e datas inválidas, ignoradas. As datas valem no fuso de São Paulo. O botão mostra quantos períodos estão ativos, e um resumo aparece acima da lista com **Limpar período** (mantém os outros filtros). Fechar o modal pelo X, Esc ou clique fora descarta o que não foi aplicado. Código: `lerPeriodo()` em [src/services/demandas.js](src/services/demandas.js) e [views/partials/filtro-periodo.ejs](views/partials/filtro-periodo.ejs). Com **Conclusão** preenchida, o status *Em aberto* (padrão) vira *Todas*, porque só as concluídas têm data de conclusão. Prazo vencido aparece em **vermelho** com o selo *Vencido*; prazo vencendo hoje ou nos próximos dias (`PRAZO_AVISO_DIAS`) aparece com a borda **laranja** e *Vence hoje* / *Vence em N dia(s)*. A coluna **Prioridade** mostra o nome e a cor (seção 3.2). Ordem: abertas primeiro, depois pelo prazo mais próximo. |
 | **Meu Kanban** | `/painel/kanban` | Função *Atender demandas* | Quadro **individual**: só as demandas em que o usuário é o **responsável**, em 3 colunas: **Não iniciadas**, **Em andamento** e **Finalizadas** (seção 3.3). Tem o mesmo **filtro por período** da lista. |
 | **Dashboards** | `/painel/dashboards` | Função *Dashboards* | Métricas de entrega da equipe, com filtros de período, status, situação de entrega e atendente e gráficos de tendência (seção 3.4). |
@@ -150,8 +157,9 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 
 | Item | Quem vê | Submenus |
 |---|---|---|
-| Meus chamados | Todos | – (o botão *Abrir chamado* fica dentro da tela) |
+| Meus chamados | Função *Abrir chamados* | – (o botão *Abrir chamado* fica dentro da tela) |
 | **Demandas** | Função *Atender demandas* (com equipe) | Lista da equipe, **Kanban**, Excluídas |
+| **Todas as demandas** | Função *Ver todas as demandas* | Sem *Dashboards de todas as equipes*: item único (filtros dentro da tela). Com ela: submenu **Lista de todas** e **Dashboards** |
 | **Organização pessoal** | Função *Organização pessoal* | – (fica logo abaixo de *Demandas*; quem não tem *Demandas* vê logo abaixo de *Meus chamados*) |
 | **Dashboards** | Função *Dashboards* | – (agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
 | **Formulários** | Função *Formulários* | – (as abas Perguntas, Respostas, Resumo e Configurações ficam dentro de cada formulário) |
@@ -208,6 +216,8 @@ Endereço: `/painel/kanban` (menu *Demandas › Kanban*). O Kanban é **individu
 
 ### 3.4 Dashboards
 Endereço: `/painel/dashboards` (menu *Dashboards*). Só as demandas **da equipe do usuário**, fora da lixeira. Código: [src/services/dashboards.js](src/services/dashboards.js) (métricas) e [src/services/graficos.js](src/services/graficos.js) (gráficos em SVG, sem biblioteca externa).
+
+**Todas as equipes:** com a função *Dashboards de todas as equipes* (área *Acompanhamento*), o endereço `/demandas/todas/dashboards` (menu *Todas as demandas > Dashboards*) mostra a mesma tela com as demandas de **todas as equipes**. Ela ganha o filtro **Equipe** (Todas ou uma equipe; trocar já atualiza a tela) e, sem equipe escolhida, a quebra **Por equipe**; na lista de atendentes, cada nome traz a equipe entre parênteses. Com uma equipe escolhida, os números são os mesmos do dashboard daquela equipe. Código: `metricas(null, filtros, { todas: true })`.
 
 - **Filtros** (numa linha acima dos gráficos; valem para indicadores, gráficos, quebras e lista):
   - **Agrupamento:** **Semanal**, **Mensal** (padrão) ou **Anual**. Trocar o agrupamento já atualiza a tela; sem datas escolhidas, usa o período padrão dele (últimas 12 semanas, últimos 12 meses ou últimos 5 anos).
@@ -527,7 +537,7 @@ Uma demanda está **vencida** quando tem prazo, **não está encerrada** e o pra
 ## 5. Histórico, imagens e notificações
 
 ### 5.1 Histórico, comentários e apontamentos
-Toda ação vira um **evento** com autor, data e hora (tabela `eventos`). Eventos internos aparecem com fundo verde-azulado e o selo **Só equipe**.
+Toda ação vira um **evento** com autor, data e hora (tabela `eventos`). Eventos internos aparecem com fundo verde-azulado e o selo **Interno** (o solicitante não vê). Veem os eventos internos: a equipe da demanda e quem tem *Ver todas as demandas* **com** *Ver e registrar apontamentos internos*.
 
 | Evento | Quando | Visível ao solicitante? |
 |---|---|:-:|
@@ -1299,13 +1309,15 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | GET | `/conta` · POST `/conta/senha` | logado | Minha conta / trocar senha |
 | POST | `/conta/tema` | logado | Tema da interface (`tema` = `auto`/`claro`/`escuro`); com `Accept: application/json` responde JSON, senão volta à página |
 | GET | `/` | logado | Redireciona para Demandas da equipe (`/painel`) ou Meus chamados |
-| GET | `/demandas/nova` · POST `/demandas` | logado | Abrir chamado. Atendente/admin com `modo=atendimento`: `solicitante_id` (id, `externo` + `solicitante_nome` ou `nenhum`), `setor_id`, `enviar_voalle=on` |
+| GET | `/demandas/nova` · POST `/demandas` | função *Abrir chamados* | Abrir chamado. Atendente/admin com `modo=atendimento`: `solicitante_id` (id, `externo` + `solicitante_nome` ou `nenhum`), `setor_id`, `enviar_voalle=on` |
 | POST | `/demandas/:id/editar` | admin da equipe destino | Edita `titulo` (até 200) e `descricao`, só sem protocolo na Voalle. Evento `edicao` |
 | POST | `/demandas/:id/solicitante` | equipe destino | Definir/alterar o solicitante: `solicitante_id` (id ou `externo` + `solicitante_nome`), `setor_id`, `motivo` (opcional). Evento `solicitante` + relato na Voalle |
-| GET | `/demandas/minhas` | logado | Meus chamados (`?status=&q=`) |
-| GET | `/demandas/:id` | dono/equipe destino | Detalhe |
-| POST | `/demandas/:id/comentarios` | dono/equipe | Comentário (multipart: `imagens` + `legenda_N`) |
-| POST | `/demandas/:id/apontamentos` | equipe destino | Apontamento interno |
+| GET | `/demandas/minhas` | função *Abrir chamados* | Meus chamados (`?status=&q=`) |
+| GET | `/demandas/todas` | função *Ver todas as demandas* | Todas as demandas, de todas as equipes (`?equipe=&status=&q=`) |
+| GET | `/demandas/todas/dashboards` | função *Dashboards de todas as equipes* | Dashboards de todas as equipes (mesmos filtros de `/painel/dashboards` + `?equipe=`) |
+| GET | `/demandas/:id` | dono/equipe destino/*Ver todas as demandas* | Detalhe (eventos internos só para a equipe e para quem tem *Ver e registrar apontamentos internos*) |
+| POST | `/demandas/:id/comentarios` | dono/equipe/*Ver todas as demandas* | Comentário (multipart: `imagens` + `legenda_N`). De quem acompanha, avisa o solicitante e a equipe |
+| POST | `/demandas/:id/apontamentos` | equipe destino ou *Ver e registrar apontamentos internos* | Apontamento interno |
 | POST | `/demandas/:id/triagem` | equipe destino | Triagem |
 | POST | `/demandas/:id/assumir` | equipe destino | Assumir |
 | POST | `/demandas/:id/andamento` | equipe destino | Novo andamento (`integrar_voalle=1` ao concluir uma demanda sem protocolo: integra à Voalle antes de encerrar) |
@@ -1495,6 +1507,10 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 17/12/2026 | 1.51.0 | **Acompanhamento: dashboards de todas as equipes.** Nova função *Dashboards de todas as equipes* (precisa de *Ver todas as demandas*): tela `/demandas/todas/dashboards`, no submenu *Todas as demandas > Dashboards*, com os mesmos indicadores, gráficos, quebras e lista dos dashboards da equipe, para todas as equipes. Filtro novo **Equipe** e quebra **Por equipe** (só sem equipe escolhida); atendentes com a equipe entre parênteses. Os gráficos dos dois dashboards saem de `graficosDashboard()` em dashboards.js. |
+| 17/12/2026 | 1.50.0 | **Perfis: função Abrir chamados.** Nova função na área *Atendimento*: libera *Meus chamados* (menu e tela), *Abrir chamado* e o registro de atendimento. Desmarcada, o item some do menu e as rotas respondem *Acesso negado*; a pessoa ainda abre, pelo link ou pela notificação, as demandas em que é solicitante. Na atualização, a função entra **uma vez** em todos os perfis que já existem (marcador `migracao_funcao_chamados` em `configuracoes`), para ninguém perder o acesso; depois disso, desmarcar na tela de perfis vale. Depois de entrar, quem não é de equipe nem tem a função vai para a primeira tela liberada (`telaInicial()` em helpers.js). |
+| 17/12/2026 | 1.49.1 | **Correção:** para quem acompanha (função *Ver todas as demandas* + *Ver e registrar apontamentos internos*), o botão *Apontamento interno* não abria o modal: o modal e o script que abre os modais só eram carregados para a equipe da demanda. Agora carregam também para quem tem a função de apontamentos. |
+| 17/12/2026 | 1.49.0 | **Perfis: acompanhar todas as demandas.** Nova área *Acompanhamento* no perfil de acesso, com duas funções: **Ver todas as demandas** (tela nova *Todas as demandas* no menu, com as demandas de todas as equipes e filtros de equipe, situação e busca; abre e **comenta** em qualquer demanda, sem atender) e **Ver e registrar apontamentos internos** (precisa da anterior; vê os eventos internos e registra apontamentos pelo cartão *Acompanhamento*; desmarcada, só a equipe que atende vê). Comentário de quem acompanha avisa o solicitante e a equipe. Imagens de eventos internos seguem a mesma regra. Selo dos eventos internos passa de *Só equipe* para *Interno*. Única exceção à separação entre equipes (seção 2.1; regra também no CLAUDE.md). As funções não foram ligadas em nenhum perfil: o admin escolhe em *Administração > Perfis de acesso*. |
 | 17/12/2026 | 1.48.0 | **Formulários: média geral em destaque e notas configuráveis.** O Resumo ganha o cartão **Média geral das notas** (número grande, juntando todas as notas de todas as perguntas do tipo nota, com a média de cada pergunta em barras e *Ver tabela*), que aparece com uma ou mais perguntas de nota; com faixas diferentes, a média geral sai em % da nota máxima. A pergunta *Nota* passa a ter **um texto para cada nota**, editável no editor (padrão *Muito ruim* a *Excelente*), e a faixa pode ir de **1 a 2 até 1 a 10** (*Adicionar nota* / remover a última). Na página pública, as notas aparecem em caixas clicáveis lado a lado, sem o círculo do rádio. **Gráficos:** os rótulos do eixo (ex.: dias do gráfico *Respostas por dia*) não se sobrepõem mais; o intervalo entre eles depende do espaço e o último sempre aparece (vale também para os Dashboards). Seção 3.10. |
 | 17/12/2026 | 1.47.0 | **Avisos no canto inferior direito:** as mensagens de resultado de uma ação (antes uma faixa no topo da tela) viram avisos flutuantes no canto inferior direito, em todas as telas. Somem **arrastando para o lado** ou no **X**, sem recarregar; o de sucesso some sozinho em 6 s, erro e alerta ficam até fechar. A Organização pessoal e o erro ao salvar a ordem do Kanban passam a usar o mesmo aviso (`window.mostrarAviso`). Avisos fixos das telas não mudaram. Seção 3.1. |
 | 17/12/2026 | 1.46.1 | **Formulários: respostas na vertical.** A aba *Respostas* deixa de ser uma tabela larga (uma coluna por pergunta) e passa a mostrar **um cartão por resposta**, com as perguntas uma embaixo da outra e o texto completo (sem cortar). O botão *Ver* e o painel de detalhe saíram, porque o cartão já mostra tudo. Seção 3.10. |

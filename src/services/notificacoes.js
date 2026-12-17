@@ -39,12 +39,16 @@ function montar(e, d, autor, membros) {
         titulo: prazoMudou ? `Prazo alterado em ${n}: ${fmtData(dados.prazo)}` : `Novo andamento em ${n}: ${dados.statusNome || ''}`.trim(),
       });
       break;
-    case 'comentario':
+    case 'comentario': {
+      // Quem acompanha (função "Ver todas as demandas": nem equipe nem solicitante) avisa os dois lados
+      const ladoEquipe = d.responsavel_id ? [d.responsavel_id] : membros;
+      const acompanhamento = !autorEhEquipe && e.autor_id !== d.solicitante_id;
       itens.push({
-        ids: autorEhEquipe ? solicitanteEResp : (d.responsavel_id ? [d.responsavel_id] : membros),
+        ids: autorEhEquipe ? solicitanteEResp : acompanhamento ? [d.solicitante_id, ...ladoEquipe] : ladoEquipe,
         titulo: `Novo comentário de ${autor} em ${n}`,
       });
       break;
+    }
     case 'apontamento':
       itens.push({ ids: membros, titulo: `Apontamento interno de ${autor} em ${n}` });
       break;

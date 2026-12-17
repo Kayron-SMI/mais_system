@@ -106,16 +106,15 @@ async function andamento(d, textoAndamento) {
   });
 }
 
-// Comentário avisa "a outra parte"
-async function comentario(d, autor, textoComentario, autorEhEquipe) {
+// Comentário avisa "a outra parte". papel do autor: 'equipe' | 'solicitante' | 'acompanhamento'
+// (quem acompanha com "Ver todas as demandas" avisa os dois lados: solicitante e equipe)
+async function comentario(d, autor, textoComentario, papel) {
+  const ladoEquipe = async () => (d.responsavel_email ? [d.responsavel_email] : emailsEquipe(d.equipe_id));
   let para;
-  if (autorEhEquipe) {
-    para = d.solicitante_email;
-  } else if (d.responsavel_email) {
-    para = d.responsavel_email;
-  } else {
-    para = await emailsEquipe(d.equipe_id);
-  }
+  if (papel === 'equipe') para = [d.solicitante_email];
+  else if (papel === 'solicitante') para = await ladoEquipe();
+  else para = [d.solicitante_email, ...(await ladoEquipe())];
+  para = [...new Set(para.filter((e) => e && e !== autor.email))];
   await enviar({
     para,
     assunto: `[Demanda #${d.id}] Novo comentário de ${autor.nome}`,

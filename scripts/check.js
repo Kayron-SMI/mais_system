@@ -71,6 +71,11 @@ const casos = {
   conta: { titulo: 'Conta' },
   'demanda-nova': { titulo: 'Nova', erro: null, valores: { modo: 'atendimento', solicitante_id: 'externo', solicitante_nome: 'Fulano', setor_id: 1, enviar_voalle: false }, equipes: [{ id: 1, nome: 'Sistemas (T.I)' }, { id: 2, nome: 'Marketing' }], pessoas: [{ id: 2, nome: 'Bruna', setor_id: 1 }], setores: [{ id: 1, nome: 'Comercial' }, { id: 3, nome: 'Financeiro', voalle_abertura_automatica: false }] },
   minhas: { titulo: 'Minhas', demandas: [demanda], filtros: { status: 'todas', q: '' } },
+  'demandas-todas': { titulo: 'Todas as demandas', demandas: [demanda, { ...demanda, id: 12, equipe_id: 2, equipe_nome: 'Marketing' }], equipes: [{ id: 1, nome: 'Sistemas (T.I)' }, { id: 2, nome: 'Marketing' }], filtros: { status: 'abertas', q: '', equipe: 2 }, usuario: { ...usuario, funcoes: ['demandas.ver_todas'], equipe_id: null } },
+  'demandas-todas-vazia': { view: 'demandas-todas', titulo: 'Todas as demandas', demandas: [], equipes: [], filtros: { status: 'todas', q: '', equipe: null } },
+  // Quem acompanha (Ver todas as demandas), com e sem a função de apontamentos internos
+  'demanda-acompanha': { view: 'demanda', faltaEnvio: null, titulo: 'Demanda', demanda, eventos, equipe: [], tipos: [], categorias: [], atende: false, acompanha: true, internos: true, pessoas: [], setores: [], usuario: { ...usuario, id: 9, funcoes: ['demandas.ver_todas', 'demandas.apontamentos'], equipe_id: null } },
+  'demanda-acompanha-sem-internos': { view: 'demanda', faltaEnvio: null, titulo: 'Demanda', demanda, eventos: eventos.filter((e) => !e.interno), equipe: [], tipos: [], categorias: [], atende: false, acompanha: true, internos: false, pessoas: [], setores: [], usuario: { ...usuario, id: 9, funcoes: ['demandas.ver_todas'], equipe_id: null } },
   painel: { titulo: 'Painel', qtdLixeira: 2, aba: 'demandas', demandas: [demanda, { ...demanda, id: 8, encerrada: true, voalle_protocolo: null }], equipe, tipos, filtros: { responsavel: 'todos', status: 'abertas', q: '' }, periodo: { ativos: [], abertura_de: '', abertura_ate: '', conclusao_de: '', conclusao_ate: '', prazo_de: '', prazo_ate: '' }, rotulosPeriodo: { abertura: 'Abertura', conclusao: 'Conclusão', prazo: 'Prazo' }, limparPeriodo: '/painel' },
   'painel-periodo': { view: 'painel', titulo: 'Painel', qtdLixeira: 0, aba: 'demandas', demandas: [demanda], equipe, tipos, filtros: { responsavel: 'todos', status: 'todas', q: '' }, periodo: { ativos: ['abertura', 'conclusao'], abertura_de: '2026-11-01', abertura_ate: '2026-11-30', conclusao_de: '2026-12-01', conclusao_ate: '', prazo_de: '', prazo_ate: '' }, rotulosPeriodo: { abertura: 'Abertura', conclusao: 'Conclusão', prazo: 'Prazo' }, limparPeriodo: '/painel?status=todas' },
   demanda: { titulo: 'Demanda', faltaEnvio: null, demanda, eventos, equipe, tipos, categorias, atende: true, pessoas: [{ id: 2, nome: 'Bruna', setor_id: 1 }], setores: [{ id: 1, nome: 'Comercial' }] },
@@ -120,6 +125,16 @@ const casos = {
   'painel-excluidas': { titulo: 'X', qtdLixeira: 1, aba: 'excluidas', lixeira: [{ id: 5, titulo: 'Na lixeira', voalle_protocolo: 'P1', excluida_em: new Date(), motivo_exclusao: 'Teste', solicitante_nome: 'Bruna', excluida_por_nome: 'Admin', qtd_eventos: 3, qtd_imagens: 1 }], excluidas: [{ id: 1, demanda_id: 9, titulo: 'Teste', solicitante_nome: 'Bruna', voalle_protocolo: null, motivo: 'Duplicada', excluida_por_nome: 'Admin', excluida_em: new Date(), resumo: { status: 'Recebida', eventos: 3, imagens: 1 } }] },
 };
 
+// Dashboards de todas as equipes (área Acompanhamento): mesma tela, com o filtro de equipe e a quebra "Por equipe"
+casos['painel-dashboards-todas'] = (() => {
+    const c = casos['painel-dashboards'];
+    const { lerFiltros } = require('../src/services/dashboards');
+    return { ...c, view: 'painel-dashboards', titulo: 'Dashboards – todas as equipes', todas: true, urlBase: '/demandas/todas/dashboards',
+      equipes: [{ id: 1, nome: 'Sistemas (T.I)' }, { id: 2, nome: 'Marketing' }], atendentes: [{ id: 3, nome: 'Vann', equipe_nome: 'Sistemas (T.I)' }],
+      filtros: { ...lerFiltros({ equipe: '2', responsavel: '3' }, [1], [3], [1, 2]), avisos: [] },
+      quebras: { ...c.quebras, equipe: { titulo: 'Por equipe', linhas: [{ nome: 'Marketing', no_prazo: 1, atrasadas: 0, sem_prazo: 0, total: 1 }] } } };
+  })();
+
 (async () => {
   let falhas = 0;
   for (const [view, dados] of Object.entries(casos)) {
@@ -127,7 +142,7 @@ const casos = {
       await ejs.renderFile(path.join(VIEWS, `${dados.view || view}.ejs`), { ...base, ...dados });
       // solicitante também precisa renderizar as telas comuns
       if (['demanda', 'minhas', 'conta', 'demanda-nova'].includes(view)) {
-        await ejs.renderFile(path.join(VIEWS, `${view}.ejs`), { ...base, ...dados, atende: false, usuario: { ...usuario, perfil: 'solicitante', perfil_id: 1, perfil_nome: 'Solicitante', funcoes: ['organizacao'], equipe_id: null, equipe_nome: null } });
+        await ejs.renderFile(path.join(VIEWS, `${view}.ejs`), { ...base, ...dados, atende: false, usuario: { ...usuario, perfil: 'solicitante', perfil_id: 1, perfil_nome: 'Solicitante', funcoes: ['chamados', 'organizacao'], equipe_id: null, equipe_nome: null } });
       }
       console.log(`ok   ${view}`);
     } catch (err) {

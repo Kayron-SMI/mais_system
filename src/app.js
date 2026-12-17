@@ -95,7 +95,7 @@ app.use('/formularios', exigirLogin, exigirFuncao('formularios'), require('./rou
 app.use('/f', require('./routes/formulario-publico'));
 
 app.get('/', exigirLogin, (req, res) => {
-  res.redirect(helpers.ehEquipe(req.usuario) ? '/painel' : '/demandas/minhas');
+  res.redirect(helpers.telaInicial(req.usuario));
 });
 
 app.use((req, res) => {

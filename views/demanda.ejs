@@ -1,5 +1,8 @@
 <%- include('partials/header') %>
 <% const equipeVe = atende; const vencido = prazoVencido(demanda);
+   // Acompanha: função "Ver todas as demandas" (não é da equipe nem o solicitante): comenta e, com a função
+   // "Ver e registrar apontamentos internos" (internos), vê e registra apontamentos
+   const acompanhaVe = !!locals.acompanha; const veInternosAqui = !!locals.internos;
    // Concluir sem protocolo na Voalle: a tela pergunta se deseja integrar
    const perguntarIntegracao = equipeVe && voalleAtiva && !demanda.voalle_protocolo;
    // Menu "⋯" dos dados: alterar solicitante (quem já tem) e excluir (admin)
@@ -12,7 +15,7 @@
    const triagemErro = equipeVe && !!demanda.triagem_voalle_erro; %>
 <div class="titulo-acao">
   <h1>#<%= demanda.id %> · <%= demanda.titulo %></h1>
-  <a href="<%= equipeVe ? '/painel' : '/demandas/minhas' %>">← Voltar</a>
+  <a href="<%= equipeVe ? '/painel' : acompanhaVe ? '/demandas/todas' : temFuncao(usuario, 'chamados') ? '/demandas/minhas' : '/' %>">← Voltar</a>
 </div>
 
 <div class="grade-detalhe tela-corpo">
@@ -36,7 +39,7 @@
       <form method="post" action="/demandas/<%= demanda.id %>/comentarios" enctype="multipart/form-data" class="form-imagens comentar-rapido">
         <%- include('partials/csrf') %>
         <label for="comentario-<%= demanda.id %>" class="sr-only">Comentário</label>
-        <textarea id="comentario-<%= demanda.id %>" name="texto" rows="2" placeholder="<%= equipeVe ? 'Comentar (visível para o solicitante, que é avisado por e-mail)' : 'Comentar (a equipe é avisada por e-mail)' %>"></textarea>
+        <textarea id="comentario-<%= demanda.id %>" name="texto" rows="2" placeholder="<%= equipeVe ? 'Comentar (visível para o solicitante, que é avisado por e-mail)' : acompanhaVe ? 'Comentar (visível para o solicitante e a equipe, que são avisados por e-mail)' : 'Comentar (a equipe é avisada por e-mail)' %>"></textarea>
         <div class="comentar-acoes">
           <%- include('partials/campo-imagens', { compacto: true }) %>
           <button class="botao"><span class="material-symbols-outlined">send</span>Enviar comentário</button>
@@ -47,7 +50,7 @@
         <li class="evento evento-<%= e.tipo %> <%= e.interno ? 'interno' : '' %>">
           <div class="evento-topo">
             <strong><%= ROTULOS_EVENTO[e.tipo] || e.tipo %></strong>
-            <% if (e.interno) { %><span class="selo selo-interno">Só equipe</span><% } %>
+            <% if (e.interno) { %><span class="selo selo-interno" title="O solicitante não vê">Interno</span><% } %>
             <span class="evento-meta"><%= e.autor_nome || 'Sistema' %> · <%= fmtDataHora(e.criado_em) %></span>
           </div>
           <% if (e.texto) { %><p class="texto-livre"><%= e.texto %></p><% } %>
@@ -94,7 +97,7 @@
         <dt>Responsável</dt><dd><%= demanda.responsavel_nome || 'Sem atendente' %></dd>
         <dt>Prazo</dt><dd><%= demanda.prazo ? fmtData(demanda.prazo) : 'A definir pela equipe' %><% if (vencido) { %> <span class="selo selo-alerta">Vencido</span><% } %></dd>
         <dt>Categoria</dt><dd><%= demanda.categoria_nome || '–' %><% if (demanda.subcategoria_nome) { %> › <%= demanda.subcategoria_nome %><% } %><% if (demanda.item_nome) { %> › <%= demanda.item_nome %><% } %></dd>
-        <% if (equipeVe) { %><dt>Prioridade</dt><dd><span class="prio <%= prioridade(demanda.peso).classe %>"><%= prioridade(demanda.peso).nome %></span><% if (demanda.peso) { %> <small>(peso <%= demanda.peso %>)</small><% } %></dd><% } %>
+        <% if (equipeVe || acompanhaVe) { %><dt>Prioridade</dt><dd><span class="prio <%= prioridade(demanda.peso).classe %>"><%= prioridade(demanda.peso).nome %></span><% if (demanda.peso) { %> <small>(peso <%= demanda.peso %>)</small><% } %></dd><% } %>
         <dt>Aberta em</dt><dd><%= fmtDataHora(demanda.criada_em) %></dd>
         <% if (demanda.concluida_em) { %><dt>Concluída em</dt><dd><%= fmtDataHora(demanda.concluida_em) %></dd><% } %>
         <dt>Protocolo Voalle</dt><dd><%= demanda.voalle_protocolo || '–' %><% if (demanda.voalle_protocolo && demanda.voalle_enviado_em) { %> <small>(<%= fmtDataHora(demanda.voalle_enviado_em) %>)</small><% } %></dd>
@@ -128,7 +131,7 @@
           <% } %>
           <div class="botoes-2">
             <button type="button" class="botao secundario" data-abrir-dialogo="dlg-triagem"><span class="material-symbols-outlined">rule</span>Triagem</button>
-            <button type="button" class="botao secundario" data-abrir-dialogo="dlg-apontamento" title="Apontamento interno (só a equipe vê)"><span class="material-symbols-outlined">sticky_note_2</span>Apontamento</button>
+            <button type="button" class="botao secundario" data-abrir-dialogo="dlg-apontamento" title="Apontamento interno (o solicitante não vê)"><span class="material-symbols-outlined">sticky_note_2</span>Apontamento</button>
           </div>
           <% if (voalleAtiva) { %>
             <% if (demanda.voalle_protocolo) { %>
@@ -149,6 +152,14 @@
             <% } %>
           <% } %>
         </div>
+      </section>
+    <% } else if (acompanhaVe) { %>
+      <section class="cartao">
+        <h2>Acompanhamento</h2>
+        <p class="dica">Você vê esta demanda pela função <strong>Ver todas as demandas</strong>: pode comentar<%= veInternosAqui ? ', ver e registrar apontamentos internos' : '' %>. O atendimento (triagem, andamentos e Voalle) fica com a equipe <%= demanda.equipe_nome %>.</p>
+        <% if (veInternosAqui) { %>
+          <button type="button" class="botao secundario largo" data-abrir-dialogo="dlg-apontamento" title="Apontamento interno (o solicitante não vê)"><span class="material-symbols-outlined">sticky_note_2</span>Apontamento interno</button>
+        <% } %>
       </section>
     <% } %>
   </aside>
@@ -260,11 +271,14 @@
 </dialog>
 <% } %>
 
+<% } %>
+<%# Apontamento interno: a equipe e quem acompanha com "Ver e registrar apontamentos internos" %>
+<% if (equipeVe || veInternosAqui) { %>
 <dialog class="dialogo" id="dlg-apontamento" aria-labelledby="dlg-apontamento-titulo">
   <form method="post" action="/demandas/<%= demanda.id %>/apontamentos" enctype="multipart/form-data" class="dialogo-corpo form-imagens">
     <%- include('partials/csrf') %>
     <h2 id="dlg-apontamento-titulo"><span class="material-symbols-outlined">sticky_note_2</span>Apontamento interno</h2>
-    <textarea name="texto" rows="4" placeholder="Só a equipe vê, aqui no Mais System. Não gera e-mail nem vai para a Voalle."></textarea>
+    <textarea name="texto" rows="4" placeholder="O solicitante não vê. Fica só aqui no Mais System: não gera e-mail nem vai para a Voalle."></textarea>
     <%- include('partials/campo-imagens') %>
     <div class="dialogo-acoes">
       <button class="botao"><span class="material-symbols-outlined">sticky_note_2</span>Registrar apontamento</button>
@@ -272,6 +286,8 @@
     </div>
   </form>
 </dialog>
+<% } %>
+<% if (equipeVe) { %>
 
 <% if (podeExcluir) { %>
 <dialog class="dialogo" id="dlg-excluir" aria-labelledby="dlg-excluir-titulo">
@@ -364,6 +380,8 @@
     </div>
   </form>
 </dialog>
-<script src="/js/solicitante.js"></script><script src="/js/demanda.js"></script><% } %>
+<script src="/js/solicitante.js"></script><% } %>
+<%# Modais (data-abrir-dialogo): a equipe e quem acompanha com apontamentos internos usam %>
+<% if (equipeVe || veInternosAqui) { %><script src="/js/demanda.js"></script><% } %>
 <script src="/js/anexos.js"></script>
 <%- include('partials/footer') %>

@@ -7,10 +7,11 @@ const { registrarEvento, listarEventos } = require('../services/eventos');
 const {
   buscarDemanda, listarDemandas, listarEquipe, listarEquipesAtivas, listarTiposAndamento, arvoreCategorias, statusInicial,
 } = require('../services/demandas');
-const { negar } = require('../middleware/auth');
+const { negar, exigirFuncao } = require('../middleware/auth');
+const { metricas, graficosDashboard } = require('../services/dashboards');
 const { salvarAnexos, validarImagens } = require('../services/anexos');
 const { moverParaLixeira } = require('../services/lixeira');
-const { podeAtender, ehEquipe, temFuncao, fmtData, inteiro, texto, triagemFeita } = require('../helpers');
+const { podeAtender, podeAcompanhar, veInternos, ehEquipe, temFuncao, fmtData, inteiro, texto, triagemFeita } = require('../helpers');
 
 const router = express.Router();
 
@@ -31,6 +32,7 @@ function comVoalle(msg, sync) {
 // Carrega a demanda e confere o acesso:
 // - dono (solicitante) sempre vê a sua;
 // - membros da equipe destino veem e atendem (outras equipes, inclusive o admin, não);
+// - quem tem a função "Ver todas as demandas" vê e comenta em qualquer equipe, sem atender;
 // - com { atender: true }, só a equipe destino.
 async function carregar(req, res, { atender = false } = {}) {
   const id = inteiro(req.params.id);
@@ -41,7 +43,7 @@ async function carregar(req, res, { atender = false } = {}) {
   }
   const equipe = podeAtender(req.usuario, demanda);
   const dono = demanda.solicitante_id === req.usuario.id;
-  if (atender ? !equipe : !(equipe || dono)) {
+  if (atender ? !equipe : !(equipe || dono || podeAcompanhar(req.usuario, demanda))) {
     negar(res);
     return null;
   }
@@ -81,9 +83,10 @@ async function telaNova(req, res, status, erro, valores) {
   res.status(status).render('demanda-nova', { titulo: 'Abrir chamado', erro, valores, equipes, pessoas, setores });
 }
 
-router.get('/nova', (req, res) => telaNova(req, res, 200, null, { modo: 'pedido', enviar_voalle: true }));
+// Abrir chamado (e registrar atendimento): função "Abrir chamados"
+router.get('/nova', exigirFuncao('chamados'), (req, res) => telaNova(req, res, 200, null, { modo: 'pedido', enviar_voalle: true }));
 
-router.post('/', async (req, res) => {
+router.post('/', exigirFuncao('chamados'), async (req, res) => {
   const titulo = texto(req.body.titulo);
   const descricao = texto(req.body.descricao);
   const atendimento = req.body.modo === 'atendimento' && ehEquipe(req.usuario);
@@ -189,7 +192,29 @@ router.post('/', async (req, res) => {
   res.redirect(`/demandas/${id}`);
 });
 
-router.get('/minhas', async (req, res) => {
+// Todas as demandas, de todas as equipes (função "Ver todas as demandas"). Fica antes de "/:id".
+router.get('/todas', exigirFuncao('demandas.ver_todas'), async (req, res) => {
+  const status = texto(req.query.status) || 'abertas';
+  const equipes = await listarEquipesAtivas();
+  const equipeId = inteiro(req.query.equipe);
+  const filtros = { status, q: texto(req.query.q), equipe: equipes.some((e) => e.id === equipeId) ? equipeId : null };
+  const demandas = await listarDemandas({ todas: true, equipeId: filtros.equipe, status, q: filtros.q });
+  res.render('demandas-todas', { titulo: 'Todas as demandas', demandas, equipes, filtros });
+});
+
+// Dashboards de todas as equipes (função "Dashboards de todas as equipes"): mesmas métricas dos Dashboards da equipe,
+// com a equipe como filtro e a quebra "Por equipe"
+router.get('/todas/dashboards', exigirFuncao('dashboards.todas'), async (req, res) => {
+  const q = {};
+  for (const c of ['agrupamento', 'periodo', 'de', 'ate', 'status', 'entrega', 'responsavel', 'equipe']) q[c] = texto(req.query[c]);
+  const m = await metricas(null, q, { todas: true });
+  const nomeEquipe = m.filtros.equipe ? (m.equipes.find((e) => e.id === m.filtros.equipe) || {}).nome : null;
+  res.render('painel-dashboards', {
+    titulo: `Dashboards – ${nomeEquipe || 'todas as equipes'}`, ...m, ...graficosDashboard(m), urlBase: '/demandas/todas/dashboards',
+  });
+});
+
+router.get('/minhas', exigirFuncao('chamados'), async (req, res) => {
   const status = texto(req.query.status) || 'todas';
   const demandas = await listarDemandas({ solicitanteId: req.usuario.id, status, q: texto(req.query.q) });
   res.render('minhas', { titulo: 'Meus chamados', demandas, filtros: { status, q: texto(req.query.q) } });
@@ -201,12 +226,15 @@ router.get('/:id', async (req, res) => {
   const demanda = await carregar(req, res);
   if (!demanda) return;
   const atende = podeAtender(req.usuario, demanda);
-  const eventos = await listarEventos(demanda.id, { incluirInternos: atende });
+  // Acompanha: vê pela função "Ver todas as demandas", sem ser da equipe nem o solicitante
+  const acompanha = !atende && demanda.solicitante_id !== req.usuario.id && podeAcompanhar(req.usuario, demanda);
+  const internos = veInternos(req.usuario, demanda);
+  const eventos = await listarEventos(demanda.id, { incluirInternos: internos });
   const [equipe, tipos, categorias, { pessoas, setores }] = atende
     ? await Promise.all([listarEquipe(demanda.equipe_id), listarTiposAndamento(), arvoreCategorias(demanda.equipe_id), opcoesAtendimento(req.usuario)])
     : [[], [], [], { pessoas: [], setores: [] }];
   res.render('demanda', {
-    titulo: `${atende ? 'Demanda' : 'Chamado'} #${demanda.id}`, demanda, eventos, equipe, tipos, categorias, atende, pessoas, setores, telaCheia: true,
+    titulo: `${atende || acompanha ? 'Demanda' : 'Chamado'} #${demanda.id}`, demanda, eventos, equipe, tipos, categorias, atende, acompanha, internos, pessoas, setores, telaCheia: true,
     faltaEnvio: voalleFluxo.faltaParaEnviar(demanda),
     cancelaVoalle: !!voalle.padroes().statusCancelamentoId, // excluir cancela a solicitação aberta na Voalle
   });
@@ -221,16 +249,19 @@ router.post('/:id/comentarios', async (req, res) => {
   if (erroImg) return voltarComMensagem(req, res, demanda.id, 'erro', erroImg);
   if (!msg && !(req.files || []).length) return voltarComMensagem(req, res, demanda.id, 'erro', 'Escreva o comentário ou anexe uma imagem.');
   await db.transacao((client) => registrarComImagens(req, client, { demandaId: demanda.id, tipo: 'comentario', texto: msg || null }));
-  email.comentario(demanda, req.usuario, (msg || '') + qtdImagensMsg(req), podeAtender(req.usuario, demanda)).catch(console.error);
+  const papel = podeAtender(req.usuario, demanda) ? 'equipe' : demanda.solicitante_id === req.usuario.id ? 'solicitante' : 'acompanhamento';
+  email.comentario(demanda, req.usuario, (msg || '') + qtdImagensMsg(req), papel).catch(console.error);
   const sync = await voalleFluxo.aposComentario(demanda, req.usuario.id, msg, (req.files || []).length);
   voltarComMensagem(req, res, demanda.id, sync && !sync.ok ? 'erro' : 'ok', comVoalle('Comentário registrado' + qtdImagensMsg(req) + '.', sync));
 });
 
 // ---------- Ações da equipe destino ----------
 
+// Apontamento interno: a equipe da demanda, ou quem acompanha com a função "Ver e registrar apontamentos internos"
 router.post('/:id/apontamentos', async (req, res) => {
-  const demanda = await carregar(req, res, { atender: true });
+  const demanda = await carregar(req, res);
   if (!demanda) return;
+  if (!veInternos(req.usuario, demanda)) return negar(res);
   const msg = texto(req.body.texto);
   const erroImg = validarImagens(req);
   if (erroImg) return voltarComMensagem(req, res, demanda.id, 'erro', erroImg);

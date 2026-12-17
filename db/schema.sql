@@ -457,13 +457,20 @@ CREATE INDEX IF NOT EXISTS usuarios_perfil_idx ON usuarios (perfil_id);
 INSERT INTO perfis_acesso (chave, nome, descricao, funcoes)
 SELECT v.chave, v.nome, v.descricao, v.funcoes::TEXT[]
   FROM (VALUES
-    ('solicitante', 'Solicitante', 'Abre e acompanha os próprios chamados.', '{organizacao}'),
-    ('atendente', 'Atendente', 'Atende as demandas da equipe.', '{atendimento,dashboards,organizacao}'),
+    ('solicitante', 'Solicitante', 'Abre e acompanha os próprios chamados.', '{chamados,organizacao}'),
+    ('atendente', 'Atendente', 'Atende as demandas da equipe.', '{chamados,atendimento,dashboards,organizacao}'),
     ('admin', 'Administrador', 'Atende a equipe e administra todo o sistema.',
-     '{atendimento,dashboards,demandas.editar,demandas.excluir,organizacao,formularios,admin.usuarios,admin.perfis,admin.equipes,admin.setores,admin.categorias,admin.andamentos,admin.servidor,admin.backup,admin.manutencao}')
+     '{chamados,atendimento,dashboards,demandas.editar,demandas.excluir,organizacao,formularios,admin.usuarios,admin.perfis,admin.equipes,admin.setores,admin.categorias,admin.andamentos,admin.servidor,admin.backup,admin.manutencao}')
   ) AS v(chave, nome, descricao, funcoes)
  WHERE NOT EXISTS (SELECT 1 FROM perfis_acesso p WHERE p.chave = v.chave)
    AND (NOT EXISTS (SELECT 1 FROM perfis_acesso)
         OR EXISTS (SELECT 1 FROM usuarios u WHERE u.perfil_id IS NULL AND u.perfil = v.chave))
 ON CONFLICT DO NOTHING;
 UPDATE usuarios u SET perfil_id = p.id FROM perfis_acesso p WHERE u.perfil_id IS NULL AND p.chave = u.perfil;
+
+-- v1.50.0: função "Abrir chamados" (Meus chamados e abrir chamado). Antes, todos tinham; na primeira vez,
+-- entra em todos os perfis que já existem, para ninguém perder o acesso. Depois, quem decide é a tela de perfis.
+UPDATE perfis_acesso SET funcoes = array_append(funcoes, 'chamados')
+ WHERE NOT ('chamados' = ANY (funcoes))
+   AND NOT EXISTS (SELECT 1 FROM configuracoes WHERE chave = 'migracao_funcao_chamados');
+INSERT INTO configuracoes (chave, valor) VALUES ('migracao_funcao_chamados', 'feita') ON CONFLICT (chave) DO NOTHING;

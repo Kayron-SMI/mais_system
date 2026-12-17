@@ -1,4 +1,6 @@
 // Métricas dos dashboards da equipe. Sempre filtradas por equipe_id e fora da lixeira.
+// Exceção: com { todas: true } (função "Dashboards de todas as equipes", área Acompanhamento), junta todas as
+// equipes e a equipe vira um filtro opcional (filtrosBrutos.equipe), além da quebra "Por equipe".
 // "Entregue" = demanda encerrada, contada na data de conclusão (fuso de São Paulo).
 // Situação de entrega de cada demanda:
 //   em dia   = encerrada até o dia do prazo, ou aberta com prazo de hoje em diante;
@@ -39,6 +41,7 @@ const SITUACAO = (hojeParam) => `CASE
     ELSE 'em_dia' END`;
 
 const QUEBRAS = {
+  equipe: { titulo: 'Por equipe', expr: "COALESCE(eq.nome, 'Sem equipe')", soTodas: true },
   setor: { titulo: 'Por setor do solicitante', expr: "COALESCE(ds.nome, ss.nome, 'Sem setor')" }, // setor informado na abertura vale primeiro
   pessoa: { titulo: 'Por pessoa (responsável)', expr: "COALESCE(r.nome, 'Sem responsável')" },
   categoria: { titulo: 'Por tipo de solicitação (categoria)', expr: "COALESCE(c.nome, 'Sem categoria')" },
@@ -75,7 +78,7 @@ function inicioDaUnidade(data, unidade) {
 }
 
 // Normaliza os filtros recebidos da tela
-function lerFiltros(q = {}, tiposValidos = [], atendentesValidos = []) {
+function lerFiltros(q = {}, tiposValidos = [], atendentesValidos = [], equipesValidas = []) {
   const agrupamento = AGRUPAMENTOS[q.agrupamento || q.periodo] ? (q.agrupamento || q.periodo) : 'mensal';
   const { unidade, qtd } = AGRUPAMENTOS[agrupamento];
   const dataHoje = hoje();
@@ -91,26 +94,30 @@ function lerFiltros(q = {}, tiposValidos = [], atendentesValidos = []) {
   let responsavel = String(q.responsavel || 'todos');
   if (responsavel !== 'todos' && responsavel !== 'sem' && !atendentesValidos.includes(Number(responsavel))) responsavel = 'todos';
   const personalizado = !!(q.de || q.ate);
-  return { agrupamento, unidade, de, ate, status, entrega, responsavel, avisos, personalizado };
+  const equipe = equipesValidas.includes(Number(q.equipe)) ? Number(q.equipe) : null;
+  return { agrupamento, unidade, de, ate, status, entrega, responsavel, equipe, avisos, personalizado };
 }
 
-async function metricas(equipeId, filtrosBrutos = {}) {
-  if (!equipeId) throw new Error('metricas exige equipeId');
+async function metricas(equipeId, filtrosBrutos = {}, { todas = false } = {}) {
+  if (!equipeId && !todas) throw new Error('metricas exige equipeId (ou todas: true)');
   const { rows: tipos } = await db.query('SELECT id, nome, encerra FROM tipos_andamento WHERE ativo ORDER BY ordem, nome');
-  // Atendentes da equipe + quem já foi responsável por demandas dela (mesmo que tenha saído da equipe)
+  const { rows: equipes } = todas ? await db.query('SELECT id, nome FROM equipes WHERE ativo ORDER BY nome') : { rows: [] };
+  // Todas as equipes: a equipe escolhida no filtro (se houver) restringe o resto
+  if (todas) equipeId = equipes.some((e) => e.id === Number(filtrosBrutos.equipe)) ? Number(filtrosBrutos.equipe) : null;
+  // Atendentes da equipe (ou de todas) + quem já foi responsável por demandas dela (mesmo que tenha saído da equipe)
   const { rows: atendentes } = await db.query(
-    `SELECT u.id, u.nome FROM usuarios u
-      WHERE (u.equipe_id = $1 AND ${sqlTemFuncao('atendimento', 'u')} AND u.excluido_em IS NULL)
-         OR u.id IN (SELECT responsavel_id FROM demandas WHERE equipe_id = $1 AND excluida_em IS NULL AND responsavel_id IS NOT NULL)
+    `SELECT u.id, u.nome, e.nome AS equipe_nome FROM usuarios u LEFT JOIN equipes e ON e.id = u.equipe_id
+      WHERE (($1::int IS NULL OR u.equipe_id = $1) AND u.equipe_id IS NOT NULL AND ${sqlTemFuncao('atendimento', 'u')} AND u.excluido_em IS NULL)
+         OR u.id IN (SELECT responsavel_id FROM demandas WHERE ($1::int IS NULL OR equipe_id = $1) AND excluida_em IS NULL AND responsavel_id IS NOT NULL)
       ORDER BY u.nome`,
     [equipeId]
   );
-  const f = lerFiltros(filtrosBrutos, tipos.map((t) => t.id), atendentes.map((a) => a.id));
+  const f = lerFiltros(filtrosBrutos, tipos.map((t) => t.id), atendentes.map((a) => a.id), equipes.map((e) => e.id));
   const dataHoje = hoje();
 
   // Filtro base (equipe, lixeira, status, atendente, situação de entrega) num CTE reaproveitado em todas as consultas
   const params = [equipeId, f.unidade, f.de, f.ate, dataHoje];
-  const conds = ['d.equipe_id = $1', 'd.excluida_em IS NULL'];
+  const conds = ['($1::int IS NULL OR d.equipe_id = $1)', 'd.excluida_em IS NULL'];
   if (f.status === 'abertas') conds.push('NOT d.encerrada');
   else if (f.status === 'encerradas') conds.push('d.encerrada');
   else if (f.status !== 'todos') { params.push(Number(f.status)); conds.push(`d.status_id = $${params.length}`); }
@@ -176,6 +183,7 @@ async function metricas(equipeId, filtrosBrutos = {}) {
   // Quebras das entregues no período
   const quebras = {};
   for (const [chave, q] of Object.entries(QUEBRAS)) {
+    if (q.soTodas && (!todas || equipeId)) continue; // "Por equipe": só juntando todas as equipes
     const { rows } = await db.query(
       `WITH ${BASE}
        SELECT ${q.expr} AS nome,
@@ -190,6 +198,7 @@ async function metricas(equipeId, filtrosBrutos = {}) {
          LEFT JOIN usuarios r ON r.id = d.responsavel_id
          LEFT JOIN categorias c ON c.id = d.categoria_id
          LEFT JOIN categorias sc ON sc.id = d.subcategoria_id
+         LEFT JOIN equipes eq ON eq.id = d.equipe_id
         WHERE ${ENTREGUE} AND ${NA_JANELA('d.concluida_em')}
         GROUP BY 1 ORDER BY total DESC, nome`,
       params
@@ -197,7 +206,21 @@ async function metricas(equipeId, filtrosBrutos = {}) {
     quebras[chave] = { titulo: q.titulo, linhas: juntarOutros(rows) };
   }
 
-  return { filtros: f, agrupamentos: AGRUPAMENTOS, entregas: ENTREGAS, tipos, atendentes, serie, indicadores, quebras };
+  return { filtros: f, agrupamentos: AGRUPAMENTOS, entregas: ENTREGAS, tipos, atendentes, equipes, todas, serie, indicadores, quebras };
 }
 
-module.exports = { metricas, lerFiltros, AGRUPAMENTOS, ENTREGAS };
+// SVGs dos dois gráficos do dashboard (tendência e prazo), usados pela tela da equipe e pela de todas as equipes
+function graficosDashboard(m) {
+  const graficos = require('./graficos');
+  return {
+    svgTendencia: graficos.linhas(m.serie, [
+      { chave: 'abertas', nome: 'Abertas', classe: 's1' }, { chave: 'entregues', nome: 'Entregues', classe: 's2' },
+    ], 'Demandas abertas e entregues por período'),
+    svgPrazo: graficos.colunas(m.serie, [
+      { chave: 'no_prazo', nome: 'No prazo', classe: 'ok' }, { chave: 'atrasadas', nome: 'Atrasadas', classe: 'atraso' },
+      { chave: 'sem_prazo', nome: 'Sem prazo', classe: 'neutro' },
+    ], 'Entregues por período: no prazo, atrasadas e sem prazo'),
+  };
+}
+
+module.exports = { metricas, graficosDashboard, lerFiltros, AGRUPAMENTOS, ENTREGAS };

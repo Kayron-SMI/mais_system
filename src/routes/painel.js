@@ -3,8 +3,7 @@ const db = require('../db');
 const email = require('../services/email');
 const { exigirEquipe, exigirFuncao } = require('../middleware/auth');
 const { listarDemandas, listarEquipe, listarTiposAndamento, listarKanban, salvarOrdemKanban, DIAS_FINALIZADAS, lerPeriodo, ROTULOS_PERIODO } = require('../services/demandas');
-const { metricas } = require('../services/dashboards');
-const graficos = require('../services/graficos');
+const { metricas, graficosDashboard } = require('../services/dashboards');
 const { listarLixeira, contarLixeira, restaurar, apagarDefinitivamente } = require('../services/lixeira');
 const { inteiro, texto } = require('../helpers');
 const preferencias = require('../services/preferencias');
@@ -99,15 +98,8 @@ router.get('/dashboards', exigirFuncao('dashboards'), async (req, res) => {
   const q = {};
   for (const c of ['agrupamento', 'periodo', 'de', 'ate', 'status', 'entrega', 'responsavel']) q[c] = texto(req.query[c]);
   const [m, qtdLixeira] = await Promise.all([metricas(equipeId, q), contarLixeira(equipeId)]);
-  const svgTendencia = graficos.linhas(m.serie, [
-    { chave: 'abertas', nome: 'Abertas', classe: 's1' }, { chave: 'entregues', nome: 'Entregues', classe: 's2' },
-  ], 'Demandas abertas e entregues por período');
-  const svgPrazo = graficos.colunas(m.serie, [
-    { chave: 'no_prazo', nome: 'No prazo', classe: 'ok' }, { chave: 'atrasadas', nome: 'Atrasadas', classe: 'atraso' },
-    { chave: 'sem_prazo', nome: 'Sem prazo', classe: 'neutro' },
-  ], 'Entregues por período: no prazo, atrasadas e sem prazo');
   res.render('painel-dashboards', {
-    titulo: `Dashboards – ${req.usuario.equipe_nome}`, ...m, svgTendencia, svgPrazo, qtdLixeira, aba: 'dashboards',
+    titulo: `Dashboards – ${req.usuario.equipe_nome}`, ...m, ...graficosDashboard(m), qtdLixeira, aba: 'dashboards', urlBase: '/painel/dashboards',
   });
 });
 

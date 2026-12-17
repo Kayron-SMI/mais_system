@@ -1,0 +1,25 @@
+<%- include('partials/header') %>
+<div class="titulo-acao">
+  <h1>Todas as demandas</h1>
+</div>
+<p class="dica">Demandas de todas as equipes. Você pode abrir e comentar; o atendimento fica com a equipe de cada demanda.</p>
+<form class="filtros" method="get">
+  <label class="sr-only" for="filtro-equipe">Equipe</label>
+  <select id="filtro-equipe" name="equipe" onchange="this.form.submit()">
+    <option value="">Todas as equipes</option>
+    <% equipes.forEach(function (e) { %><option value="<%= e.id %>" <%= filtros.equipe === e.id ? 'selected' : '' %>><%= e.nome %></option><% }) %>
+  </select>
+  <label class="sr-only" for="filtro-status">Situação</label>
+  <select id="filtro-status" name="status" onchange="this.form.submit()">
+    <option value="abertas" <%= filtros.status === 'abertas' ? 'selected' : '' %>>Em aberto</option>
+    <option value="vencidas" <%= filtros.status === 'vencidas' ? 'selected' : '' %>>Vencidas</option>
+    <option value="encerradas" <%= filtros.status === 'encerradas' ? 'selected' : '' %>>Encerradas</option>
+    <option value="todas" <%= filtros.status === 'todas' ? 'selected' : '' %>>Todas</option>
+  </select>
+  <label class="sr-only" for="filtro-q">Buscar</label>
+  <input id="filtro-q" type="search" name="q" value="<%= filtros.q %>" placeholder="Buscar por título, nº, solicitante ou protocolo">
+  <button class="botao secundario">Filtrar</button>
+</form>
+<p class="dica"><%= demandas.length %> demanda(s)<%= demandas.length >= 500 ? ' (mostrando as 500 primeiras; use os filtros)' : '' %></p>
+<%- include('partials/tabela-demandas', { demandas, mostrarSolicitante: true, mostrarEquipe: true }) %>
+<%- include('partials/footer') %>

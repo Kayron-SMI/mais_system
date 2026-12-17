@@ -3,7 +3,7 @@ const express = require('express');
 const fs = require('fs');
 const db = require('../db');
 const { caminhoArquivo } = require('../services/anexos');
-const { podeAtender, inteiro } = require('../helpers');
+const { podeAtender, podeAcompanhar, veInternos, inteiro } = require('../helpers');
 
 const router = express.Router();
 
@@ -17,9 +17,12 @@ router.get('/:id', async (req, res) => {
   );
   const a = rows[0];
   if (!a) return res.status(404).send('Imagem não encontrada.');
+  // Equipe da demanda: tudo. Solicitante e quem acompanha ("Ver todas as demandas"): só eventos não internos,
+  // a menos que quem acompanha tenha também "Ver e registrar apontamentos internos"
   const equipe = podeAtender(req.usuario, a);
   const dono = a.solicitante_id === req.usuario.id;
-  if (!(equipe || (dono && !a.interno))) return res.status(403).send('Acesso negado.');
+  const permitido = a.interno ? veInternos(req.usuario, a) : equipe || dono || podeAcompanhar(req.usuario, a);
+  if (!permitido) return res.status(403).send('Acesso negado.');
 
   const caminho = caminhoArquivo(a.arquivo);
   if (!fs.existsSync(caminho)) return res.status(404).send('Arquivo não encontrado no servidor.');
