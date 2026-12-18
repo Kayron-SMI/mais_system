@@ -5,8 +5,8 @@
   <h2><span class="material-symbols-outlined">tune</span> Respostas</h2>
   <form method="post" action="/formularios/<%= f.id %>/configuracoes">
     <%- include('../partials/csrf') %>
-    <label class="check"><input type="checkbox" name="aceitando" <%= f.aceitando ? 'checked' : '' %>> Aceitando respostas</label>
-    <p class="dica">Desmarcado, o link mostra "Este formulário não está aceitando respostas".</p>
+    <label class="check"><input type="checkbox" name="aceitando" <%= f.aceitando ? 'checked' : '' %> <%= f.concluido_em ? 'disabled' : '' %>> Aceitando respostas</label>
+    <p class="dica"><% if (f.concluido_em) { %>A pesquisa <%= f.pesquisa_atual %> foi concluída: para voltar a receber respostas, use <strong>Reabrir para nova pesquisa</strong> no topo (a contagem começa do zero).<% } else { %>Desmarcado, o link mostra "Este formulário não está aceitando respostas". Para fechar a pesquisa e guardar o resultado, use <strong>Concluir pesquisa</strong> no topo.<% } %></p>
     <label class="check"><input type="checkbox" name="exige_login" data-exige-login <%= f.exige_login ? 'checked' : '' %>> Exigir login no Mais System para responder</label>
     <p class="dica">Desmarcado, qualquer pessoa com o link responde, de forma <strong>totalmente anônima</strong>: o sistema não guarda nome, login nem IP. Marcado, só quem tem usuário no Mais System responde, e a resposta mostra quem foi.</p>
     <label class="check"><input type="checkbox" name="uma_resposta" data-uma-resposta <%= f.uma_resposta ? 'checked' : '' %> <%= f.exige_login ? '' : 'disabled' %>> Uma resposta por pessoa</label>
@@ -78,7 +78,7 @@
       <button class="botao secundario"><span class="material-symbols-outlined">content_copy</span>Duplicar formulário</button>
     </form>
     <% if (f.sou_dono) { %>
-    <form method="post" action="/formularios/<%= f.id %>/excluir" data-confirmar="<%= 'Excluir o formulário “' + f.titulo + '”?\n\nApaga as perguntas, as imagens e as ' + qtdRespostas + ' resposta(s). O link para de funcionar. Não dá para desfazer (só restaurando um backup).' %>">
+    <form method="post" action="/formularios/<%= f.id %>/excluir" data-confirmar="<%= 'Excluir o formulário “' + f.titulo + '”?\n\nApaga as perguntas, as imagens, as respostas de todas as pesquisas e a evolução. O link para de funcionar. Não dá para desfazer (só restaurando um backup).' %>">
       <%- include('../partials/csrf') %>
       <button class="botao-texto perigo"><span class="material-symbols-outlined">delete</span>Excluir formulário</button>
     </form>

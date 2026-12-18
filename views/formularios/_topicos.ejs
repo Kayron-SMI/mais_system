@@ -12,6 +12,7 @@
     <h2 id="topicos-titulo"><span class="material-symbols-outlined">insights</span> Indicadores por tópico</h2>
     <% if (T.opcoesSeparar.length) { %>
     <form method="get" action="/formularios/<%= f.id %>/resumo" id="form-topicos" class="topicos-separar" data-filtro-auto data-filtro-swap>
+      <% if (locals.pesquisa && !pesquisa.atual) { %><input type="hidden" name="pesquisa" value="<%= pesquisa.numero %>"><% } %>
       <label>Separar por
         <select name="separar">
           <option value="">Não separar</option>

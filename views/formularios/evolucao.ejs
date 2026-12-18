@@ -1,0 +1,210 @@
+<%- include('../partials/header') %>
+<%- include('_cabecalho') %>
+<%
+  // Valores na faixa das notas (ex.: "4,32 de 5") quando todas as perguntas de nota têm a mesma; senão, em % da nota máxima
+  const n = function (v, c) { return Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }); };
+  const fmt = function (v) { return v === null || v === undefined ? '–' : ev.notaMax ? n(v, 2) : n(v, 0) + '%'; };
+  const de = ev.notaMax ? 'de ' + ev.notaMax : 'da nota máxima';
+  const fmtDe = function (v) { return v === null || v === undefined ? 'sem nota' : fmt(v) + ' ' + de; };
+  const limiar = ev.notaMax ? 0.005 : 0.5;
+  // Variação: ícone + texto (nunca só a cor). Sobe/caiu/igual
+  const variacao = function (d) {
+    if (d === null || d === undefined) return '<span class="variacao igual"><span class="material-symbols-outlined" aria-hidden="true">remove</span>sem comparação</span>';
+    const txt = ev.notaMax ? n(Math.abs(d), 2) : n(Math.abs(d), 0) + ' p.p.';
+    if (d >= limiar) return '<span class="variacao sobe"><span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span>subiu ' + txt + '</span>';
+    if (d <= -limiar) return '<span class="variacao desce"><span class="material-symbols-outlined" aria-hidden="true">arrow_downward</span>caiu ' + txt + '</span>';
+    return '<span class="variacao igual"><span class="material-symbols-outlined" aria-hidden="true">drag_handle</span>igual</span>';
+  };
+  const selo = function (c) { return c ? '<span class="selo selo-class-' + c.chave + '"><span class="material-symbols-outlined" aria-hidden="true">' + c.icone + '</span>' + c.nome + '</span>' : ''; };
+  const tipoNome = { geral: 'Geral', topico: 'Tópico', pergunta: 'Pergunta' };
+  const pesquisaNome = function (p) { return 'Pesquisa ' + p.numero; };
+%>
+
+<% if (!pesquisas.length) { %>
+  <section class="cartao vazio-grande">
+    <span class="material-symbols-outlined">trending_up</span>
+    <p><strong>Nenhuma pesquisa concluída ainda.</strong></p>
+    <p>Quando terminar de coletar as respostas, clique em <strong>Concluir pesquisa</strong> no topo: o resultado fica guardado aqui, com a data. Depois, <strong>Reabrir para nova pesquisa</strong> começa a contagem do zero (mesmo link) e, ao concluir a próxima, esta aba compara as pesquisas: se as notas subiram ou caíram, por pergunta e por tópico.</p>
+  </section>
+<% } else {
+  const ultima = pesquisas[pesquisas.length - 1];
+  const anterior = pesquisas.length > 1 ? pesquisas[pesquisas.length - 2] : null;
+  const geral = ev.itens.find(function (i) { return i.chave === 'geral'; });
+  const gU = geral ? geral.valores[geral.valores.length - 1] : null;
+  const melhorIdx = geral ? geral.valores.reduce(function (m, v, i) { return v !== null && (m < 0 || v > geral.valores[m]) ? i : m; }, -1) : -1;
+%>
+<section class="indicadores" aria-label="Indicadores da evolução">
+  <div class="indicador">
+    <span class="indicador-rotulo">Pesquisas concluídas</span>
+    <strong class="indicador-valor"><%= pesquisas.length %></strong>
+    <span class="indicador-contexto"><%= f.concluido_em ? 'a última foi concluída em ' + fmtData(ultima.concluida_em) : 'a pesquisa ' + f.pesquisa_atual + ' está em andamento' %></span>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Média geral na pesquisa <%= ultima.numero %></span>
+    <strong class="indicador-valor"><%= fmt(gU) %> <small><%= gU === null ? '' : de %></small></strong>
+    <%- geral ? selo(geral.classes[geral.classes.length - 1]) : '' %>
+    <span class="indicador-contexto"><% if (!geral) { %>o formulário não tem perguntas de nota<% } else if (anterior) { %><%- variacao(geral.variacao) %> em relação à anterior<% } else { %>conclua outra pesquisa para comparar<% } %></span>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Respostas na pesquisa <%= ultima.numero %></span>
+    <strong class="indicador-valor"><%= ultima.respostas %></strong>
+    <span class="indicador-contexto"><% if (anterior) { const dr = ultima.respostas - anterior.respostas; %><%= dr === 0 ? 'o mesmo número da anterior' : (dr > 0 ? dr + ' a mais' : -dr + ' a menos') + ' que a anterior (' + anterior.respostas + ')' %><% } else { %>primeira pesquisa concluída<% } %></span>
+  </div>
+  <div class="indicador">
+    <span class="indicador-rotulo">Melhor média geral</span>
+    <strong class="indicador-valor"><%= melhorIdx >= 0 ? fmt(geral.valores[melhorIdx]) : '–' %> <small><%= melhorIdx >= 0 ? de : '' %></small></strong>
+    <span class="indicador-contexto"><%= melhorIdx >= 0 ? 'pesquisa ' + pesquisas[melhorIdx].numero + ', concluída em ' + fmtData(pesquisas[melhorIdx].concluida_em) : 'sem notas' %></span>
+  </div>
+</section>
+
+<% if (ev.itens.length) { %>
+<form method="get" action="/formularios/<%= f.id %>/evolucao" id="form-evolucao" class="cartao evolucao-filtros" data-filtro-auto data-filtro-swap>
+  <label>Gráfico de
+    <select name="ver">
+      <% ['geral', 'topico', 'pergunta'].forEach(function (tipo) { const doTipo = ev.itens.filter(function (i) { return i.tipo === tipo; }); if (!doTipo.length) return; %>
+        <optgroup label="<%= tipo === 'geral' ? 'Geral' : tipo === 'topico' ? 'Tópicos' : 'Perguntas de nota' %>">
+          <% doTipo.forEach(function (i) { %><option value="<%= i.chave %>" <%= ev.ver === i.chave ? 'selected' : '' %>><%= i.nome %></option><% }) %>
+        </optgroup>
+      <% }) %>
+    </select>
+  </label>
+  <% if (pesquisas.length > 1) { %>
+  <label>Comparar a
+    <select name="a">
+      <% pesquisas.forEach(function (p) { %><option value="<%= p.numero %>" <%= ev.a === p.numero ? 'selected' : '' %>><%= pesquisaNome(p) %> (<%= fmtData(p.concluida_em) %>)</option><% }) %>
+    </select>
+  </label>
+  <label>com a
+    <select name="b">
+      <% pesquisas.forEach(function (p) { %><option value="<%= p.numero %>" <%= ev.b === p.numero ? 'selected' : '' %>><%= pesquisaNome(p) %> (<%= fmtData(p.concluida_em) %>)</option><% }) %>
+    </select>
+  </label>
+  <% } %>
+</form>
+
+<section class="cartao grafico-cartao" id="evolucao-linha" data-filtro-parte aria-labelledby="evolucao-linha-titulo">
+  <div class="grafico-cabecalho">
+    <h2 id="evolucao-linha-titulo"><%= ev.verNome %> em cada pesquisa</h2>
+    <span class="dica"><%= ev.notaMax ? 'Notas de 1 a ' + ev.notaMax : 'Em % da nota máxima (as perguntas têm faixas diferentes)' %></span>
+  </div>
+  <div class="grafico-area"><%- svgLinha %></div>
+  <% if (pesquisas.length < 2) { %><p class="dica">Por enquanto só há uma pesquisa concluída. Reabra para uma nova pesquisa e conclua-a para ver a linha da evolução.</p><% } %>
+  <details class="tabela-grafico">
+    <summary>Ver tabela</summary>
+    <div class="tabela-rolagem"><table class="tabela">
+      <thead><tr><th>Pesquisa</th><th>Concluída em</th><th><%= ev.verNome %></th><th>Classificação</th></tr></thead>
+      <tbody>
+        <% const itemVer = ev.itens.find(function (i) { return i.chave === ev.ver; }); %>
+        <% pesquisas.forEach(function (p, i) { %><tr><td><%= pesquisaNome(p) %></td><td><%= fmtData(p.concluida_em) %></td><td><%= fmtDe(itemVer.valores[i]) %></td><td><%- selo(itemVer.classes[i]) || '–' %></td></tr><% }) %>
+      </tbody>
+    </table></div>
+  </details>
+</section>
+
+<% if (ev.comparativo) {
+  const pa = pesquisas.find(function (p) { return p.numero === ev.a; });
+  const pb = pesquisas.find(function (p) { return p.numero === ev.b; });
+%>
+<section class="cartao grafico-cartao" id="evolucao-comparativo" data-filtro-parte aria-labelledby="evolucao-comp-titulo">
+  <div class="grafico-cabecalho">
+    <h2 id="evolucao-comp-titulo">Comparativo: pesquisa <%= pa.numero %> × pesquisa <%= pb.numero %></h2>
+    <ul class="legenda">
+      <li><span class="chave s2"></span><%= pesquisaNome(pa) %> (<%= fmtData(pa.concluida_em) %>)</li>
+      <li><span class="chave s1"></span><%= pesquisaNome(pb) %> (<%= fmtData(pb.concluida_em) %>)</li>
+    </ul>
+  </div>
+  <% const resumoComp = { sobe: 0, desce: 0, igual: 0 }; ev.comparativo.forEach(function (c) { if (c.dif === null) return; if (c.dif >= limiar) resumoComp.sobe++; else if (c.dif <= -limiar) resumoComp.desce++; else resumoComp.igual++; }); %>
+  <p class="dica"><%= resumoComp.sobe %> subiram, <%= resumoComp.desce %> caíram e <%= resumoComp.igual %> ficaram iguais (da pesquisa <%= pa.numero %> para a <%= pb.numero %>).</p>
+  <ul class="comparativo">
+    <% ev.comparativo.forEach(function (c) { %>
+      <li class="comparativo-<%= c.tipo %>">
+        <span class="comparativo-nome" title="<%= c.nome %>"><small><%= tipoNome[c.tipo] %></small><%= c.nome %></span>
+        <span class="comparativo-barras">
+          <span class="barras-h-trilho" data-tip="<%= c.nome %>|s2:<%= pesquisaNome(pa) %>: <%= fmtDe(c.a) %>"><span class="barras-h-barra" style="width: <%= ((c.a || 0) / ev.escala * 100).toFixed(2) %>%"><% if (c.a) { %><span class="seg s2" style="flex-grow: 1"></span><% } %></span></span>
+          <span class="barras-h-trilho" data-tip="<%= c.nome %>|s1:<%= pesquisaNome(pb) %>: <%= fmtDe(c.b) %>"><span class="barras-h-barra" style="width: <%= ((c.b || 0) / ev.escala * 100).toFixed(2) %>%"><% if (c.b) { %><span class="seg s1" style="flex-grow: 1"></span><% } %></span></span>
+        </span>
+        <span class="comparativo-valores"><span><%= fmt(c.a) %> → <strong><%= fmt(c.b) %></strong></span><%- variacao(c.dif) %></span>
+      </li>
+    <% }) %>
+  </ul>
+  <details class="tabela-grafico">
+    <summary>Ver tabela</summary>
+    <div class="tabela-rolagem"><table class="tabela">
+      <thead><tr><th>Tipo</th><th>Indicador</th><th><%= pesquisaNome(pa) %></th><th><%= pesquisaNome(pb) %></th><th>Variação</th><th>Classificação (<%= pb.numero %>)</th></tr></thead>
+      <tbody>
+        <% ev.comparativo.forEach(function (c) { %><tr><td><%= tipoNome[c.tipo] %></td><td><%= c.nome %></td><td><%= fmt(c.a) %></td><td><%= fmt(c.b) %></td><td><%- variacao(c.dif) %></td><td><%- selo(c.classeB) || '–' %></td></tr><% }) %>
+      </tbody>
+    </table></div>
+  </details>
+</section>
+<% } %>
+
+<section class="cartao" aria-labelledby="evolucao-todas-titulo">
+  <h2 id="evolucao-todas-titulo"><span class="material-symbols-outlined">table_chart</span> Todas as pesquisas</h2>
+  <p class="dica">Valores <%= ev.notaMax ? 'na faixa de 1 a ' + ev.notaMax : 'em % da nota máxima' %>. A última coluna compara a última pesquisa com a anterior que teve nota naquele indicador.</p>
+  <div class="tabela-rolagem">
+    <table class="tabela tabela-evolucao">
+      <thead><tr><th scope="col">Indicador</th><% pesquisas.forEach(function (p) { %><th scope="col"><%= pesquisaNome(p) %><br><small><%= fmtData(p.concluida_em) %></small></th><% }) %><th scope="col">Variação</th></tr></thead>
+      <tbody>
+        <% ev.itens.forEach(function (it) { %>
+          <tr class="<%= it.tipo === 'geral' ? 'linha-total' : '' %>">
+            <th scope="row"><small class="dica"><%= tipoNome[it.tipo] %></small><br><%= it.nome %></th>
+            <% it.valores.forEach(function (v, i) { %><td><div class="celula-2"><span><%= fmt(v) %></span><%- it.tipo !== 'pergunta' ? selo(it.classes[i]) : '' %></div></td><% }) %>
+            <td><%- variacao(it.variacao) %></td>
+          </tr>
+        <% }) %>
+        <tr>
+          <th scope="row">Respostas</th>
+          <% pesquisas.forEach(function (p) { %><td><%= p.respostas %></td><% }) %>
+          <td><%= anterior ? (ultima.respostas - anterior.respostas > 0 ? '+' : '') + (ultima.respostas - anterior.respostas) : '–' %></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="dica">Classificação na escala de 1 a 5: <strong>4,50 a 5,00</strong> Excelente · <strong>4,00 a 4,49</strong> Bom · <strong>3,00 a 3,99</strong> Atenção · <strong>abaixo de 3,00</strong> Crítico.</p>
+</section>
+<% } else { %>
+  <div class="aviso info" role="status"><span class="material-symbols-outlined">info</span><span>Este formulário não tem perguntas do tipo <strong>Nota</strong>: a evolução compara só a quantidade de respostas. Para comparar notas, inclua perguntas de nota no editor (aba Perguntas).</span></div>
+<% } %>
+
+<section class="cartao grafico-cartao">
+  <div class="grafico-cabecalho"><h2>Respostas em cada pesquisa</h2></div>
+  <div class="grafico-area"><%- svgRespostas %></div>
+  <details class="tabela-grafico">
+    <summary>Ver tabela</summary>
+    <div class="tabela-rolagem"><table class="tabela">
+      <thead><tr><th>Pesquisa</th><th>Respostas</th></tr></thead>
+      <tbody><% pesquisas.forEach(function (p) { %><tr><td><%= pesquisaNome(p) %></td><td><%= p.respostas %></td></tr><% }) %></tbody>
+    </table></div>
+  </details>
+</section>
+
+<section class="cartao" aria-labelledby="evolucao-lista-titulo">
+  <h2 id="evolucao-lista-titulo"><span class="material-symbols-outlined">history</span> Pesquisas concluídas</h2>
+  <div class="tabela-rolagem">
+    <table class="tabela">
+      <thead><tr><th>Pesquisa</th><th>Período</th><th>Respostas</th><th>Média geral</th><th>Concluída por</th><th><span class="sr-only">Ações</span></th></tr></thead>
+      <tbody>
+        <% pesquisas.slice().reverse().forEach(function (p) { const i = pesquisas.indexOf(p); %>
+          <tr>
+            <td><strong><%= pesquisaNome(p) %></strong></td>
+            <td><%= fmtData(p.iniciada_em) %> a <%= fmtData(p.concluida_em) %></td>
+            <td><%= p.respostas %></td>
+            <td><div class="celula-2"><span><%= geral ? fmt(geral.valores[i]) : '–' %></span><%- geral ? selo(geral.classes[i]) : '' %></div></td>
+            <td><%= p.concluida_por_nome || '–' %></td>
+            <td class="acoes-linha">
+              <a class="botao-texto" href="/formularios/<%= f.id %>/resumo?pesquisa=<%= p.numero %>"><span class="material-symbols-outlined">monitoring</span>Resumo</a>
+              <a class="botao-texto" href="/formularios/<%= f.id %>/respostas?pesquisa=<%= p.numero %>"><span class="material-symbols-outlined">inbox</span>Respostas</a>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <p class="dica">O resultado de cada pesquisa foi guardado no momento da conclusão: mudar as perguntas depois não altera os números acima.</p>
+</section>
+<% } %>
+<div class="tooltip-grafico" id="tooltip-grafico" role="status" hidden></div>
+<script src="/js/graficos.js"></script>
+<script src="/js/formularios.js"></script>
+<%- include('../partials/footer') %>

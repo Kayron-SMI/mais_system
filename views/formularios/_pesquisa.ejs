@@ -1,0 +1,25 @@
+<%#
+  Pesquisa vista nas abas Respostas e Resumo: seletor (quando já houve mais de uma pesquisa) e aviso quando a pesquisa
+  vista está concluída (só consulta). Variáveis: f, pesquisas, pesquisa, destino (endereço da aba)
+%>
+<% if (pesquisas.length > 1 || pesquisa.concluida_em) { %>
+<div class="pesquisa-barra">
+  <% if (pesquisas.length > 1) { %>
+  <form method="get" action="<%= destino %>" class="pesquisa-seletor">
+    <label>Pesquisa
+      <select name="pesquisa" data-enviar-ao-mudar>
+        <% pesquisas.slice().reverse().forEach(function (p) { %>
+          <option value="<%= p.numero %>" <%= p.numero === pesquisa.numero ? 'selected' : '' %>>Pesquisa <%= p.numero %> · <%= p.concluida_em ? 'concluída em ' + fmtData(p.concluida_em) : 'atual, em andamento' %></option>
+        <% }) %>
+      </select>
+    </label>
+  </form>
+  <% } %>
+  <% if (pesquisa.concluida_em) { %>
+  <div class="aviso info pesquisa-aviso" role="status">
+    <span class="material-symbols-outlined">task_alt</span>
+    <span>Pesquisa <%= pesquisa.numero %> concluída em <%= fmtDataHora(pesquisa.concluida_em) %>: o resultado está guardado e as respostas ficam só para consulta.<%= pesquisa.atual ? ' Para receber respostas de novo, use Reabrir para nova pesquisa.' : ' As perguntas mostradas são as de hoje no formulário.' %> A comparação entre as pesquisas está na aba <a href="/formularios/<%= f.id %>/evolucao">Evolução</a>.</span>
+  </div>
+  <% } %>
+</div>
+<% } %>

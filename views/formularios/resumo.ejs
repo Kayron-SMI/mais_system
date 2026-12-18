@@ -1,5 +1,6 @@
 <%- include('../partials/header') %>
 <%- include('_cabecalho') %>
+<%- include('_pesquisa', { destino: '/formularios/' + f.id + '/resumo' }) %>
 <%
   const k = indicadores;
   const num = function (n, casas) { return n === null || n === undefined ? '–' : Number(n).toLocaleString('pt-BR', { maximumFractionDigits: casas === undefined ? 1 : casas }); };
@@ -8,13 +9,21 @@
   <div class="indicador">
     <span class="indicador-rotulo">Respostas</span>
     <strong class="indicador-valor"><%= num(k.total, 0) %></strong>
-    <span class="indicador-contexto">desde a criação</span>
+    <span class="indicador-contexto"><%= pesquisas.length > 1 || pesquisa.concluida_em ? 'na pesquisa ' + pesquisa.numero : 'desde a criação' %></span>
   </div>
+  <% if (pesquisa.concluida_em) { %>
+  <div class="indicador">
+    <span class="indicador-rotulo">Concluída em</span>
+    <strong class="indicador-valor indicador-data"><%= fmtData(pesquisa.concluida_em) %></strong>
+    <span class="indicador-contexto">pesquisa <%= pesquisa.numero %> (resultado guardado)</span>
+  </div>
+  <% } else { %>
   <div class="indicador">
     <span class="indicador-rotulo">Últimos 7 dias</span>
     <strong class="indicador-valor"><%= num(k.semana, 0) %></strong>
     <span class="indicador-contexto">respostas recebidas</span>
   </div>
+  <% } %>
   <div class="indicador">
     <span class="indicador-rotulo">Primeira resposta</span>
     <strong class="indicador-valor indicador-data"><%= k.primeira ? fmtData(k.primeira) : '–' %></strong>
@@ -27,7 +36,7 @@
   </div>
 </section>
 
-<% if (locals.topicos) { %><%- include('_topicos', { topicos: topicos, num: num, f: f }) %><% } %>
+<% if (locals.topicos) { %><%- include('_topicos', { topicos: topicos, num: num, f: f, pesquisa: pesquisa }) %><% } %>
 
 <% if (notas) {
   // Média geral: na faixa das perguntas (ex.: "4,2 de 5") quando todas têm a mesma; senão, em % da nota máxima
@@ -68,7 +77,7 @@
 <% } %>
 
 <section class="cartao grafico-cartao">
-  <div class="grafico-cabecalho"><h2>Respostas por dia (últimos 30 dias)</h2></div>
+  <div class="grafico-cabecalho"><h2>Respostas por dia (<%= pesquisa.concluida_em ? 'últimos 30 dias até a conclusão' : 'últimos 30 dias' %>)</h2></div>
   <div class="grafico-area"><%- svgDias %></div>
   <details class="tabela-grafico">
     <summary>Ver tabela</summary>

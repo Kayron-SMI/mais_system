@@ -36,7 +36,8 @@ function mostrar(res, f, extra) {
 
 async function jaRespondeu(f, usuario) {
   if (!f.uma_resposta || !usuario) return false;
-  const { rowCount } = await db.query('SELECT 1 FROM formulario_respostas WHERE formulario_id = $1 AND usuario_id = $2 LIMIT 1', [f.id, usuario.id]);
+  // Vale para a pesquisa atual: numa pesquisa nova (Reabrir para nova pesquisa) a pessoa responde de novo
+  const { rowCount } = await db.query('SELECT 1 FROM formulario_respostas WHERE formulario_id = $1 AND usuario_id = $2 AND pesquisa = $3 LIMIT 1', [f.id, usuario.id, f.pesquisa_atual]);
   return rowCount > 0;
 }
 
@@ -71,8 +72,14 @@ router.post('/:token', async (req, res) => {
   if (Object.keys(erros).length) {
     return mostrar(res.status(422), f, { valores: req.body, erros, erroGeral: 'Confira as perguntas marcadas abaixo.' });
   }
-  await db.query('INSERT INTO formulario_respostas (formulario_id, usuario_id, respostas) VALUES ($1, $2, $3)',
-    [f.id, f.exige_login && req.usuario ? req.usuario.id : null, JSON.stringify(respostas)]);
+  // Grava na pesquisa atual, conferindo de novo que o formulário aceita respostas. FOR SHARE espera uma conclusão em
+  // andamento (que trava o formulário): a resposta entra antes da fotografia do resultado ou é recusada.
+  const { rowCount } = await db.query(
+    `INSERT INTO formulario_respostas (formulario_id, usuario_id, respostas, pesquisa)
+     SELECT id, $2, $3, pesquisa_atual FROM formularios WHERE id = $1 AND aceitando AND concluido_em IS NULL FOR SHARE`,
+    [f.id, f.exige_login && req.usuario ? req.usuario.id : null, JSON.stringify(respostas)]
+  );
+  if (!rowCount) return mostrar(res.status(409), f, { situacao: 'encerrado' });
   res.redirect(`/f/${f.token}/enviado`);
 });
 

@@ -1446,3 +1446,39 @@ dialog.dialogo.seletor { width: min(880px, calc(100vw - 32px)); overflow-x: hidd
 .editor-topico > span .material-symbols-outlined { font-size: 18px; color: var(--primaria); }
 .editor-topico input { margin: 0; }
 .editor-topico .dica { margin: 0; }
+
+/* v1.62.0 – Formulários: pesquisas (concluir/reabrir) e aba Evolução. Variação sempre com ícone e texto */
+.aviso.info { background: var(--primaria-clara); color: var(--texto); }
+.aviso.info .material-symbols-outlined { color: var(--primaria); }
+.pesquisa-barra { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-3); margin-bottom: var(--s-4); }
+.pesquisa-seletor { margin: 0; }
+.pesquisa-seletor label { margin: 0; }
+.pesquisa-seletor select { margin: 0; min-width: 280px; }
+.pesquisa-aviso { flex: 1 1 320px; margin: 0; }
+.evolucao-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); margin-bottom: var(--s-4); }
+.evolucao-filtros label { margin: 0; flex: 1 1 220px; }
+.evolucao-filtros select { margin: 0; width: 100%; }
+.comparativo { list-style: none; margin: var(--s-3) 0 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-3); }
+.comparativo li { display: grid; grid-template-columns: minmax(120px, 34%) 1fr minmax(9rem, auto); align-items: center; gap: var(--s-3); font-size: .86rem; }
+.comparativo-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comparativo-nome small { display: block; color: var(--suave); font-size: .74rem; }
+.comparativo-geral .comparativo-nome { font-weight: 500; }
+.comparativo-barras { display: flex; flex-direction: column; gap: 2px; }
+.comparativo-barras .barras-h-trilho { padding: 2px 0; }
+.comparativo-barras .barras-h-barra { height: 10px; }
+.comparativo-valores { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
+.seg.s2 { background: var(--serie-2); }
+.variacao { display: inline-flex; align-items: center; gap: 2px; color: var(--texto); font-size: .82rem; white-space: nowrap; }
+.variacao .material-symbols-outlined { font-size: 16px; }
+.variacao.sobe .material-symbols-outlined { color: var(--ok); }
+.variacao.desce .material-symbols-outlined { color: var(--erro); }
+.variacao.igual { color: var(--suave); }
+.variacao.igual .material-symbols-outlined { color: var(--suave); }
+.tabela-evolucao td, .tabela-evolucao th[scope="row"] { vertical-align: top; }
+.tabela-evolucao .celula-2 .selo { align-self: flex-start; }
+.tabela-evolucao .linha-total th, .tabela-evolucao .linha-total td { border-bottom: 2px solid var(--divisor); font-weight: 500; }
+@media (max-width: 600px) {
+  .comparativo li { grid-template-columns: 1fr; gap: var(--s-1); }
+  .comparativo-valores { flex-direction: row; justify-content: space-between; align-items: center; }
+  .pesquisa-seletor select { min-width: 0; width: 100%; }
+}

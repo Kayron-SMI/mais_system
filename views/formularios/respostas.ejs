@@ -1,12 +1,14 @@
 <%- include('../partials/header') %>
 <%- include('_cabecalho') %>
+<% const qPesquisa = pesquisa.atual ? '' : 'pesquisa=' + pesquisa.numero; %>
+<%- include('_pesquisa', { destino: '/formularios/' + f.id + '/respostas' }) %>
 <div class="titulo-acao">
-  <h2 class="sem-margem"><%= qtdRespostas %> resposta(s)</h2>
+  <h2 class="sem-margem"><%= qtdVista %> resposta(s)<%= pesquisas.length > 1 ? ' na pesquisa ' + pesquisa.numero : '' %></h2>
   <div class="form-cabecalho-acoes">
-    <% if (qtdRespostas) { %>
-      <a class="botao secundario" href="/formularios/<%= f.id %>/respostas.csv"><span class="material-symbols-outlined">download</span>Baixar planilha</a>
-      <% if (f.sou_dono) { %>
-      <form method="post" action="/formularios/<%= f.id %>/respostas/excluir-todas" data-confirmar="<%= 'Excluir TODAS as ' + qtdRespostas + ' respostas deste formulário?\n\nNão dá para desfazer (só restaurando um backup).' %>">
+    <% if (qtdVista) { %>
+      <a class="botao secundario" href="/formularios/<%= f.id %>/respostas.csv<%= qPesquisa ? '?' + qPesquisa : '' %>"><span class="material-symbols-outlined">download</span>Baixar planilha</a>
+      <% if (f.sou_dono && pesquisa.editavel) { %>
+      <form method="post" action="/formularios/<%= f.id %>/respostas/excluir-todas" data-confirmar="<%= 'Excluir TODAS as ' + qtdVista + ' respostas da pesquisa atual?\n\nNão dá para desfazer (só restaurando um backup).' %>">
         <%- include('../partials/csrf') %>
         <button class="botao-texto"><span class="material-symbols-outlined">delete_sweep</span>Excluir todas</button>
       </form>
@@ -15,24 +17,26 @@
   </div>
 </div>
 
-<% if (!qtdRespostas) { %>
+<% if (!qtdVista) { %>
   <section class="cartao vazio-grande">
     <span class="material-symbols-outlined">inbox</span>
-    <p>Nenhuma resposta ainda. Envie o link do formulário (botão <strong>Copiar link</strong>) para as pessoas responderem.</p>
+    <p><%- pesquisa.atual && f.pesquisa_atual > 1 ? 'Nenhuma resposta nesta pesquisa ainda (a contagem começou do zero). ' : 'Nenhuma resposta ainda. ' %>Envie o link do formulário (botão <strong>Copiar link</strong>) para as pessoas responderem.</p>
   </section>
 <% } else { %>
 <div class="form-respostas">
-  <% respostas.forEach(function (r, i) { const numero = qtdRespostas - ((pagina - 1) * porPagina + i); %>
+  <% respostas.forEach(function (r, i) { const numero = qtdVista - ((pagina - 1) * porPagina + i); %>
     <article class="cartao form-resposta" id="resposta-<%= r.id %>" aria-labelledby="resposta-titulo-<%= r.id %>">
       <div class="form-resposta-topo">
         <div>
           <h2 id="resposta-titulo-<%= r.id %>">Resposta nº <%= numero %></h2>
           <p class="dica"><span class="material-symbols-outlined icone-texto">schedule</span><%= fmtDataHora(r.criada_em) %><% if (f.exige_login || r.usuario_nome) { %> · <span class="material-symbols-outlined icone-texto">person</span><%= r.usuario_nome ? r.usuario_nome + ' (' + r.usuario_email + ')' : 'anônimo' %><% } %></p>
         </div>
+        <% if (pesquisa.editavel) { %>
         <form method="post" action="/formularios/<%= f.id %>/respostas/<%= r.id %>/excluir" data-confirmar="Excluir esta resposta?">
           <%- include('../partials/csrf') %>
           <button class="icone-botao escuro" aria-label="Excluir a resposta nº <%= numero %>" title="Excluir"><span class="material-symbols-outlined">delete</span></button>
         </form>
+        <% } %>
       </div>
       <dl class="form-resposta-lista">
         <% perguntas.forEach(function (c) { const t = textoResposta(c, r.respostas[c.id]); %>
@@ -47,9 +51,9 @@
 </div>
 <% if (paginas > 1) { %>
   <nav class="paginacao" aria-label="Páginas">
-    <% if (pagina > 1) { %><a class="botao-texto" href="?pagina=<%= pagina - 1 %>"><span class="material-symbols-outlined">chevron_left</span>Anteriores</a><% } %>
+    <% if (pagina > 1) { %><a class="botao-texto" href="?<%= qPesquisa ? qPesquisa + '&' : '' %>pagina=<%= pagina - 1 %>"><span class="material-symbols-outlined">chevron_left</span>Anteriores</a><% } %>
     <span>Página <%= pagina %> de <%= paginas %></span>
-    <% if (pagina < paginas) { %><a class="botao-texto" href="?pagina=<%= pagina + 1 %>">Próximas<span class="material-symbols-outlined">chevron_right</span></a><% } %>
+    <% if (pagina < paginas) { %><a class="botao-texto" href="?<%= qPesquisa ? qPesquisa + '&' : '' %>pagina=<%= pagina + 1 %>">Próximas<span class="material-symbols-outlined">chevron_right</span></a><% } %>
   </nav>
 <% } %>
 <% } %>

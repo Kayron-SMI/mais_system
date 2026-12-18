@@ -584,3 +584,21 @@ UPDATE usuarios u SET equipe_id = (SELECT es.equipe_id FROM equipe_supervisores 
 
 -- v1.58.0: o tipo de evento 'transferencia' (Novo andamento > Transferência) entrou nas regras eventos_tipo_check acima
 -- (todas precisam aceitar os tipos novos: o esquema roda inteiro a cada início).
+
+-- v1.62.0: pesquisas do formulário. "Concluir" guarda o resultado da pesquisa atual (formulario_pesquisas) e para de
+-- aceitar respostas; "Reabrir para nova pesquisa" começa a próxima do zero. Cada resposta guarda o número da pesquisa.
+ALTER TABLE formularios ADD COLUMN IF NOT EXISTS pesquisa_atual INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE formularios ADD COLUMN IF NOT EXISTS pesquisa_iniciada_em TIMESTAMPTZ;
+ALTER TABLE formularios ADD COLUMN IF NOT EXISTS concluido_em TIMESTAMPTZ;
+ALTER TABLE formulario_respostas ADD COLUMN IF NOT EXISTS pesquisa INTEGER NOT NULL DEFAULT 1;
+CREATE INDEX IF NOT EXISTS formulario_respostas_pesquisa ON formulario_respostas (formulario_id, pesquisa, criada_em);
+CREATE TABLE IF NOT EXISTS formulario_pesquisas (
+  formulario_id INTEGER NOT NULL REFERENCES formularios(id) ON DELETE CASCADE,
+  numero        INTEGER NOT NULL,
+  iniciada_em   TIMESTAMPTZ NOT NULL,
+  concluida_em  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  concluida_por INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+  respostas     INTEGER NOT NULL,
+  resultado     JSONB NOT NULL, -- fotografia do resultado (notas, tópicos e perguntas de nota), ver fotografar() em src/services/formularios.js
+  PRIMARY KEY (formulario_id, numero)
+);

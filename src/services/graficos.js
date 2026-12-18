@@ -52,19 +52,30 @@ function abrir(titulo) {
   return `<svg class="grafico" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(titulo)}"><line class="guia" x1="0" x2="0" y1="${M.t}" y2="${H - M.b}" hidden/>`;
 }
 
-// Linhas (tendência): series = [{ chave, nome, classe }]
-function linhas(dados, series, titulo) {
-  const max = Math.max(0, ...dados.flatMap((d) => series.map((s) => d[s.chave])));
-  const { topo, passo } = escala(max);
+// Linhas (tendência): series = [{ chave, nome, classe }]. opcoes: topo/passo (eixo fixo, ex.: notas de 0 a 5),
+// formato(valor) para o texto da dica e dica(d) para o título dela. Valor null não é desenhado (a linha se interrompe).
+function linhas(dados, series, titulo, opcoes = {}) {
+  const max = Math.max(0, ...dados.flatMap((d) => series.map((s) => d[s.chave] || 0)));
+  const { topo, passo } = opcoes.topo ? { topo: opcoes.topo, passo: opcoes.passo || escala(opcoes.topo).passo } : escala(max);
+  const formato = opcoes.formato || ((v) => v);
   const rotulos = dados.map((d) => d.rotulo);
   const f = moldura(rotulos, topo, passo);
   let svg = abrir(titulo) + f.svg;
   for (const s of series) {
-    const pts = dados.map((d, i) => `${f.cx(i).toFixed(1)},${f.y(d[s.chave]).toFixed(1)}`);
-    svg += `<polyline class="linha ${s.classe}" points="${pts.join(' ')}"/>`;
-    dados.forEach((d, i) => { svg += `<circle class="ponto ${s.classe}" cx="${f.cx(i).toFixed(1)}" cy="${f.y(d[s.chave]).toFixed(1)}" r="4"/>`; });
+    // Trechos contínuos (sem null): cada um vira uma linha
+    let trecho = [];
+    const fechar = () => { if (trecho.length > 1) svg += `<polyline class="linha ${s.classe}" points="${trecho.join(' ')}"/>`; trecho = []; };
+    dados.forEach((d, i) => {
+      if (d[s.chave] === null || d[s.chave] === undefined) return fechar();
+      trecho.push(`${f.cx(i).toFixed(1)},${f.y(d[s.chave]).toFixed(1)}`);
+    });
+    fechar();
+    dados.forEach((d, i) => {
+      if (d[s.chave] === null || d[s.chave] === undefined) return;
+      svg += `<circle class="ponto ${s.classe}" cx="${f.cx(i).toFixed(1)}" cy="${f.y(d[s.chave]).toFixed(1)}" r="4"/>`;
+    });
   }
-  const tips = dados.map((d) => `${d.rotulo}|${series.map((s) => `${s.classe}:${s.nome}: ${d[s.chave]}`).join('|')}`);
+  const tips = dados.map((d) => `${opcoes.dica ? opcoes.dica(d) : d.rotulo}|${series.map((s) => `${s.classe}:${s.nome}: ${d[s.chave] === null || d[s.chave] === undefined ? 'sem dado' : formato(d[s.chave])}`).join('|')}`);
   return `${svg}${faixasHover(rotulos, f.faixa, f.cx, tips)}</svg>`;
 }
 

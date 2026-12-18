@@ -151,9 +151,9 @@ async function carregar(usuario, id) {
 async function listar(usuario) {
   const { rows } = await db.query(
     `SELECT f.id, f.titulo, f.token, f.aceitando, f.exige_login, f.atualizado_em, f.dono_id, d.nome AS dono_nome,
-            (f.dono_id = $1) AS sou_dono,
-            (SELECT COUNT(*) FROM formulario_respostas r WHERE r.formulario_id = f.id)::int AS qtd_respostas,
-            (SELECT MAX(criada_em) FROM formulario_respostas r WHERE r.formulario_id = f.id) AS ultima_resposta
+            f.pesquisa_atual, f.concluido_em, (f.dono_id = $1) AS sou_dono,
+            (SELECT COUNT(*) FROM formulario_respostas r WHERE r.formulario_id = f.id AND r.pesquisa = f.pesquisa_atual)::int AS qtd_respostas,
+            (SELECT MAX(criada_em) FROM formulario_respostas r WHERE r.formulario_id = f.id AND r.pesquisa = f.pesquisa_atual) AS ultima_resposta
        FROM formularios f JOIN usuarios d ON d.id = f.dono_id
       WHERE f.dono_id = $1 OR EXISTS (SELECT 1 FROM formulario_compartilhamentos c WHERE c.formulario_id = f.id AND c.usuario_id = $1)
       ORDER BY f.atualizado_em DESC`,
@@ -409,16 +409,150 @@ function resumirTopicos(campos, respostas, { separar = null, exigeLogin = false 
   };
 }
 
-// Respostas por dia (últimos 30 dias, fuso de São Paulo) para o gráfico do resumo
-async function porDia(formularioId) {
+// Respostas por dia de uma pesquisa (30 dias até hoje, ou até a conclusão; fuso de São Paulo) para o gráfico do resumo
+async function porDia(formularioId, pesquisa = 1, ate = null) {
   const { rows } = await db.query(
-    `SELECT to_char(d, 'YYYY-MM-DD') AS dia, to_char(d, 'DD/MM') AS rotulo,
+    `WITH fim AS (SELECT (COALESCE($3::timestamptz, now()) AT TIME ZONE 'America/Sao_Paulo')::date AS dia)
+     SELECT to_char(d, 'YYYY-MM-DD') AS dia, to_char(d, 'DD/MM') AS rotulo,
             (SELECT COUNT(*) FROM formulario_respostas r
-              WHERE r.formulario_id = $1 AND (r.criada_em AT TIME ZONE 'America/Sao_Paulo')::date = d)::int AS respostas
-       FROM generate_series((now() AT TIME ZONE 'America/Sao_Paulo')::date - 29, (now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 day') d`,
+              WHERE r.formulario_id = $1 AND r.pesquisa = $2 AND (r.criada_em AT TIME ZONE 'America/Sao_Paulo')::date = d)::int AS respostas
+       FROM fim, generate_series(fim.dia - 29, fim.dia, interval '1 day') d`,
+    [formularioId, pesquisa, ate]
+  );
+  return rows;
+}
+
+// ---------- Pesquisas (concluir, reabrir e evolução) ----------
+// Um formulário passa por pesquisas numeradas (1, 2, 3...). "Concluir" fotografa o resultado da pesquisa atual em
+// formulario_pesquisas e para de aceitar respostas; "Reabrir para nova pesquisa" começa a próxima, contando do zero.
+// As respostas antigas continuam guardadas (formulario_respostas.pesquisa) e o resultado fica na aba Evolução.
+
+// Fotografia do resultado: o que a aba Evolução compara. prop = nota em proporção da nota máxima (0 a 1), o que deixa
+// comparar perguntas e pesquisas com faixas diferentes; media/notaMax ficam para mostrar na faixa da pergunta.
+function fotografar(campos, respostas) {
+  const resumo = resumir(campos, respostas);
+  const notas = resumo.filter((r) => r.campo.tipo === 'nota');
+  const qtd = notas.reduce((a, r) => a + r.responderam, 0);
+  const faixas = [...new Set(notas.map((r) => r.notaMax))];
+  const topicos = topicosDe(campos);
+  const valores = valoresTopicos(topicos, respostas);
+  return {
+    versao: 1,
+    respostas: respostas.length,
+    geral: notas.length ? {
+      prop: qtd ? notas.reduce((a, r) => a + r.somaProporcao, 0) / qtd : null,
+      media: qtd && faixas.length === 1 ? notas.reduce((a, r) => a + r.soma, 0) / qtd : null,
+      notaMax: faixas.length === 1 ? faixas[0] : null,
+      qtd,
+    } : null,
+    topicos: topicos.map((t) => {
+      const v = valores[t.chave];
+      return { chave: t.chave, nome: t.nome, prop: v.nota5 === null ? null : v.nota5 / 5, media: v.media, notaMax: v.notaMax || null, perguntas: t.campos.length };
+    }),
+    perguntas: notas.map((r) => ({
+      id: r.campo.id, titulo: r.campo.titulo || 'Pergunta sem título', topico: r.campo.topico || null,
+      prop: r.media === null ? null : r.media / r.notaMax, media: r.media, notaMax: r.notaMax, responderam: r.responderam,
+    })),
+  };
+}
+
+async function listarPesquisas(formularioId) {
+  const { rows } = await db.query(
+    `SELECT p.numero, p.iniciada_em, p.concluida_em, p.respostas, p.resultado, u.nome AS concluida_por_nome
+       FROM formulario_pesquisas p LEFT JOIN usuarios u ON u.id = p.concluida_por
+      WHERE p.formulario_id = $1 ORDER BY p.numero`,
     [formularioId]
   );
   return rows;
+}
+
+// Conclui a pesquisa atual: fotografa o resultado e para de aceitar respostas. Trava o formulário (FOR UPDATE) para
+// que uma resposta chegando ao mesmo tempo não fique de fora da fotografia (o envio público espera a trava).
+// Devolve { erro } ou { numero, respostas }.
+async function concluir(usuario, formularioId) {
+  return db.transacao(async (client) => {
+    const { rows: [f] } = await client.query('SELECT * FROM formularios WHERE id = $1 FOR UPDATE', [formularioId]);
+    if (!f) return { erro: 'Formulário não encontrado.' };
+    if (f.concluido_em) return { erro: `A pesquisa ${f.pesquisa_atual} já está concluída.` };
+    const { rows: respostas } = await client.query(
+      'SELECT respostas FROM formulario_respostas WHERE formulario_id = $1 AND pesquisa = $2', [f.id, f.pesquisa_atual]
+    );
+    if (!respostas.length) return { erro: 'A pesquisa ainda não tem respostas: não há resultado para guardar.' };
+    const resultado = fotografar(f.campos, respostas);
+    await client.query(
+      `INSERT INTO formulario_pesquisas (formulario_id, numero, iniciada_em, concluida_por, respostas, resultado)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [f.id, f.pesquisa_atual, f.pesquisa_iniciada_em || f.criado_em, usuario.id, respostas.length, JSON.stringify(resultado)]
+    );
+    await client.query('UPDATE formularios SET concluido_em = now(), aceitando = FALSE, atualizado_em = now() WHERE id = $1', [f.id]);
+    return { numero: f.pesquisa_atual, respostas: respostas.length };
+  });
+}
+
+// Começa a próxima pesquisa do zero e volta a aceitar respostas. Devolve { erro } ou { numero }.
+async function reabrir(formularioId) {
+  const { rows: [f] } = await db.query(
+    `UPDATE formularios SET pesquisa_atual = pesquisa_atual + 1, pesquisa_iniciada_em = now(), concluido_em = NULL,
+            aceitando = TRUE, atualizado_em = now()
+      WHERE id = $1 AND concluido_em IS NOT NULL RETURNING pesquisa_atual`,
+    [formularioId]
+  );
+  return f ? { numero: f.pesquisa_atual } : { erro: 'Conclua a pesquisa atual antes de começar uma nova.' };
+}
+
+// Monta a aba Evolução a partir das pesquisas concluídas (em ordem).
+// Itens comparados: 'geral' (média geral das notas), 't:<tópico>' e 'p:<id da pergunta>'.
+// Escala: se todas as perguntas de nota de todas as pesquisas têm a mesma faixa (ex.: 1 a 5), os valores saem nela
+// (a média); senão, em % da nota máxima. ver = item do gráfico; a/b = pesquisas comparadas (padrão: penúltima × última).
+function montarEvolucao(pesquisas, { ver = 'geral', a = null, b = null } = {}) {
+  const faixas = new Set();
+  for (const p of pesquisas) for (const q of p.resultado.perguntas || []) faixas.add(q.notaMax);
+  const notaMax = faixas.size === 1 ? [...faixas][0] : null;
+  const escala = notaMax || 100;
+  const valor = (x) => (x && x.prop !== null && x.prop !== undefined ? x.prop * escala : null);
+  const classe = (x) => (x && x.prop !== null && x.prop !== undefined ? classificar(x.prop * 5) : null);
+
+  // Itens: na ordem da pesquisa mais recente; os que só existiam nas antigas vão depois
+  const itens = new Map();
+  const add = (chave, tipo, nome) => { if (!itens.has(chave)) itens.set(chave, { chave, tipo, nome }); };
+  for (const p of [...pesquisas].reverse()) {
+    if (p.resultado.geral) add('geral', 'geral', 'Média geral das notas');
+    for (const t of p.resultado.topicos || []) add('t:' + t.chave, 'topico', t.nome);
+    for (const q of p.resultado.perguntas || []) add('p:' + q.id, 'pergunta', q.titulo);
+  }
+  const ordem = { geral: 0, topico: 1, pergunta: 2 };
+  const lista = [...itens.values()].sort((x, y) => ordem[x.tipo] - ordem[y.tipo]);
+  const dado = (p, chave) => {
+    const r = p.resultado;
+    if (chave === 'geral') return r.geral;
+    if (chave.startsWith('t:')) return (r.topicos || []).find((t) => 't:' + t.chave === chave) || null;
+    return (r.perguntas || []).find((q) => 'p:' + q.id === chave) || null;
+  };
+  // Tabela: valor de cada item em cada pesquisa e a variação da penúltima para a última que têm valor
+  for (const it of lista) {
+    it.valores = pesquisas.map((p) => valor(dado(p, it.chave)));
+    it.classes = pesquisas.map((p) => classe(dado(p, it.chave)));
+    const comValor = it.valores.map((v, i) => [v, i]).filter(([v]) => v !== null);
+    it.variacao = comValor.length >= 2 ? comValor[comValor.length - 1][0] - comValor[comValor.length - 2][0] : null;
+  }
+
+  const numeros = pesquisas.map((p) => p.numero);
+  const nb = numeros.includes(b) ? b : numeros[numeros.length - 1];
+  const na = numeros.includes(a) && a !== nb ? a : [...numeros].reverse().find((n) => n !== nb) ?? null;
+  const pa = pesquisas.find((p) => p.numero === na) || null;
+  const pb = pesquisas.find((p) => p.numero === nb) || null;
+  const comparativo = pa && pb ? lista.map((it) => {
+    const va = valor(dado(pa, it.chave));
+    const vb = valor(dado(pb, it.chave));
+    return { ...it, a: va, b: vb, classeB: classe(dado(pb, it.chave)), dif: va !== null && vb !== null ? vb - va : null };
+  }).filter((c) => c.a !== null || c.b !== null) : null;
+
+  const escolhido = lista.find((it) => it.chave === ver) || lista[0] || null;
+  return {
+    notaMax, escala, itens: lista, comparativo, a: na, b: nb,
+    ver: escolhido ? escolhido.chave : null, verNome: escolhido ? escolhido.nome : null,
+    serie: escolhido ? pesquisas.map((p, i) => ({ numero: p.numero, concluida_em: p.concluida_em, valor: escolhido.valores[i] })) : [],
+  };
 }
 
 function linkPublico(req, token) {
@@ -429,4 +563,5 @@ function linkPublico(req, token) {
 module.exports = {
   TIPOS, LIMITES, NOTAS, rotulosNota, normalizarCampos, lerRespostas, carregar, listar, criar, salvarDefinicao, gravarImagem, idsImagens,
   limparImagens, excluir, duplicar, textoResposta, resumir, resumirNotas, resumirTopicos, classificar, porDia, linkPublico, novoToken,
+  fotografar, listarPesquisas, concluir, reabrir, montarEvolucao,
 };

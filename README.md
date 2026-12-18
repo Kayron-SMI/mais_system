@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **18/12/2026** · Versão **1.61.0**
+> Última atualização: **18/12/2026** · Versão **1.62.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -13,7 +13,7 @@ Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipe
 - cada atendente organiza as demandas de que é responsável no seu **Kanban** individual, e a equipe acompanha as entregas em **Dashboards**;
 - cada pessoa tem a sua **Organização pessoal**: um quadro privado estilo Trello, com listas e cartões livres;
 - o que cada pessoa pode fazer vem do seu **perfil de acesso** (um conjunto de funções), criado e ajustado na Administração;
-- quem tem a função cria **Formulários** (estilo Google Formulários), com link para responder sem login, respostas e resumo;
+- quem tem a função cria **Formulários** (estilo Google Formulários), com link para responder sem login, respostas e resumo, e pode **concluir** cada pesquisa e **reabrir para uma nova**, comparando as pesquisas na aba **Evolução**;
 - a navegação é por um **menu lateral** com submenus;
 - o solicitante acompanha tudo até a conclusão e recebe avisos por e-mail;
 - **toda demanda abre um protocolo na Voalle automaticamente**, só com título e descrição. A triagem categoriza a solicitação (matriz da categoria), tudo o que acontece depois vira **relato**, e a conclusão **encerra** a solicitação na Voalle.
@@ -153,7 +153,7 @@ O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um c
 | **Organização pessoal** | `/organizacao` | Função *Organização pessoal* | Quadro **privado** estilo Trello: listas e cartões livres, arrastar entre listas, cores, etiquetas, datas, checklist, membros, comentários e itens arquivados (seção 3.5). |
 | **Notificações** | `/notificacoes` (e o sino no topo) | Todos | Lista de notificações com **Ir para a demanda**, marcar como lida, excluir, *Marcar todas como lidas*, *Excluir lidas* e *Excluir todas* (seção 5.3). |
 | **Demandas da equipe > Excluídas** | `/painel/excluidas` | Função *Atender demandas* | Lixeira e excluídas definitivamente das equipes em que a pessoa atende (com mais de uma: filtro e coluna **Equipe**). Todos da equipe consultam; quem tem a função *Excluir demandas* restaura, exclui definitivamente e remove registros (seção 4.6). |
-| **Formulários** | `/formularios` | Função *Formulários* | Formulários estilo Google Formulários: editor com arrastar, link público, respostas, resumo e configurações (seção 3.10). |
+| **Formulários** | `/formularios` | Função *Formulários* | Formulários estilo Google Formulários: editor com arrastar, link público, respostas, resumo, evolução das pesquisas e configurações (seção 3.10). |
 | **Responder formulário** | `/f/<código>` | Qualquer pessoa com o link (ou só quem tem login, se o formulário exigir) | Página do formulário, sem o menu do sistema (seção 3.10). |
 | **Administração** | `/admin/...` | Cada submenu com a sua função | Uma tela para cada submenu do menu lateral: **cadastros** (Usuários; **Lixeira de usuários**; **Perfis de acesso**; Equipes, com *Recebe chamados*, os **supervisores** e a abertura automática na Voalle; Categorias; Tipos de andamento, com a **etapa do Kanban**), **Servidor** (seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9). |
 
@@ -171,7 +171,7 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 | **Demandas da equipe** | Função *Atender demandas* (com equipe), supervisor de alguma equipe ou função *Ver todas as demandas* | Lista, **Kanban**, Excluídas (quem não atende vê só a lista, sem submenu). A dica mostra a equipe (ou *N equipes*; com *Ver todas as demandas*, *Todas as equipes*). Não há menus *Supervisão* nem *Todas as demandas*: tudo fica em *Demandas da equipe* e *Dashboards*, com o filtro **Equipe** dentro da tela |
 | **Dashboards** | Função *Dashboards*, supervisor de alguma equipe ou *Dashboards de todas as equipes* | – (fica logo abaixo de *Demandas da equipe*; agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
 | **Organização pessoal** | Função *Organização pessoal* | – (fica abaixo de *Demandas da equipe* e *Dashboards*; quem não tem esses itens vê logo abaixo de *Meus chamados*) |
-| **Formulários** | Função *Formulários* | – (as abas Perguntas, Respostas, Resumo e Configurações ficam dentro de cada formulário) |
+| **Formulários** | Função *Formulários* | – (as abas Perguntas, Respostas, Resumo, Evolução e Configurações ficam dentro de cada formulário) |
 | **Administração** | Quem tem alguma função de Administração (só as áreas liberadas aparecem) | **Usuários** (com um 2º nível, que abre ao lado ao passar o mouse: *Usuários*, **Cadastros pendentes** e *Lixeira de usuários*; com pedidos aguardando, o número aparece em *Administração*, em *Usuários* e em *Cadastros pendentes*), **Perfis de acesso**, Equipes, Categorias, Tipos de andamento, **Servidor** (saúde e alertas; seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9) |
 | Notificações (com o nº de não lidas) | Todos | – |
 | Minha conta | Todos | – |
@@ -392,16 +392,17 @@ Endereço: `/formularios` (menu *Formulários*). Código: [src/routes/formulario
 
 **Quem usa:** só quem tem a função **Formulários** no perfil de acesso (*Administração > Perfis de acesso*). Cada pessoa vê **só os formulários que criou** e os que foram **compartilhados com ela**. Nem o admin vê os formulários dos outros.
 
-**Lista** (`/formularios`): todos os formulários da pessoa, com situação (*Aceitando*/*Encerrado*, *Login*/*Anônimo*), número de respostas, última resposta e atalhos (Editar, Respostas, Resumo, **Copiar link**). Botão **Novo formulário** cria um com uma pergunta de exemplo e abre o editor. Podem ser criados quantos formulários forem necessários.
+**Lista** (`/formularios`): todos os formulários da pessoa, com situação (*Aceitando*/*Encerrado*/*Pesquisa N concluída*, *Login*/*Anônimo*), número de respostas e última resposta **da pesquisa atual** e atalhos (Editar, Respostas, Resumo, Evolução quando já houve pesquisa concluída, **Copiar link**). Botão **Novo formulário** cria um com uma pergunta de exemplo e abre o editor. Podem ser criados quantos formulários forem necessários.
 
-Cada formulário tem quatro **abas** (partes do mesmo formulário, como no Google Formulários), com **Copiar link** e **Abrir** sempre no topo:
+Cada formulário tem cinco **abas** (partes do mesmo formulário, como no Google Formulários), com **Copiar link**, **Abrir** e **Concluir pesquisa** / **Reabrir para nova pesquisa** sempre no topo:
 
 | Aba | O que tem |
 |---|---|
 | **Perguntas** | Editor: **banner** (imagem larga no topo), título, descrição e as perguntas. Cada pergunta tem título, descrição opcional, tipo, **Obrigatória**, mover para cima/baixo, **Duplicar** e **Excluir**. A ordem muda **arrastando pela alça** ⠿ ou com as **setas do teclado** na alça. Tudo é **salvo sozinho** (o status mostra *Salvando…* / *Salvo às HH:MM*; se a rede falhar, tenta de novo a cada 5 s e avisa antes de sair da página) |
-| **Respostas** | Uma resposta embaixo da outra (50 por página, a mais recente em cima), cada uma num cartão com o número (*Resposta nº N*), data e hora, quem respondeu (com login) e **todas as perguntas na vertical**, cada pergunta com a resposta ao lado (no celular, embaixo) e *Sem resposta* quando ficou em branco; excluir uma resposta, **Baixar planilha** (CSV para o Excel) e **Excluir todas** (só o dono) |
-| **Resumo** | Indicadores (total, últimos 7 dias, primeira e última resposta), cartão **Média geral das notas** com a média de cada pergunta (se houver pergunta do tipo nota), cartão **Indicadores por tópico** (se alguma pergunta de nota tiver tópico; veja abaixo), gráfico de **respostas por dia** (30 dias; os dias do eixo aparecem espaçados, sem encostar, sempre com o último dia) e um cartão por pergunta: barras com quantidade e % por opção (múltipla escolha, caixas, lista, escala e nota, com média na escala e na nota), média/menor/maior (número) e as últimas 10 respostas (texto, e-mail, data, hora). Todo gráfico tem **Ver tabela** |
-| **Configurações** | Aceitando respostas; **Exigir login**; **Uma resposta por pessoa** (só com login); mensagem depois de enviar; link do formulário com **Gerar link novo** (o antigo para de funcionar); **Compartilhar** com outras pessoas que tenham a função; **Duplicar** (sem as respostas); **Excluir** (com respostas e imagens) |
+| **Respostas** | Uma resposta embaixo da outra (50 por página, a mais recente em cima), cada uma num cartão com o número (*Resposta nº N*), data e hora, quem respondeu (com login) e **todas as perguntas na vertical**, cada pergunta com a resposta ao lado (no celular, embaixo) e *Sem resposta* quando ficou em branco; excluir uma resposta, **Baixar planilha** (CSV para o Excel) e **Excluir todas** (só o dono). Só a pesquisa atual, enquanto aberta, permite excluir; com mais de uma pesquisa, o seletor **Pesquisa** mostra as respostas de uma anterior (só consulta) |
+| **Resumo** | Da pesquisa atual (ou da escolhida no seletor **Pesquisa**): indicadores (total, últimos 7 dias ou, se concluída, a data da conclusão, primeira e última resposta), cartão **Média geral das notas** com a média de cada pergunta (se houver pergunta do tipo nota), cartão **Indicadores por tópico** (se alguma pergunta de nota tiver tópico; veja abaixo), gráfico de **respostas por dia** (30 dias; os dias do eixo aparecem espaçados, sem encostar, sempre com o último dia) e um cartão por pergunta: barras com quantidade e % por opção (múltipla escolha, caixas, lista, escala e nota, com média na escala e na nota), média/menor/maior (número) e as últimas 10 respostas (texto, e-mail, data, hora). Todo gráfico tem **Ver tabela** |
+| **Evolução** | Comparação das **pesquisas concluídas**: média geral, tópicos e perguntas de nota em cada pesquisa, se subiram ou caíram (veja *Pesquisas* abaixo) |
+| **Configurações** | Aceitando respostas (desabilitado com a pesquisa concluída: aí só *Reabrir para nova pesquisa* volta a aceitar); **Exigir login**; **Uma resposta por pessoa** (só com login); mensagem depois de enviar; link do formulário com **Gerar link novo** (o antigo para de funcionar); **Compartilhar** com outras pessoas que tenham a função; **Duplicar** (sem as respostas); **Excluir** (com respostas e imagens) |
 
 **Tipos de pergunta:** resposta curta (até 500 caracteres), parágrafo (até 5.000), múltipla escolha, caixas de seleção, lista suspensa (até 50 opções), escala linear (0 ou 1 até 2–10, com rótulos nas pontas), **nota** (padrão de 1 a 5, até 10, com um texto para cada nota; veja abaixo), número (aceita vírgula), e-mail, data e hora. Também há dois blocos sem resposta: **Título e descrição** (separa seções) e **Imagem**. Imagens (banner e blocos): JPG, PNG, GIF ou WEBP, até `UPLOAD_MAX_MB` (padrão 8 MB), conferidas pelo conteúdo real do arquivo; ficam na pasta das imagens anexadas e entram no backup.
 
@@ -434,6 +435,19 @@ Cada formulário tem quatro **abas** (partes do mesmo formulário, como no Googl
 - O link funciona para **quem consegue acessar o servidor** do Mais System (hoje, a rede da empresa). Para pessoas de fora, o servidor precisaria ser publicado na internet.
 
 **Compartilhar:** o dono escolhe pessoas que também tenham a função *Formulários*. Elas **editam as perguntas e veem as respostas**. Só o dono compartilha, gera link novo, exclui todas as respostas e exclui o formulário. Se a pessoa perder a função no cadastro, perde o acesso (o formulário e o link continuam funcionando).
+
+**Pesquisas: concluir, reabrir e evolução** (código: `concluir()`, `reabrir()`, `fotografar()` e `montarEvolucao()` em [src/services/formularios.js](src/services/formularios.js); tela [views/formularios/evolucao.ejs](views/formularios/evolucao.ejs)):
+- Um formulário passa por **pesquisas numeradas** (1, 2, 3…), todas pelo **mesmo link**. Toda resposta fica ligada à pesquisa em que foi dada.
+- **Concluir pesquisa** (botão no topo, com confirmação; aparece quando a pesquisa atual tem respostas): **guarda o resultado** da pesquisa no próprio formulário (média geral, tópicos com classificação e média de cada pergunta de nota, número de respostas, data da conclusão e quem concluiu) e o formulário **para de aceitar respostas**. As respostas ficam só para consulta (não dá para excluir), para o resultado guardado não mudar. O dono e quem tem o compartilhamento podem concluir e reabrir.
+- **Reabrir para nova pesquisa** (aparece com a pesquisa concluída, com confirmação): começa a pesquisa seguinte **do zero** (Respostas, Resumo e a lista contam só a nova) e volta a aceitar respostas. Com *Uma resposta por pessoa*, quem respondeu antes pode responder de novo na pesquisa nova. As pesquisas anteriores continuam no seletor **Pesquisa** (Respostas, Resumo e planilha) e na aba **Evolução**.
+- **Aba Evolução** (`/formularios/:id/evolucao`), só com as pesquisas concluídas:
+  - indicadores: pesquisas concluídas, média geral da última (com classificação e se **subiu** ou **caiu** em relação à anterior), respostas na última (a mais ou a menos que a anterior) e a melhor média geral;
+  - **Gráfico de** (aplica na hora): linha com a evolução da média geral, de um tópico ou de uma pergunta de nota, pesquisa a pesquisa (eixo pela data de conclusão), com **Ver tabela**;
+  - **Comparativo** entre duas pesquisas (**Comparar a … com a …**; padrão: a penúltima com a última): barras lado a lado de cada indicador, o valor de antes → depois e a variação (**subiu**/**caiu**/**igual**, sempre com ícone e texto), quantos subiram e caíram, e **Ver tabela**;
+  - tabela **Todas as pesquisas** (cada indicador em cada pesquisa, com a classificação e a variação da última), gráfico de **respostas em cada pesquisa** e a lista **Pesquisas concluídas** (período, respostas, média geral, quem concluiu e atalhos para o Resumo e as Respostas daquela pesquisa).
+- Os valores saem na faixa das notas (ex.: *4,32 de 5*) quando todas as perguntas de nota de todas as pesquisas têm a mesma faixa; senão, em **% da nota máxima** (variação em pontos percentuais). Classificação igual à dos tópicos.
+- O resultado é uma **fotografia** do momento da conclusão: mudar ou excluir perguntas depois não altera a Evolução. Uma pergunta que só existia numa pesquisa aparece com *–* nas outras.
+- Sem pergunta do tipo nota, a Evolução compara só a quantidade de respostas.
 
 **Mudar perguntas com respostas já recebidas:** pode. As respostas ficam guardadas pelo identificador da pergunta; uma pergunta excluída some do resumo e da planilha; uma opção renomeada aparece no resumo como *(opção antiga)* para as respostas que a usaram.
 
@@ -1006,7 +1020,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │       ├── dashboards.js      # Métricas dos dashboards
 │       ├── graficos.js        # Gráficos em SVG (linhas e colunas)
 │       ├── organizacao.js     # Listas, cartões, etiquetas, checklist e comentários (sempre do próprio usuário)
-│       ├── formularios.js     # Tipos de pergunta, validação das respostas, acesso (dono/compartilhado) e resumo
+│       ├── formularios.js     # Tipos de pergunta, validação das respostas, acesso (dono/compartilhado), resumo e pesquisas (concluir/reabrir/evolução)
 │       ├── perfis.js          # Perfis de acesso: lista, leitura e a regra "sempre sobra um administrador"
 │       ├── voalle.js          # Chamadas à API da Voalle
 │       └── voalle-fluxo.js    # Regras: CPF, descrição, responsável, relatos
@@ -1048,10 +1062,11 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 | `org_cartao_membros` | Pessoas marcadas no cartão (só informativo) | `cartao_id`, `usuario_id` |
 | `org_checklist` | Itens da checklist do cartão | `cartao_id`, `texto`, `feito`, `posicao` |
 | `org_atividades` | Comentários e atividade automática do cartão | `cartao_id`, `usuario_id`, `tipo` (`comentario`/`atividade`), `texto` |
-| `formularios` | Formulários (seção 3.10) | `dono_id`, `titulo`, `descricao`, `token` (código do link público, único), `campos` (JSON com as perguntas: `id`, `tipo`, `titulo`, `descricao`, `obrigatorio`, `opcoes`, `min`/`max`/`rotuloMin`/`rotuloMax`, `imagemId`), `exige_login`, `uma_resposta`, `aceitando`, `mensagem_final`, `banner_id` |
+| `formularios` | Formulários (seção 3.10) | `dono_id`, `titulo`, `descricao`, `token` (código do link público, único), `campos` (JSON com as perguntas: `id`, `tipo`, `titulo`, `descricao`, `obrigatorio`, `opcoes`, `min`/`max`/`rotuloMin`/`rotuloMax`, `imagemId`), `exige_login`, `uma_resposta`, `aceitando`, `mensagem_final`, `banner_id`, `pesquisa_atual` (número da pesquisa em andamento ou concluída), `pesquisa_iniciada_em`, `concluido_em` (preenchido = pesquisa atual concluída) |
+| `formulario_pesquisas` | Resultado guardado de cada pesquisa concluída (seção 3.10) | `formulario_id` + `numero` (chave), `iniciada_em`, `concluida_em`, `concluida_por`, `respostas`, `resultado` (JSON: `geral`, `topicos`, `perguntas`, cada um com `prop` = nota em proporção da máxima, `media`, `notaMax`) |
 | `formulario_imagens` | Banner e blocos de imagem (arquivo no `UPLOAD_DIR`) | `formulario_id`, `arquivo`, `mime`, `tamanho` |
 | `formulario_compartilhamentos` | Com quem o dono compartilhou | `formulario_id`, `usuario_id` |
-| `formulario_respostas` | Respostas | `formulario_id`, `usuario_id` (só com *Exigir login*; anônimo = vazio), `respostas` (JSON: id da pergunta → valor ou lista), `criada_em` |
+| `formulario_respostas` | Respostas | `formulario_id`, `usuario_id` (só com *Exigir login*; anônimo = vazio), `respostas` (JSON: id da pergunta → valor ou lista), `pesquisa` (número da pesquisa), `criada_em` |
 | `session` | Sessões de login | (gerida pelo `connect-pg-simple`) |
 
 Tipos de evento aceitos: `abertura`, `triagem`, `assumir`, `andamento`, `comentario`, `apontamento`, `reabertura`, `voalle_envio`, `voalle_falha`, `voalle_status`, `voalle_sync`.
@@ -1404,8 +1419,9 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | GET | `/painel/excluidas` | função *Atender demandas* | Lixeira e excluídas definitivamente das equipes em que atende (`?equipe=<id>`; `/admin/excluidas` redireciona para cá) |
 | GET | `/organizacao` | função *Organização pessoal* | Organização pessoal (cria as listas iniciais no primeiro acesso) |
 | GET · POST | `/formularios` | função *Formulários* | Lista / cria um formulário novo |
-| GET | `/formularios/:id` · `/respostas` · `/resumo` · `/configuracoes` | função + dono ou compartilhado | Abas do formulário (`/respostas?pagina=N`; `/resumo?separar=equipe` ou `?separar=<id da pergunta>` separa os indicadores por tópico) |
-| GET | `/formularios/:id/respostas.csv` | função + dono ou compartilhado | Planilha das respostas (CSV com `;` e BOM) |
+| GET | `/formularios/:id` · `/respostas` · `/resumo` · `/evolucao` · `/configuracoes` | função + dono ou compartilhado | Abas do formulário (`/respostas?pagina=N`; `?pesquisa=N` em Respostas e Resumo mostra uma pesquisa anterior; `/resumo?separar=equipe` ou `?separar=<id da pergunta>` separa os indicadores por tópico; `/evolucao?ver=geral|t:<tópico>|p:<id da pergunta>&a=N&b=M`) |
+| GET | `/formularios/:id/respostas.csv` | função + dono ou compartilhado | Planilha das respostas da pesquisa atual ou de `?pesquisa=N` (CSV com `;` e BOM) |
+| POST | `/formularios/:id/concluir` · `/reabrir` | função + dono ou compartilhado | Conclui a pesquisa atual (guarda o resultado, para de aceitar) / começa a próxima do zero |
 | POST | `/formularios/:id/salvar` | função + dono ou compartilhado | Salvamento automático do editor (JSON: `titulo`, `descricao`, `campos`; CSRF no cabeçalho) |
 | POST | `/formularios/:id/imagem` · `/banner/remover` | função + dono ou compartilhado | Envia imagem (multipart `imagens`; `banner=1` vira o banner) / tira o banner. Responde JSON |
 | POST | `/formularios/:id/configuracoes` · `/duplicar` · `/respostas/:rid/excluir` | função + dono ou compartilhado | Configurações / cópia / excluir uma resposta |
@@ -1568,6 +1584,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 18/12/2026 | 1.62.0 | **Formulários: pesquisas e aba Evolução.** Botão **Concluir pesquisa** no topo do formulário: guarda o resultado da pesquisa atual no próprio formulário (média geral, tópicos e perguntas de nota, respostas, data e quem concluiu; tabela `formulario_pesquisas`) e para de aceitar respostas. **Reabrir para nova pesquisa** começa a próxima do zero, pelo mesmo link (cada resposta guarda a pesquisa: `formulario_respostas.pesquisa`). Nova aba **Evolução** compara as pesquisas concluídas: gráfico de linha da média geral, de um tópico ou de uma pergunta; comparativo entre duas pesquisas com subiu/caiu; tabela com todas as pesquisas. Respostas, Resumo e planilha ganham o seletor **Pesquisa** para consultar as anteriores (só leitura). Gráfico de linhas aceita eixo fixo e lacunas. |
 | 18/12/2026 | 1.61.0 | **Formulários: tópicos nas perguntas de nota.** Cada pergunta do tipo nota ganhou o campo opcional **Tópico (indicador)** no editor (com sugestão dos tópicos já usados). O Resumo ganhou o cartão **Indicadores por tópico**: média das médias das perguntas de cada tópico, com a classificação **Excelente** (4,50 a 5,00), **Bom** (4,00 a 4,49), **Atenção** (3,00 a 3,99) e **Crítico** (abaixo de 3,00), e **Separar por** equipe de quem respondeu (formulário com login) ou por uma pergunta de múltipla escolha/lista (ex.: *Departamento*), numa tabela por grupo. Sem mudança no banco (o tópico fica no JSON das perguntas). |
 | 18/12/2026 | 1.60.0 | **Acompanhamento: editar dados e transferir.** Duas funções novas na área *Acompanhamento* do perfil de acesso, que valem nas demandas que a pessoa acompanha (por *Ver todas as demandas* ou como supervisor): **Editar dados das demandas** (no menu ⋯ dos dados: editar título e descrição antes da Voalle, alterar/definir o solicitante e excluir) e **Transferir demandas** (botão *Transferir demanda*: a opção Transferência do andamento, para outra equipe ou pessoa). Os outros andamentos, a triagem e a Voalle continuam só com a equipe. Nenhum perfil recebe as funções automaticamente: libere em *Administração > Perfis de acesso*. `editaDados()` e `podeTransferir()` em [src/helpers.js](src/helpers.js). |
 | 17/12/2026 | 1.59.2 | **Correção visual:** rádio e caixa de marcar não recebem mais o anel de foco dos campos de texto (o rádio ficava deformado ao ser marcado, ex.: *Tipo de abertura* em Abrir chamado) nem são espremidos ao lado de textos longos; no foco pelo teclado ficam com o anel de 2px. |

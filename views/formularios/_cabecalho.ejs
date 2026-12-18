@@ -1,15 +1,29 @@
-<%# Cabeçalho das telas de um formulário: título, situação, link público e as abas do próprio formulário %>
+<%# Cabeçalho das telas de um formulário: título, situação, pesquisa (concluir/reabrir), link público e as abas do próprio formulário %>
 <div class="form-cabecalho">
   <a class="botao-texto" href="/formularios"><span class="material-symbols-outlined">arrow_back</span>Formulários</a>
   <div class="titulo-acao">
     <h1><span class="material-symbols-outlined">assignment</span> <span data-titulo-cabecalho><%= f.titulo %></span></h1>
     <div class="form-cabecalho-acoes">
-      <% if (f.aceitando) { %>
+      <% if (f.concluido_em) { %>
+        <span class="selo selo-ok"><span class="material-symbols-outlined">task_alt</span>Pesquisa <%= f.pesquisa_atual %> concluída em <%= fmtData(f.concluido_em) %></span>
+      <% } else if (f.aceitando) { %>
         <span class="selo selo-ok"><span class="material-symbols-outlined">check_circle</span>Aceitando respostas</span>
       <% } else { %>
         <span class="selo selo-atencao"><span class="material-symbols-outlined">block</span>Não aceita respostas</span>
       <% } %>
+      <% if (!f.concluido_em && f.pesquisa_atual > 1) { %><span class="selo"><span class="material-symbols-outlined">history</span>Pesquisa <%= f.pesquisa_atual %></span><% } %>
       <span class="selo"><span class="material-symbols-outlined"><%= f.exige_login ? 'lock' : 'public' %></span><%= f.exige_login ? 'Exige login' : 'Anônimo, sem login' %></span>
+      <% if (f.concluido_em) { %>
+      <form method="post" action="/formularios/<%= f.id %>/reabrir" data-confirmar="<%= 'Reabrir para a pesquisa ' + (f.pesquisa_atual + 1) + '?\n\nO formulário volta a aceitar respostas pelo mesmo link e a contagem começa do zero. As respostas e o resultado da pesquisa ' + f.pesquisa_atual + ' continuam guardados (aba Evolução).' %>">
+        <%- include('../partials/csrf') %>
+        <button class="botao"><span class="material-symbols-outlined">restart_alt</span>Reabrir para nova pesquisa</button>
+      </form>
+      <% } else if (qtdRespostas) { %>
+      <form method="post" action="/formularios/<%= f.id %>/concluir" data-confirmar="<%= 'Concluir a pesquisa ' + f.pesquisa_atual + '?\n\nO resultado das ' + qtdRespostas + ' resposta(s) fica guardado no formulário (aba Evolução) e o link para de aceitar respostas. Depois, use Reabrir para nova pesquisa para começar outra do zero.' %>">
+        <%- include('../partials/csrf') %>
+        <button class="botao secundario"><span class="material-symbols-outlined">task_alt</span>Concluir pesquisa</button>
+      </form>
+      <% } %>
       <button type="button" class="botao secundario" data-copiar="<%= link %>"><span class="material-symbols-outlined">link</span>Copiar link</button>
       <a class="botao secundario" href="<%= link %>" target="_blank" rel="noopener"><span class="material-symbols-outlined">open_in_new</span>Abrir</a>
     </div>
@@ -19,6 +33,7 @@
     <a href="/formularios/<%= f.id %>" class="<%= aba === 'perguntas' ? 'ativo' : '' %>" <%- aba === 'perguntas' ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined">edit_note</span>Perguntas</a>
     <a href="/formularios/<%= f.id %>/respostas" class="<%= aba === 'respostas' ? 'ativo' : '' %>" <%- aba === 'respostas' ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined">inbox</span>Respostas <span class="chip"><%= qtdRespostas %></span></a>
     <a href="/formularios/<%= f.id %>/resumo" class="<%= aba === 'resumo' ? 'ativo' : '' %>" <%- aba === 'resumo' ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined">monitoring</span>Resumo</a>
+    <a href="/formularios/<%= f.id %>/evolucao" class="<%= aba === 'evolucao' ? 'ativo' : '' %>" <%- aba === 'evolucao' ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined">trending_up</span>Evolução</a>
     <a href="/formularios/<%= f.id %>/configuracoes" class="<%= aba === 'configuracoes' ? 'ativo' : '' %>" <%- aba === 'configuracoes' ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined">settings</span>Configurações</a>
   </nav>
 </div>

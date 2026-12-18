@@ -25,7 +25,7 @@
           <% if (!f.sou_dono) { %><br><small class="dica">Compartilhado por <%= f.dono_nome %></small><% } %>
         </td>
         <td>
-          <% if (f.aceitando) { %><span class="selo selo-ok"><span class="material-symbols-outlined">check_circle</span>Aceitando</span><% } else { %><span class="selo selo-atencao"><span class="material-symbols-outlined">block</span>Encerrado</span><% } %>
+          <% if (f.concluido_em) { %><span class="selo selo-ok"><span class="material-symbols-outlined">task_alt</span>Pesquisa <%= f.pesquisa_atual %> concluída</span><% } else if (f.aceitando) { %><span class="selo selo-ok"><span class="material-symbols-outlined">check_circle</span>Aceitando</span><% } else { %><span class="selo selo-atencao"><span class="material-symbols-outlined">block</span>Encerrado</span><% } %>
           <span class="selo"><span class="material-symbols-outlined"><%= f.exige_login ? 'lock' : 'public' %></span><%= f.exige_login ? 'Login' : 'Anônimo' %></span>
         </td>
         <td><%= f.qtd_respostas %></td>
@@ -35,6 +35,7 @@
           <a class="botao-texto" href="/formularios/<%= f.id %>"><span class="material-symbols-outlined">edit_note</span>Editar</a>
           <a class="botao-texto" href="/formularios/<%= f.id %>/respostas"><span class="material-symbols-outlined">inbox</span>Respostas</a>
           <a class="botao-texto" href="/formularios/<%= f.id %>/resumo"><span class="material-symbols-outlined">monitoring</span>Resumo</a>
+          <% if (f.pesquisa_atual > 1 || f.concluido_em) { %><a class="botao-texto" href="/formularios/<%= f.id %>/evolucao"><span class="material-symbols-outlined">trending_up</span>Evolução</a><% } %>
           <button type="button" class="botao-texto" data-copiar="<%= links[f.id] %>"><span class="material-symbols-outlined">link</span>Copiar link</button>
         </td>
       </tr>
