@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **17/12/2026** · Versão **1.59.2**
+> Última atualização: **18/12/2026** · Versão **1.60.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -82,7 +82,7 @@ Comentários podem ser trocados a qualquer momento pelos dois lados, e cada come
 - Ao abrir um chamado, quem pede escolhe para qual equipe ele vai (só as que recebem chamados). A demanda entra **só** no painel dessa equipe e guarda a **equipe de quem pediu** (`demandas.solicitante_equipe_id`: a principal de quem abre, ou a informada no registro de atendimento), que não muda se a pessoa trocar de equipe depois.
 - **Uma equipe não vê as demandas da outra.** Isso vale também para quem tem todas as funções: o administrador da equipe Sistemas **não vê** as demandas do Marketing (nem pelo painel, nem pelo link direto).
 - **Exceções (só ver e comentar, nunca atender):**
-  - a função **Ver todas as demandas** (área *Acompanhamento*, seção 2.2; ex.: o perfil *Gerência*): **vê e comenta** as demandas de **todas** as equipes, na mesma tela **Demandas da equipe** de quem atende (filtro **Equipe** com *Todas as equipes*); com *Dashboards de todas as equipes*, vê também os dashboards de todas na tela **Dashboards**. Apontamentos internos, só com a função *Ver e registrar apontamentos internos*.
+  - a função **Ver todas as demandas** (área *Acompanhamento*, seção 2.2; ex.: o perfil *Gerência*): **vê e comenta** as demandas de **todas** as equipes, na mesma tela **Demandas da equipe** de quem atende (filtro **Equipe** com *Todas as equipes*); com *Dashboards de todas as equipes*, vê também os dashboards de todas na tela **Dashboards**. Apontamentos internos, só com a função *Ver e registrar apontamentos internos*. Com **Editar dados das demandas**, também edita título e descrição, altera o solicitante e exclui; com **Transferir demandas**, transfere (nas demandas que acompanha, também como supervisor).
   - os **supervisores** de cada equipe (escolhidos em *Administração > Equipes*; uma pessoa pode supervisionar várias equipes; não é função de perfil; quem supervisiona uma equipe é **integrante** dela automaticamente e não sai dos integrantes enquanto supervisiona): veem e comentam as demandas que a equipe **recebe** e as que os **membros dela abrem** (pela equipe de quem pediu), e os **dashboards** dessas demandas, nas mesmas telas **Demandas da equipe** e **Dashboards** de quem atende (filtro **Equipe** dentro da tela; seção 3). O supervisor da equipe que **recebeu** a demanda também pode **transferi-la** (seção 4.4.1). O supervisor da equipe que **recebe** também vê e registra os **apontamentos internos** dela; o supervisor só do lado de quem pediu, não.
   - Triagem, assumir, andamentos, reabrir, excluir e Voalle continuam só com a equipe da demanda (a **transferência** também pode ser feita pelo supervisor da equipe que recebeu).
 - **Quem atende** (função *Atender demandas*) atende as demandas de todas as suas equipes **que recebem chamados**. Não existe "equipe da vez": as telas **Demandas da equipe** e **Dashboards** juntam **todas** as equipes da pessoa (as em que atende e as que supervisiona), com o filtro **Equipe** dentro da tela (*Todas as suas equipes* ou uma); *Kanban* e *Excluídas* juntam as equipes em que atende. Ao **registrar um atendimento**, quem atende em mais de uma escolhe em qual equipe (o padrão é a principal).
@@ -106,6 +106,8 @@ O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um c
 | Atendimento | **Excluir demandas e cuidar da lixeira** | Excluir (com motivo e confirmação), restaurar, excluir definitivamente e remover registros. Precisa de *Atender demandas*. |
 | Acompanhamento | **Ver todas as demandas** | Na tela **Demandas da equipe** (`/painel`, a mesma de quem atende, com todos os filtros): as demandas de **todas as equipes** (filtro **Equipe**: *Todas as equipes*, as suas e as outras). Abre qualquer demanda e **comenta** (o comentário avisa o solicitante e a equipe, por notificação e e-mail, e vira relato na Voalle como qualquer comentário). **Não atende** (triagem, assumir, andamentos, reabrir, excluir, Voalle). Não precisa ter equipe. Sem a função abaixo, **não vê** os apontamentos internos. |
 | Acompanhamento | **Ver e registrar apontamentos internos** | Nas demandas de todas as equipes (por *Ver todas as demandas*): vê os apontamentos e eventos internos (e as imagens deles) e registra apontamentos pelo botão *Apontamento interno* no cartão *Acompanhamento*. Desmarcada, só a equipe que atende (e os supervisores dela) veem. Precisa de *Ver todas as demandas*. |
+| Acompanhamento | **Editar dados das demandas** | Nas demandas que a pessoa **acompanha** (por *Ver todas as demandas* ou como **supervisor**), o menu **⋯** do cartão *Dados* passa a ter **Editar título e descrição** (só antes de ir para a Voalle), **Alterar solicitante** (ou *Definir solicitante*) e **Excluir demanda**, iguais aos da equipe (histórico, Voalle e lixeira). Não dá triagem, andamento nem envio à Voalle. A demanda excluída vai para a lixeira da equipe que atende. |
+| Acompanhamento | **Transferir demandas** | Nas demandas que a pessoa **acompanha**, a opção **Transferência** do andamento: o cartão *Acompanhamento* mostra o botão **Transferir demanda**, que envia a demanda para outra equipe que recebe chamados e/ou para uma pessoa que atende nela (seção 4.4.1). Os outros andamentos continuam só com a equipe. |
 | Acompanhamento | **Dashboards de todas as equipes** | Na tela **Dashboards** (`/painel/dashboards`, item do menu, sem submenu): os mesmos dashboards da equipe (seção 3.4), mas com as demandas de **todas as equipes** e o filtro **Equipe**. Precisa de *Ver todas as demandas*. |
 | Ferramentas | **Organização pessoal** | Quadro pessoal privado (seção 3.5). |
 | Ferramentas | **Formulários** | Seção 3.10. |
@@ -288,10 +290,10 @@ No celular (ou em janelas pequenas), a página volta a rolar normalmente, com as
 **Menu ⋯ do cartão Dados** (só aparece se houver alguma opção):
 | Opção | Quem vê | O que faz |
 |---|---|---|
-| **Editar título e descrição** | Admin da equipe, enquanto a demanda **não foi para a Voalle** (sem protocolo) | Modal com título (até 200 caracteres) e descrição. Fica no histórico (*Título/descrição editados*, com o título anterior) e avisa o solicitante e o responsável. Se a demanda for enviada à Voalle depois, vai com o texto novo. Com protocolo, a opção some e o servidor recusa |
-| **Alterar solicitante** | Equipe, quando a demanda já tem solicitante | Modal com solicitante, equipe do solicitante e motivo opcional (seção 4.1) |
+| **Editar título e descrição** | Equipe com a função *Editar título e descrição*, ou quem acompanha com *Editar dados das demandas*, enquanto a demanda **não foi para a Voalle** (sem protocolo) | Modal com título (até 200 caracteres) e descrição. Fica no histórico (*Título/descrição editados*, com o título anterior) e avisa o solicitante e o responsável. Se a demanda for enviada à Voalle depois, vai com o texto novo. Com protocolo, a opção some e o servidor recusa |
+| **Alterar solicitante** | Equipe, ou quem acompanha com *Editar dados das demandas*, quando a demanda já tem solicitante (sem solicitante: botão *Definir solicitante* no cartão) | Modal com solicitante, equipe do solicitante e motivo opcional (seção 4.1) |
 | **Reenviar para a Voalle (novo protocolo)** | Equipe, quando a demanda já tem protocolo | Pede confirmação (avisando que cria um protocolo **novo** e que o antigo continua na Voalle) e cria **outra** solicitação com os dados da triagem (seção 7.3) |
-| **Excluir demanda** | Admin da equipe | Modal com motivo e confirmação pelo número; move para a lixeira e **cancela a solicitação aberta na Voalle** (seção 4.6) |
+| **Excluir demanda** | Equipe com a função *Excluir demandas*, ou quem acompanha com *Editar dados das demandas* | Modal com motivo e confirmação pelo número; move para a lixeira e **cancela a solicitação aberta na Voalle** (seção 4.6) |
 
 **Cartão Ações** (equipe):
 | Botão | O que faz |
@@ -500,7 +502,7 @@ Escolhe o tipo de andamento, escreve uma mensagem ao solicitante e, se quiser, a
 #### 4.4.1 Transferência (equipe ou supervisor)
 No modal *Novo andamento*, a opção **Transferência (outra equipe ou pessoa)** leva a demanda para **outra equipe** que recebe chamados e/ou para **uma pessoa** que atende na equipe escolhida.
 
-- **Quem pode:** quem atende a demanda e os **supervisores da equipe que a recebeu** (para eles, o cartão *Acompanhamento* mostra o botão **Transferir demanda**, que abre o mesmo modal só com essa opção). Demanda encerrada não é transferida (reabra antes).
+- **Quem pode:** quem atende a demanda, os **supervisores da equipe que a recebeu** e quem acompanha a demanda com a função **Transferir demandas** (para eles, o cartão *Acompanhamento* mostra o botão **Transferir demanda**, que abre o mesmo modal só com essa opção). Demanda encerrada não é transferida (reabra antes).
 - **Campos:** **Equipe** (as que recebem chamados; a atual vem marcada com *(atual)*), **Pessoa** (opcional; a lista mostra só quem atende na equipe escolhida; *Ninguém* = a equipe define) e o **motivo** (obrigatório; o solicitante vê). Imagens opcionais. O prazo não muda.
 - **Na mesma equipe**, é preciso escolher outra pessoa (vira o novo responsável).
 - **Efeitos:** a demanda passa para a equipe nova (some da fila da antiga), o responsável vira a pessoa escolhida (ou fica sem responsável) e sai da ordem do Kanban. Se a **categoria** da triagem for de outra equipe, ela é limpa e a equipe nova **refaz a triagem** (o status não muda).
@@ -511,10 +513,10 @@ No modal *Novo andamento*, a opção **Transferência (outra equipe ou pessoa)**
 ### 4.5 Reabertura (equipe)
 Só para demandas encerradas. Exige o **novo status** (um que não encerre; o padrão é *Em análise*) e o **motivo**. Limpa `concluida_em`, gera o evento **Reabertura** e envia e-mail ao solicitante. A solução anterior deixa de valer: a próxima conclusão é que vai para a descrição da Voalle.
 
-### 4.6 Exclusão e lixeira (função Excluir demandas)
+### 4.6 Exclusão e lixeira (função Excluir demandas ou Editar dados das demandas)
 Código: [src/services/lixeira.js](src/services/lixeira.js).
 
-**1. Mover para a lixeira.** No detalhe da demanda, quem tem a função *Excluir demandas* (da equipe) abre o menu **⋯** do cartão *Dados* e escolhe **Excluir demanda**. No modal, informa o **motivo**, digita o **número da demanda** e confirma.
+**1. Mover para a lixeira.** No detalhe da demanda, quem tem a função *Excluir demandas* (da equipe) ou acompanha a demanda com *Editar dados das demandas* abre o menu **⋯** do cartão *Dados* e escolhe **Excluir demanda**. No modal, informa o **motivo**, digita o **número da demanda** e confirma.
 - A demanda **some de todas as telas** (painel, Meus chamados, link direto, imagens, Voalle).
 - **Voalle:** se a demanda tem uma solicitação **aberta** na Voalle, o sistema registra lá um relato *"DEMANDA EXCLUÍDA NO MAIS SYSTEM"* com o motivo e muda o status para **8 – Cancelamento** (`VOALLE_STATUS_CANCELAMENTO`, seção 12). O modal avisa antes. A mensagem final diz se a solicitação foi cancelada; o histórico interno guarda o resultado (*Cancelamento na Voalle*). Com `VOALLE_STATUS_CANCELAMENTO=0`, vai só o relato (o status não muda) e a mensagem avisa. Se a Voalle falhar, a demanda vai para a lixeira assim mesmo e a mensagem pede para cancelar por lá. Solicitação já **encerrada** na Voalle, ou demanda sem protocolo: nada é enviado.
 - O **histórico e as imagens continuam guardados**.
@@ -1351,8 +1353,8 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | POST | `/conta/tema` | logado | Tema da interface (`tema` = `auto`/`claro`/`escuro`); com `Accept: application/json` responde JSON, senão volta à página |
 | GET | `/` | logado | Redireciona para Demandas da equipe (`/painel`: quem atende, supervisiona ou tem *Ver todas as demandas*) ou Meus chamados |
 | GET | `/demandas/nova` · POST `/demandas` | função *Abrir chamados* | Abrir chamado. Atendente/admin com `modo=atendimento`: `equipe_atendimento` (uma das equipes em que atende; sem ela, a principal), `solicitante_id` (id, `externo` + `solicitante_nome` ou `nenhum`), `solicitante_equipe_id`, `enviar_voalle=on`. `equipe_id` só aceita equipes que recebem chamados |
-| POST | `/demandas/:id/editar` | admin da equipe destino | Edita `titulo` (até 200) e `descricao`, só sem protocolo na Voalle. Evento `edicao` |
-| POST | `/demandas/:id/solicitante` | equipe destino | Definir/alterar o solicitante: `solicitante_id` (id ou `externo` + `solicitante_nome`), `solicitante_equipe_id`, `motivo` (opcional). Evento `solicitante` + relato na Voalle |
+| POST | `/demandas/:id/editar` | equipe destino com *Editar título e descrição*, ou quem acompanha com *Editar dados das demandas* | Edita `titulo` (até 200) e `descricao`, só sem protocolo na Voalle. Evento `edicao` |
+| POST | `/demandas/:id/solicitante` | equipe destino, ou quem acompanha com *Editar dados das demandas* | Definir/alterar o solicitante: `solicitante_id` (id ou `externo` + `solicitante_nome`), `solicitante_equipe_id`, `motivo` (opcional). Evento `solicitante` + relato na Voalle |
 | GET | `/demandas/minhas` | função *Abrir chamados* | Meus chamados (`?status=&q=`) |
 | GET | `/demandas/todas` · `/demandas/supervisao` · `/demandas/todas/dashboards` · `/demandas/supervisao/dashboards` | logado | Endereços antigos: redirecionam para `/painel` e `/painel/dashboards`, com os filtros do endereço |
 | GET | `/demandas/:id` | dono/equipe destino/*Ver todas as demandas*/supervisor | Detalhe (eventos internos só para a equipe, os supervisores dela e quem tem *Ver e registrar apontamentos internos*) |
@@ -1361,7 +1363,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | POST | `/demandas/:id/triagem` | equipe destino | Triagem |
 | POST | `/demandas/:id/assumir` | equipe destino | Assumir |
 | POST | `/demandas/:id/andamento` | equipe destino | Novo andamento (`integrar_voalle=1` ao concluir uma demanda sem protocolo: integra à Voalle antes de encerrar). Com `status_id=transferencia`, é a transferência (linha abaixo) |
-| POST | `/demandas/:id/transferir` | equipe destino ou supervisor da equipe que recebeu | Transferência (multipart: `equipe_destino`, `responsavel_destino` opcional, `texto` = motivo, `imagens`). Evento `transferencia` + relato na Voalle |
+| POST | `/demandas/:id/transferir` | equipe destino, supervisor da equipe que recebeu ou quem acompanha com *Transferir demandas* | Transferência (multipart: `equipe_destino`, `responsavel_destino` opcional, `texto` = motivo, `imagens`). Evento `transferencia` + relato na Voalle |
 | POST | `/demandas/:id/reabrir` | equipe destino | Reabrir |
 | GET | `/painel` | função *Atender demandas*, supervisor ou *Ver todas as demandas* | Demandas da equipe: **das equipes da pessoa** (com *Ver todas as demandas*, de todas) (atende + supervisiona; `?equipe=<id>&responsavel=todos\|sem\|<id>&status=abertas\|vencidas\|encerradas\|todas\|<id>&q=`) |
 | GET | `/painel/kanban` | função *Atender demandas* | Kanban **individual**: demandas das equipes em que atende de que o usuário é o responsável. Período no endereço (ou `periodo_aplicado=1`, vazio = limpar) fica guardado; sem nada no endereço, vale o último guardado |
@@ -1390,7 +1392,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | GET | `/admin/backup/baixar` | função *Backup* | Gera e baixa o backup .zip |
 | GET | `/admin/backup/copias/:nome` | função *Backup* | Baixa uma cópia feita antes de restaurar |
 | POST | `/admin/backup/restaurar` | função *Backup* | Restaura um .zip (multipart: `arquivo` + `confirmacao=RESTAURAR`; CSRF no cabeçalho `x-csrf-token`). Responde JSON; com sucesso, encerra todas as sessões e manda para `/login?restaurado=1` |
-| POST | `/demandas/:id/excluir` | função *Excluir demandas*, equipe destino | Move para a lixeira (`motivo` + `confirmacao` = nº da demanda) |
+| POST | `/demandas/:id/excluir` | função *Excluir demandas* na equipe destino, ou quem acompanha com *Editar dados das demandas* | Move para a lixeira (`motivo` + `confirmacao` = nº da demanda) |
 | GET | `/painel/excluidas` | função *Atender demandas* | Lixeira e excluídas definitivamente das equipes em que atende (`?equipe=<id>`; `/admin/excluidas` redireciona para cá) |
 | GET | `/organizacao` | função *Organização pessoal* | Organização pessoal (cria as listas iniciais no primeiro acesso) |
 | GET · POST | `/formularios` | função *Formulários* | Lista / cria um formulário novo |
@@ -1557,6 +1559,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 18/12/2026 | 1.60.0 | **Acompanhamento: editar dados e transferir.** Duas funções novas na área *Acompanhamento* do perfil de acesso, que valem nas demandas que a pessoa acompanha (por *Ver todas as demandas* ou como supervisor): **Editar dados das demandas** (no menu ⋯ dos dados: editar título e descrição antes da Voalle, alterar/definir o solicitante e excluir) e **Transferir demandas** (botão *Transferir demanda*: a opção Transferência do andamento, para outra equipe ou pessoa). Os outros andamentos, a triagem e a Voalle continuam só com a equipe. Nenhum perfil recebe as funções automaticamente: libere em *Administração > Perfis de acesso*. `editaDados()` e `podeTransferir()` em [src/helpers.js](src/helpers.js). |
 | 17/12/2026 | 1.59.2 | **Correção visual:** rádio e caixa de marcar não recebem mais o anel de foco dos campos de texto (o rádio ficava deformado ao ser marcado, ex.: *Tipo de abertura* em Abrir chamado) nem são espremidos ao lado de textos longos; no foco pelo teclado ficam com o anel de 2px. |
 | 17/12/2026 | 1.59.1 | **Menu lateral:** *Dashboards* passou para logo abaixo de *Demandas da equipe* (antes de *Organização pessoal*). |
 | 17/12/2026 | 1.59.0 | **Filtros na hora, lista no estilo Voalle e notificações ao vivo.** Não existe mais botão *Filtrar* (nem *Aplicar* no período): toda escolha de filtro aplica na hora; nas listas e nos Dashboards o resultado é trocado sem recarregar a página. *Demandas da equipe* ganha a barra **Pesquisar** + **Filtros** (modal com equipe, responsável, status e período) + **Atualizar**, as **etiquetas** dos filtros ativos com X e *Limpar filtros*, e a tabela nova (Nº/protocolo, Solicitação, Solicitante, **Responsável / Equipe** com a equipe atual da demanda, Prazo, Status, Ações), também em *Meus chamados*. **Notificações novas** aparecem sozinhas (aviso no canto com *Abrir*, contador, título da aba e menu do sino) sem recarregar a página nem mexer no que está sendo digitado. Menu lateral um pouco mais largo e sem cortar nomes (*Demandas da equipe* aparece inteiro). |

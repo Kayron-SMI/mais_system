@@ -10,7 +10,7 @@ const {
 const { negar, exigirFuncao } = require('../middleware/auth');
 const { salvarAnexos, validarImagens } = require('../services/anexos');
 const { moverParaLixeira } = require('../services/lixeira');
-const { podeAtender, podeAcompanhar, podeTransferir, veInternos, ehEquipe, temFuncao, sqlTemFuncao, fmtData, inteiro, texto, triagemFeita } = require('../helpers');
+const { podeAtender, podeAcompanhar, podeTransferir, editaDados, veInternos, ehEquipe, temFuncao, sqlTemFuncao, fmtData, inteiro, texto, triagemFeita } = require('../helpers');
 
 const router = express.Router();
 
@@ -69,8 +69,9 @@ function qtdImagensMsg(req) {
 
 // Atendente/admin também pode registrar um ATENDIMENTO dele: informa quem pediu (cadastrado ou de fora) e a equipe
 // dessa pessoa, fica como responsável e escolhe se vai para a Voalle ("Enviar para a Voalle" desmarcado = só no sistema).
-async function opcoesAtendimento(usuario) {
-  if (!ehEquipe(usuario)) return { pessoas: [], equipesSol: [] };
+// forcar: quem acompanha com "Editar dados das demandas" também escolhe o solicitante (Alterar solicitante)
+async function opcoesAtendimento(usuario, { forcar = false } = {}) {
+  if (!forcar && !ehEquipe(usuario)) return { pessoas: [], equipesSol: [] };
   const [pessoas, equipesSol] = await Promise.all([
     db.query('SELECT id, nome, equipe_id FROM usuarios WHERE ativo AND excluido_em IS NULL ORDER BY nome'),
     listarEquipesAtivas(),
@@ -241,16 +242,18 @@ router.get('/:id', async (req, res) => {
   // Acompanha: vê pela função "Ver todas as demandas" ou como supervisor, sem ser da equipe nem o solicitante
   const acompanha = !atende && demanda.solicitante_id !== req.usuario.id && podeAcompanhar(req.usuario, demanda);
   const internos = veInternos(req.usuario, demanda);
+  // Quem acompanha com "Editar dados das demandas": editar, alterar solicitante e excluir (menu ⋯ dos dados)
+  const edita = editaDados(req.usuario, demanda);
   const eventos = await listarEventos(demanda.id, { incluirInternos: internos });
   const [equipe, tipos, categorias, { pessoas, equipesSol }] = atende
     ? await Promise.all([listarEquipe(demanda.equipe_id), listarTiposAndamento(), arvoreCategorias(demanda.equipe_id), opcoesAtendimento(req.usuario)])
-    : [[], [], [], { pessoas: [], equipesSol: [] }];
+    : [[], [], [], edita ? await opcoesAtendimento(req.usuario, { forcar: true }) : { pessoas: [], equipesSol: [] }];
   // Transferência: equipes que recebem chamados e quem atende em cada uma
   const transfere = !demanda.encerrada && podeTransferir(req.usuario, demanda);
   const [equipesTransf, atendentes] = transfere ? await Promise.all([listarEquipesAtivas({ recebem: true }), atendentesPorEquipe()]) : [[], {}];
   res.render('demanda', {
     transfere, equipesTransf, atendentes,
-    titulo: `${atende || acompanha ? 'Demanda' : 'Chamado'} #${demanda.id}`, demanda, eventos, equipe, tipos, categorias, atende, acompanha, internos, pessoas, equipesSol, telaCheia: true,
+    titulo: `${atende || acompanha ? 'Demanda' : 'Chamado'} #${demanda.id}`, demanda, eventos, equipe, tipos, categorias, atende, acompanha, edita, internos, pessoas, equipesSol, telaCheia: true,
     faltaEnvio: voalleFluxo.faltaParaEnviar(demanda),
     cancelaVoalle: !!voalle.padroes().statusCancelamentoId, // excluir cancela a solicitação aberta na Voalle
   });
@@ -364,10 +367,12 @@ router.post('/:id/triagem', async (req, res) => {
 
 // Editar título e descrição: só quem tem a função (perfil de acesso), da equipe, e só enquanto a demanda não foi para a Voalle
 router.post('/:id/editar', async (req, res) => {
-  const demanda = await carregar(req, res, { atender: true });
+  const demanda = await carregar(req, res);
   if (!demanda) return;
   const erro = (msg) => voltarComMensagem(req, res, demanda.id, 'erro', msg);
-  if (!temFuncao(req.usuario, 'demandas.editar')) return erro('O seu perfil de acesso não permite editar o título e a descrição.');
+  // A equipe (com "Editar título e descrição") ou quem acompanha com "Editar dados das demandas"
+  const pode = (podeAtender(req.usuario, demanda) && temFuncao(req.usuario, 'demandas.editar')) || editaDados(req.usuario, demanda);
+  if (!pode) return erro('O seu perfil de acesso não permite editar o título e a descrição.');
   if (demanda.voalle_protocolo) {
     return erro(`A demanda já foi enviada à Voalle (protocolo ${demanda.voalle_protocolo}): o título e a descrição não podem mais ser editados.`);
   }
@@ -389,11 +394,14 @@ router.post('/:id/editar', async (req, res) => {
   voltarComMensagem(req, res, demanda.id, 'ok', 'Título e descrição atualizados.');
 });
 
-// Definir/alterar o solicitante (equipe da demanda). Fica no histórico (com o motivo, opcional) e vira relato na Voalle.
+// Definir/alterar o solicitante (equipe da demanda ou quem acompanha com "Editar dados das demandas"). Fica no histórico (com o motivo, opcional) e vira relato na Voalle.
 router.post('/:id/solicitante', async (req, res) => {
-  const demanda = await carregar(req, res, { atender: true });
+  const demanda = await carregar(req, res);
   if (!demanda) return;
-  const { pessoas, equipesSol } = await opcoesAtendimento(req.usuario);
+  // A equipe ou quem acompanha com "Editar dados das demandas"
+  const acompEdita = !podeAtender(req.usuario, demanda) && editaDados(req.usuario, demanda);
+  if (!podeAtender(req.usuario, demanda) && !acompEdita) return negar(res);
+  const { pessoas, equipesSol } = await opcoesAtendimento(req.usuario, { forcar: acompEdita });
   const escolha = texto(req.body.solicitante_id);
   const motivo = texto(req.body.motivo);
   const solEquipe = equipesSol.find((e) => e.id === inteiro(req.body.solicitante_equipe_id));
@@ -635,12 +643,13 @@ router.post('/:id/reabrir', async (req, res) => {
   voltarComMensagem(req, res, demanda.id, sync && !sync.ok ? 'erro' : 'ok', comVoalle('Demanda reaberta.', sync));
 });
 
-// Exclusão: só com a função Excluir demandas e só da própria equipe (a separação entre equipes vale também aqui).
+// Exclusão: a própria equipe com a função Excluir demandas, ou quem acompanha a demanda com "Editar dados das demandas".
 // Move para a lixeira; dá para restaurar ou apagar de vez em Painel > Excluídas (services/lixeira.js).
 router.post('/:id/excluir', async (req, res) => {
-  const demanda = await carregar(req, res, { atender: true });
+  const demanda = await carregar(req, res);
   if (!demanda) return;
-  if (!temFuncao(req.usuario, 'demandas.excluir')) return negar(res);
+  const daEquipe = podeAtender(req.usuario, demanda) && temFuncao(req.usuario, 'demandas.excluir');
+  if (!daEquipe && !editaDados(req.usuario, demanda)) return negar(res);
 
   const motivo = texto(req.body.motivo);
   if (!motivo) return voltarComMensagem(req, res, demanda.id, 'erro', 'Informe o motivo da exclusão.');
@@ -652,7 +661,9 @@ router.post('/:id/excluir', async (req, res) => {
   await moverParaLixeira(demanda, req.usuario, motivo);
   email.demandaExcluida(demanda, req.usuario, motivo).catch(console.error);
 
-  let msg = `Demanda #${demanda.id} movida para a lixeira. Para restaurar ou apagar de vez, use Painel > Excluídas.`;
+  let msg = daEquipe
+    ? `Demanda #${demanda.id} movida para a lixeira. Para restaurar ou apagar de vez, use Painel > Excluídas.`
+    : `Demanda #${demanda.id} movida para a lixeira. A equipe ${demanda.equipe_nome || 'que atende'} pode restaurar em Demandas > Excluídas.`;
   if (sync && sync.cancelada) msg += ` A solicitação ${demanda.voalle_protocolo} foi cancelada na Voalle.`;
   else if (sync && sync.ok) msg += ` A exclusão foi registrada na solicitação ${demanda.voalle_protocolo} da Voalle, mas o status não mudou: configure VOALLE_STATUS_CANCELAMENTO para cancelar automaticamente.`;
   else if (sync) msg += ` ⚠️ Não foi possível cancelar a solicitação ${demanda.voalle_protocolo} na Voalle (${sync.msg}): cancele por lá.`;

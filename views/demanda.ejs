@@ -5,11 +5,13 @@
    const acompanhaVe = !!locals.acompanha; const veInternosAqui = !!locals.internos;
    // Concluir sem protocolo na Voalle: a tela pergunta se deseja integrar
    const perguntarIntegracao = equipeVe && voalleAtiva && !demanda.voalle_protocolo;
-   // Menu "⋯" dos dados: alterar solicitante (quem já tem) e excluir (admin)
-   const podeAlterarSol = equipeVe && !demanda.sem_solicitante;
-   const podeExcluir = equipeVe && temFuncao(usuario, 'demandas.excluir');
-   // Editar título e descrição: admin da equipe, enquanto a demanda não foi para a Voalle
-   const podeEditar = equipeVe && temFuncao(usuario, 'demandas.editar') && !demanda.voalle_protocolo;
+   // Quem acompanha com a função "Editar dados das demandas": editar, alterar solicitante e excluir, como a equipe
+   const editaVe = !!locals.edita;
+   // Menu "⋯" dos dados: alterar solicitante (quem já tem) e excluir
+   const podeAlterarSol = (equipeVe || editaVe) && !demanda.sem_solicitante;
+   const podeExcluir = (equipeVe && temFuncao(usuario, 'demandas.excluir')) || editaVe;
+   // Editar título e descrição: enquanto a demanda não foi para a Voalle
+   const podeEditar = ((equipeVe && temFuncao(usuario, 'demandas.editar')) || editaVe) && !demanda.voalle_protocolo;
    const podeReenviar = equipeVe && voalleAtiva && !!demanda.voalle_protocolo;
    // Triagem salva no sistema, mas não concluída na Voalle (erro guardado): ao concluir, a tela avisa
    const triagemErro = equipeVe && !!demanda.triagem_voalle_erro;
@@ -109,7 +111,7 @@
           <dt>Integração</dt><dd><span class="selo <%= demanda.voalle_status_integracao === 'falha' ? 'selo-alerta' : '' %>"><%= STATUS_INTEGRACAO[demanda.voalle_status_integracao] %></span></dd>
         <% } %>
       </dl>
-      <% if (equipeVe && demanda.sem_solicitante) { %>
+      <% if ((equipeVe || editaVe) && demanda.sem_solicitante) { %>
         <button type="button" class="botao secundario largo" data-abrir-dialogo="dlg-solicitante">
           <span class="material-symbols-outlined">person_edit</span>Definir solicitante
         </button>
@@ -159,7 +161,7 @@
       <section class="cartao">
         <h2>Acompanhamento</h2>
         <% const comoSupervisor = supervisiona(usuario, demanda); const comoTodas = temFuncao(usuario, 'demandas.ver_todas'); %>
-        <p class="dica">Você vê esta demanda <% if (comoSupervisor && !comoTodas) { %>como <strong>supervisor</strong> da equipe <%= (usuario.supervisiona_ids || []).includes(demanda.equipe_id) ? demanda.equipe_nome : demanda.solicitante_equipe %><% } else { %>pela função <strong>Ver todas as demandas</strong><% } %>: pode comentar<%= veInternosAqui ? ', ver e registrar apontamentos internos' : '' %>. O atendimento (triagem, andamentos e Voalle) fica com a equipe <%= demanda.equipe_nome %><%= transfereVe ? '; como supervisor, você pode transferi-la para outra equipe ou pessoa' : '' %>.</p>
+        <p class="dica">Você vê esta demanda <% if (comoSupervisor && !comoTodas) { %>como <strong>supervisor</strong> da equipe <%= (usuario.supervisiona_ids || []).includes(demanda.equipe_id) ? demanda.equipe_nome : demanda.solicitante_equipe %><% } else { %>pela função <strong>Ver todas as demandas</strong><% } %>: pode comentar<%= veInternosAqui ? ', ver e registrar apontamentos internos' : '' %>. O atendimento (triagem, andamentos e Voalle) fica com a equipe <%= demanda.equipe_nome %><%= transfereVe ? '; você pode transferi-la para outra equipe ou pessoa' : '' %>.<% if (editaVe) { %> Pelo menu <strong>⋯</strong> dos dados, você edita o título e a descrição<%= demanda.voalle_protocolo ? ' (só antes de ir para a Voalle)' : '' %>, altera o solicitante e exclui a demanda.<% } %></p>
         <% if (transfereVe) { %>
           <button type="button" class="botao largo" data-abrir-dialogo="dlg-andamento"><span class="material-symbols-outlined">move_up</span>Transferir demanda</button>
         <% } %>
@@ -324,7 +326,7 @@
   </form>
 </dialog>
 <% } %>
-<% if (equipeVe) { %>
+<% if (equipeVe || editaVe) { %>
 
 <% if (podeExcluir) { %>
 <dialog class="dialogo" id="dlg-excluir" aria-labelledby="dlg-excluir-titulo">
@@ -391,7 +393,7 @@
   </div>
 </dialog>
 <% } %>
-<% if (equipeVe) {
+<% if (equipeVe || editaVe) {
      // Valores atuais para o diálogo (pessoa cadastrada: equipe gravada na demanda ou a principal do cadastro)
      const pessoaAtual = pessoas.find(function (p) { return p.id === demanda.solicitante_id; });
      const solAtual = demanda.sem_solicitante ? { solicitante_id: '', solicitante_equipe_id: demanda.solicitante_equipe_id }
@@ -419,6 +421,6 @@
 </dialog>
 <script src="/js/solicitante.js"></script><% } %>
 <%# Modais (data-abrir-dialogo): a equipe e quem acompanha com apontamentos internos usam %>
-<% if (equipeVe || veInternosAqui || transfereVe) { %><script src="/js/demanda.js"></script><% } %>
+<% if (equipeVe || veInternosAqui || transfereVe || editaVe) { %><script src="/js/demanda.js"></script><% } %>
 <script src="/js/anexos.js"></script>
 <%- include('partials/footer') %>

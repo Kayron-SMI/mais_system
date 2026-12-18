@@ -90,10 +90,18 @@ function escopoPainel(equipes, equipeId = null) {
   return { atende: lista.filter((e) => e.atende || e.outra).map((e) => e.id), supervisiona: lista.filter((e) => e.supervisiona).map((e) => e.id) };
 }
 
-// Transferência (Novo andamento > Transferência): quem atende a demanda ou supervisiona a equipe que a recebeu
+// Transferência (Novo andamento > Transferência): quem atende a demanda, supervisiona a equipe que a recebeu ou
+// acompanha a demanda com a função "Transferir demandas"
 function podeTransferir(usuario, demanda) {
   if (!demanda) return false;
-  return podeAtender(usuario, demanda) || (ehSupervisor(usuario) && usuario.supervisiona_ids.includes(demanda.equipe_id));
+  return podeAtender(usuario, demanda) || (ehSupervisor(usuario) && usuario.supervisiona_ids.includes(demanda.equipe_id))
+    || (temFuncao(usuario, 'demandas.acomp_transferir') && podeAcompanhar(usuario, demanda));
+}
+
+// Quem acompanha (Ver todas as demandas ou supervisor) e tem a função "Editar dados das demandas": edita título e
+// descrição, altera o solicitante e exclui. Não atende (triagem, andamento, Voalle continuam com podeAtender).
+function editaDados(usuario, demanda) {
+  return !!demanda && temFuncao(usuario, 'demandas.acomp_editar') && podeAcompanhar(usuario, demanda);
 }
 
 // Supervisão: o usuário supervisiona a equipe que recebeu a demanda OU a equipe de quem pediu (solicitante_equipe_id)
@@ -222,6 +230,8 @@ const GRUPOS_FUNCOES = [
   { chave: 'acompanhamento', rotulo: 'Acompanhamento', icone: 'travel_explore', funcoes: [
     { chave: 'demandas.ver_todas', rotulo: 'Ver todas as demandas', icone: 'visibility', descricao: 'Em Demandas da equipe, vê as demandas de todas as equipes (filtro Equipe) e comenta nelas. Não faz triagem, andamentos nem envio à Voalle.' },
     { chave: 'demandas.apontamentos', rotulo: 'Ver e registrar apontamentos internos', icone: 'sticky_note_2', descricao: 'Nas demandas de todas as equipes. Desmarcado, só a equipe que atende (e os supervisores dela) veem os apontamentos.', requer: 'demandas.ver_todas' },
+    { chave: 'demandas.acomp_editar', rotulo: 'Editar dados das demandas', icone: 'edit_document', descricao: 'Nas demandas que acompanha (Ver todas as demandas ou como supervisor): editar título e descrição (antes de ir para a Voalle), alterar o solicitante e excluir.' },
+    { chave: 'demandas.acomp_transferir', rotulo: 'Transferir demandas', icone: 'move_up', descricao: 'Nas demandas que acompanha, a opção Transferência do andamento: enviar a demanda para outra equipe ou para uma pessoa que atende nela.' },
     { chave: 'dashboards.todas', rotulo: 'Dashboards de todas as equipes', icone: 'monitoring', descricao: 'No menu Dashboards, os mesmos gráficos e indicadores juntando todas as equipes, com filtro por equipe e por atendente.', requer: 'demandas.ver_todas' },
   ] },
   { chave: 'ferramentas', rotulo: 'Ferramentas', icone: 'construction', funcoes: [
@@ -295,5 +305,5 @@ const VERSAO_SISTEMA = require('../package.json').version;
 
 module.exports = {
   VERSAO_SISTEMA, GRUPOS_FUNCOES, FUNCOES, temFuncao, normalizarFuncoes, AREAS_ADMIN, areaAdminInicial, telaInicial, perfilLegado, sqlTemFuncao, PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
-  ehEquipe, podeAtender, sqlMembroEquipe, podeAcompanhar, ehSupervisor, vePainel, equipesDoPainel, escopoPainel, podeTransferir, supervisiona, veInternos, requisitos, cpfValido, fmtCpf, fmtData, fmtDataHora, hoje, prazoVencido, triagemFeita, inteiro, texto,
+  ehEquipe, podeAtender, sqlMembroEquipe, podeAcompanhar, ehSupervisor, vePainel, equipesDoPainel, escopoPainel, podeTransferir, editaDados, supervisiona, veInternos, requisitos, cpfValido, fmtCpf, fmtData, fmtDataHora, hoje, prazoVencido, triagemFeita, inteiro, texto,
 };
