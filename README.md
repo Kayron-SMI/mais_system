@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **18/12/2026** · Versão **1.62.0**
+> Última atualização: **18/12/2026** · Versão **1.62.1**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -392,7 +392,7 @@ Endereço: `/formularios` (menu *Formulários*). Código: [src/routes/formulario
 
 **Quem usa:** só quem tem a função **Formulários** no perfil de acesso (*Administração > Perfis de acesso*). Cada pessoa vê **só os formulários que criou** e os que foram **compartilhados com ela**. Nem o admin vê os formulários dos outros.
 
-**Lista** (`/formularios`): todos os formulários da pessoa, com situação (*Aceitando*/*Encerrado*/*Pesquisa N concluída*, *Login*/*Anônimo*), número de respostas e última resposta **da pesquisa atual** e atalhos (Editar, Respostas, Resumo, Evolução quando já houve pesquisa concluída, **Copiar link**). Botão **Novo formulário** cria um com uma pergunta de exemplo e abre o editor. Podem ser criados quantos formulários forem necessários.
+**Lista** (`/formularios`): todos os formulários da pessoa, com situação (*Aceitando*/*Encerrado*/*Pesquisa N concluída*, *Login*/*Anônimo*), número de respostas e última resposta **da pesquisa atual** e, como única ação na linha, **Copiar link**. Clicar no nome abre o formulário, onde ficam as abas (Perguntas, Respostas, Resumo, Evolução e Configurações). Botão **Novo formulário** cria um com uma pergunta de exemplo e abre o editor. Podem ser criados quantos formulários forem necessários.
 
 Cada formulário tem cinco **abas** (partes do mesmo formulário, como no Google Formulários), com **Copiar link**, **Abrir** e **Concluir pesquisa** / **Reabrir para nova pesquisa** sempre no topo:
 
@@ -1584,6 +1584,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 18/12/2026 | 1.62.1 | **Lista de formulários mais limpa:** a linha de cada formulário tem só **Copiar link**; Editar, Respostas, Resumo e Evolução ficam só dentro do formulário (clicar no nome abre). A célula de ações voltou a ter a linha divisória inteira. |
 | 18/12/2026 | 1.62.0 | **Formulários: pesquisas e aba Evolução.** Botão **Concluir pesquisa** no topo do formulário: guarda o resultado da pesquisa atual no próprio formulário (média geral, tópicos e perguntas de nota, respostas, data e quem concluiu; tabela `formulario_pesquisas`) e para de aceitar respostas. **Reabrir para nova pesquisa** começa a próxima do zero, pelo mesmo link (cada resposta guarda a pesquisa: `formulario_respostas.pesquisa`). Nova aba **Evolução** compara as pesquisas concluídas: gráfico de linha da média geral, de um tópico ou de uma pergunta; comparativo entre duas pesquisas com subiu/caiu; tabela com todas as pesquisas. Respostas, Resumo e planilha ganham o seletor **Pesquisa** para consultar as anteriores (só leitura). Gráfico de linhas aceita eixo fixo e lacunas. |
 | 18/12/2026 | 1.61.0 | **Formulários: tópicos nas perguntas de nota.** Cada pergunta do tipo nota ganhou o campo opcional **Tópico (indicador)** no editor (com sugestão dos tópicos já usados). O Resumo ganhou o cartão **Indicadores por tópico**: média das médias das perguntas de cada tópico, com a classificação **Excelente** (4,50 a 5,00), **Bom** (4,00 a 4,49), **Atenção** (3,00 a 3,99) e **Crítico** (abaixo de 3,00), e **Separar por** equipe de quem respondeu (formulário com login) ou por uma pergunta de múltipla escolha/lista (ex.: *Departamento*), numa tabela por grupo. Sem mudança no banco (o tópico fica no JSON das perguntas). |
 | 18/12/2026 | 1.60.0 | **Acompanhamento: editar dados e transferir.** Duas funções novas na área *Acompanhamento* do perfil de acesso, que valem nas demandas que a pessoa acompanha (por *Ver todas as demandas* ou como supervisor): **Editar dados das demandas** (no menu ⋯ dos dados: editar título e descrição antes da Voalle, alterar/definir o solicitante e excluir) e **Transferir demandas** (botão *Transferir demanda*: a opção Transferência do andamento, para outra equipe ou pessoa). Os outros andamentos, a triagem e a Voalle continuam só com a equipe. Nenhum perfil recebe as funções automaticamente: libere em *Administração > Perfis de acesso*. `editaDados()` e `podeTransferir()` em [src/helpers.js](src/helpers.js). |

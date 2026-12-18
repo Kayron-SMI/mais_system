@@ -6,7 +6,7 @@
     <button class="botao"><span class="material-symbols-outlined">add</span>Novo formulário</button>
   </form>
 </div>
-<p class="dica">Você vê os formulários que criou e os que foram compartilhados com você. Cada um tem um link para responder, que pode ser anônimo (sem login) ou exigir login no Mais System.</p>
+<p class="dica">Você vê os formulários que criou e os que foram compartilhados com você. Clique no nome para abrir o formulário (perguntas, respostas, resumo, evolução e configurações). Cada um tem um link para responder, que pode ser anônimo (sem login) ou exigir login no Mais System.</p>
 
 <% if (!formularios.length) { %>
   <section class="cartao vazio-grande">
@@ -31,12 +31,10 @@
         <td><%= f.qtd_respostas %></td>
         <td><%= f.ultima_resposta ? fmtDataHora(f.ultima_resposta) : '–' %></td>
         <td><%= fmtDataHora(f.atualizado_em) %></td>
-        <td class="acoes-linha">
-          <a class="botao-texto" href="/formularios/<%= f.id %>"><span class="material-symbols-outlined">edit_note</span>Editar</a>
-          <a class="botao-texto" href="/formularios/<%= f.id %>/respostas"><span class="material-symbols-outlined">inbox</span>Respostas</a>
-          <a class="botao-texto" href="/formularios/<%= f.id %>/resumo"><span class="material-symbols-outlined">monitoring</span>Resumo</a>
-          <% if (f.pesquisa_atual > 1 || f.concluido_em) { %><a class="botao-texto" href="/formularios/<%= f.id %>/evolucao"><span class="material-symbols-outlined">trending_up</span>Evolução</a><% } %>
-          <button type="button" class="botao-texto" data-copiar="<%= links[f.id] %>"><span class="material-symbols-outlined">link</span>Copiar link</button>
+        <td class="col-acoes">
+          <div class="acoes-linha">
+            <button type="button" class="botao-texto" data-copiar="<%= links[f.id] %>"><span class="material-symbols-outlined">link</span>Copiar link</button>
+          </div>
         </td>
       </tr>
     <% }) %>
