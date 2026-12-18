@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **18/12/2026** · Versão **1.62.1**
+> Última atualização: **18/12/2026** · Versão **1.62.2**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -394,7 +394,7 @@ Endereço: `/formularios` (menu *Formulários*). Código: [src/routes/formulario
 
 **Lista** (`/formularios`): todos os formulários da pessoa, com situação (*Aceitando*/*Encerrado*/*Pesquisa N concluída*, *Login*/*Anônimo*), número de respostas e última resposta **da pesquisa atual** e, como única ação na linha, **Copiar link**. Clicar no nome abre o formulário, onde ficam as abas (Perguntas, Respostas, Resumo, Evolução e Configurações). Botão **Novo formulário** cria um com uma pergunta de exemplo e abre o editor. Podem ser criados quantos formulários forem necessários.
 
-Cada formulário tem cinco **abas** (partes do mesmo formulário, como no Google Formulários), com **Copiar link**, **Abrir** e **Concluir pesquisa** / **Reabrir para nova pesquisa** sempre no topo:
+Cada formulário tem cinco **abas** (partes do mesmo formulário, como no Google Formulários). No topo, numa linha: o título e, à direita, **Copiar link**, o ícone **Abrir** (abre o link em outra aba) e o botão principal **Concluir pesquisa** / **Reabrir para nova pesquisa**. Logo abaixo, uma linha de texto com a situação (aceitando respostas ou pesquisa concluída, anônimo ou com login e, se for o caso, quem compartilhou). Na aba Perguntas, o aviso de salvamento e a dica de arrastar ficam numa linha só, acima do editor:
 
 | Aba | O que tem |
 |---|---|
@@ -1584,6 +1584,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 18/12/2026 | 1.62.2 | **Cabeçalho do formulário mais limpo:** título e ações na mesma linha (Copiar link, ícone Abrir e um só botão principal, Concluir ou Reabrir); a situação deixou de ser uma fileira de selos e virou uma linha de texto discreta abaixo do título (ícone colorido + texto), com *Compartilhado por* junto; mais espaço antes do conteúdo; no editor, "Todas as alterações salvas" e a dica de arrastar numa linha só. |
 | 18/12/2026 | 1.62.1 | **Lista de formulários mais limpa:** a linha de cada formulário tem só **Copiar link**; Editar, Respostas, Resumo e Evolução ficam só dentro do formulário (clicar no nome abre). A célula de ações voltou a ter a linha divisória inteira. |
 | 18/12/2026 | 1.62.0 | **Formulários: pesquisas e aba Evolução.** Botão **Concluir pesquisa** no topo do formulário: guarda o resultado da pesquisa atual no próprio formulário (média geral, tópicos e perguntas de nota, respostas, data e quem concluiu; tabela `formulario_pesquisas`) e para de aceitar respostas. **Reabrir para nova pesquisa** começa a próxima do zero, pelo mesmo link (cada resposta guarda a pesquisa: `formulario_respostas.pesquisa`). Nova aba **Evolução** compara as pesquisas concluídas: gráfico de linha da média geral, de um tópico ou de uma pergunta; comparativo entre duas pesquisas com subiu/caiu; tabela com todas as pesquisas. Respostas, Resumo e planilha ganham o seletor **Pesquisa** para consultar as anteriores (só leitura). Gráfico de linhas aceita eixo fixo e lacunas. |
 | 18/12/2026 | 1.61.0 | **Formulários: tópicos nas perguntas de nota.** Cada pergunta do tipo nota ganhou o campo opcional **Tópico (indicador)** no editor (com sugestão dos tópicos já usados). O Resumo ganhou o cartão **Indicadores por tópico**: média das médias das perguntas de cada tópico, com a classificação **Excelente** (4,50 a 5,00), **Bom** (4,00 a 4,49), **Atenção** (3,00 a 3,99) e **Crítico** (abaixo de 3,00), e **Separar por** equipe de quem respondeu (formulário com login) ou por uma pergunta de múltipla escolha/lista (ex.: *Departamento*), numa tabela por grupo. Sem mudança no banco (o tópico fica no JSON das perguntas). |

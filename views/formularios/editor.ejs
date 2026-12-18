@@ -9,8 +9,10 @@
 %>
 <div class="editor-form" data-editor-formulario>
   <%- include('../partials/csrf') %>
-  <p class="editor-status" data-status role="status" aria-live="polite"><span class="material-symbols-outlined">cloud_done</span>Todas as alterações salvas</p>
-  <p class="dica">As alterações são salvas sozinhas. Arraste as perguntas pela alça <span class="material-symbols-outlined icone-texto">drag_indicator</span> (ou use as setas) para mudar a ordem.</p>
+  <div class="editor-barra">
+    <p class="editor-status" data-status role="status" aria-live="polite"><span class="material-symbols-outlined">cloud_done</span>Todas as alterações salvas</p>
+    <p class="dica">Arraste pela alça <span class="material-symbols-outlined icone-texto">drag_indicator</span> (ou use as setas) para mudar a ordem.</p>
+  </div>
   <div data-editor-raiz><p class="vazio">Carregando o editor…</p></div>
   <noscript><div class="aviso erro">O editor precisa do JavaScript ligado no navegador.</div></noscript>
 </div>

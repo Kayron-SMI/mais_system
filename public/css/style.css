@@ -1482,3 +1482,16 @@ dialog.dialogo.seletor { width: min(880px, calc(100vw - 32px)); overflow-x: hidd
   .comparativo-valores { flex-direction: row; justify-content: space-between; align-items: center; }
   .pesquisa-seletor select { min-width: 0; width: 100%; }
 }
+
+/* v1.62.2 – Cabeçalho do formulário mais limpo: título e ações numa linha, situação em texto logo abaixo */
+.form-voltar { margin-left: calc(-1 * var(--s-2)); }
+.form-topo { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3) var(--s-5); flex-wrap: wrap; margin-top: var(--s-2); }
+.form-topo h1 { margin: 0; min-width: 0; flex: 1 1 320px; overflow-wrap: anywhere; }
+.form-meta { list-style: none; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: var(--s-2) 0 var(--s-4); padding: 0; font-size: .85rem; color: var(--suave); }
+.form-meta li { display: inline-flex; align-items: center; gap: var(--s-1); }
+.form-meta .material-symbols-outlined { font-size: 18px; }
+.form-meta li.ok .material-symbols-outlined { color: var(--ok); }
+.form-meta li.atencao .material-symbols-outlined { color: var(--alerta); }
+.form-cabecalho .abas { margin-bottom: var(--s-5); }
+.editor-barra { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin-bottom: var(--s-4); }
+.editor-barra .editor-status, .editor-barra .dica { margin: 0; }

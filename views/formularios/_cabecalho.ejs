@@ -1,18 +1,11 @@
 <%# Cabeçalho das telas de um formulário: título, situação, pesquisa (concluir/reabrir), link público e as abas do próprio formulário %>
 <div class="form-cabecalho">
-  <a class="botao-texto" href="/formularios"><span class="material-symbols-outlined">arrow_back</span>Formulários</a>
-  <div class="titulo-acao">
+  <a class="botao-texto form-voltar" href="/formularios"><span class="material-symbols-outlined">arrow_back</span>Formulários</a>
+  <div class="form-topo">
     <h1><span class="material-symbols-outlined">assignment</span> <span data-titulo-cabecalho><%= f.titulo %></span></h1>
     <div class="form-cabecalho-acoes">
-      <% if (f.concluido_em) { %>
-        <span class="selo selo-ok"><span class="material-symbols-outlined">task_alt</span>Pesquisa <%= f.pesquisa_atual %> concluída em <%= fmtData(f.concluido_em) %></span>
-      <% } else if (f.aceitando) { %>
-        <span class="selo selo-ok"><span class="material-symbols-outlined">check_circle</span>Aceitando respostas</span>
-      <% } else { %>
-        <span class="selo selo-atencao"><span class="material-symbols-outlined">block</span>Não aceita respostas</span>
-      <% } %>
-      <% if (!f.concluido_em && f.pesquisa_atual > 1) { %><span class="selo"><span class="material-symbols-outlined">history</span>Pesquisa <%= f.pesquisa_atual %></span><% } %>
-      <span class="selo"><span class="material-symbols-outlined"><%= f.exige_login ? 'lock' : 'public' %></span><%= f.exige_login ? 'Exige login' : 'Anônimo, sem login' %></span>
+      <button type="button" class="botao secundario" data-copiar="<%= link %>"><span class="material-symbols-outlined">link</span>Copiar link</button>
+      <a class="icone-botao escuro" href="<%= link %>" target="_blank" rel="noopener" aria-label="Abrir o formulário em outra aba" title="Abrir o formulário em outra aba"><span class="material-symbols-outlined">open_in_new</span></a>
       <% if (f.concluido_em) { %>
       <form method="post" action="/formularios/<%= f.id %>/reabrir" data-confirmar="<%= 'Reabrir para a pesquisa ' + (f.pesquisa_atual + 1) + '?\n\nO formulário volta a aceitar respostas pelo mesmo link e a contagem começa do zero. As respostas e o resultado da pesquisa ' + f.pesquisa_atual + ' continuam guardados (aba Evolução).' %>">
         <%- include('../partials/csrf') %>
@@ -21,14 +14,23 @@
       <% } else if (qtdRespostas) { %>
       <form method="post" action="/formularios/<%= f.id %>/concluir" data-confirmar="<%= 'Concluir a pesquisa ' + f.pesquisa_atual + '?\n\nO resultado das ' + qtdRespostas + ' resposta(s) fica guardado no formulário (aba Evolução) e o link para de aceitar respostas. Depois, use Reabrir para nova pesquisa para começar outra do zero.' %>">
         <%- include('../partials/csrf') %>
-        <button class="botao secundario"><span class="material-symbols-outlined">task_alt</span>Concluir pesquisa</button>
+        <button class="botao"><span class="material-symbols-outlined">task_alt</span>Concluir pesquisa</button>
       </form>
       <% } %>
-      <button type="button" class="botao secundario" data-copiar="<%= link %>"><span class="material-symbols-outlined">link</span>Copiar link</button>
-      <a class="botao secundario" href="<%= link %>" target="_blank" rel="noopener"><span class="material-symbols-outlined">open_in_new</span>Abrir</a>
     </div>
   </div>
-  <% if (!f.sou_dono) { %><p class="dica">Compartilhado com você por <strong><%= f.dono_nome %></strong>.</p><% } %>
+  <%# Situação numa linha só, em texto (ícone colorido + texto, sem um selo para cada coisa) %>
+  <ul class="form-meta" aria-label="Situação do formulário">
+    <% if (f.concluido_em) { %>
+      <li class="ok"><span class="material-symbols-outlined">task_alt</span>Pesquisa <%= f.pesquisa_atual %> concluída em <%= fmtData(f.concluido_em) %></li>
+    <% } else if (f.aceitando) { %>
+      <li class="ok"><span class="material-symbols-outlined">check_circle</span>Aceitando respostas<%= f.pesquisa_atual > 1 ? ' · pesquisa ' + f.pesquisa_atual : '' %></li>
+    <% } else { %>
+      <li class="atencao"><span class="material-symbols-outlined">block</span>Não aceita respostas</li>
+    <% } %>
+    <li><span class="material-symbols-outlined"><%= f.exige_login ? 'lock' : 'public' %></span><%= f.exige_login ? 'Exige login' : 'Anônimo, sem login' %></li>
+    <% if (!f.sou_dono) { %><li><span class="material-symbols-outlined">group</span>Compartilhado por <%= f.dono_nome %></li><% } %>
+  </ul>
   <nav class="abas" aria-label="Partes do formulário">
     <a href="/formularios/<%= f.id %>" class="<%= aba === 'perguntas' ? 'ativo' : '' %>" <%- aba === 'perguntas' ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined">edit_note</span>Perguntas</a>
     <a href="/formularios/<%= f.id %>/respostas" class="<%= aba === 'respostas' ? 'ativo' : '' %>" <%- aba === 'respostas' ? 'aria-current="page"' : '' %>><span class="material-symbols-outlined">inbox</span>Respostas <span class="chip"><%= qtdRespostas %></span></a>
