@@ -144,8 +144,8 @@ const POR_PAGINA = 50;
 
 async function lerRespostas(formularioId, { limite, offset } = {}) {
   const { rows } = await db.query(
-    `SELECT r.id, r.respostas, r.criada_em, u.nome AS usuario_nome, u.email AS usuario_email
-       FROM formulario_respostas r LEFT JOIN usuarios u ON u.id = r.usuario_id
+    `SELECT r.id, r.respostas, r.criada_em, u.nome AS usuario_nome, u.email AS usuario_email, eq.nome AS usuario_equipe
+       FROM formulario_respostas r LEFT JOIN usuarios u ON u.id = r.usuario_id LEFT JOIN equipes eq ON eq.id = u.equipe_id
       WHERE r.formulario_id = $1 ORDER BY r.criada_em DESC, r.id DESC
       ${limite ? 'LIMIT $2 OFFSET $3' : ''}`,
     limite ? [formularioId, limite, offset] : [formularioId]
@@ -208,7 +208,9 @@ router.get('/:id/resumo', acesso(), async (req, res) => {
   };
   const svgDias = graficos.colunas(serie, [{ chave: 'respostas', nome: 'Respostas', classe: 's1' }], 'Respostas por dia nos últimos 30 dias', 'resposta(s)');
   const resumo = F.resumir(f.campos, respostas);
-  res.render('formularios/resumo', { ...dados, indicadores, serie, svgDias, resumo, notas: F.resumirNotas(resumo) });
+  // Indicadores por tópico (perguntas de nota com tópico), com "Separar por" (?separar=equipe ou id de uma pergunta de escolha)
+  const topicos = F.resumirTopicos(f.campos, respostas, { separar: texto(req.query.separar) || null, exigeLogin: f.exige_login });
+  res.render('formularios/resumo', { ...dados, indicadores, serie, svgDias, resumo, notas: F.resumirNotas(resumo), topicos });
 });
 
 module.exports = router;

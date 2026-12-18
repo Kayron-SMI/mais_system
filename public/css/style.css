@@ -1422,3 +1422,27 @@ dialog.dialogo.seletor { width: min(880px, calc(100vw - 32px)); overflow-x: hidd
 .tabela-demandas .titulo-demanda { font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { [data-filtro-parte].atualizando { transition: none; } }
 .dialogo-filtros { overflow-x: hidden; }
+
+/* v1.61.0 – Formulários: indicadores por tópico e classificação (sempre com ícone e texto) */
+.topicos-cartao { margin-bottom: var(--s-4); }
+.topicos-cartao h2 { display: flex; align-items: center; gap: var(--s-2); }
+.topicos-separar { margin: 0; }
+.topicos-separar label { margin: 0; }
+.topicos-separar select { margin: 0; min-width: 220px; }
+.topicos-indicadores { margin: var(--s-3) 0; }
+.topicos-legenda { margin: 0 0 var(--s-3); }
+.topicos-sub { margin: var(--s-4) 0 var(--s-2); font-size: 1rem; font-weight: 500; }
+.selo[class*="selo-class-"] { gap: var(--s-1); }
+.selo[class*="selo-class-"] .material-symbols-outlined { font-size: 15px; }
+.selo-class-excelente { background: var(--ok-fundo); color: var(--ok); }
+.selo-class-bom { background: var(--primaria-clara); color: var(--primaria); }
+.selo-class-atencao { background: var(--alerta-fundo); color: var(--alerta-texto); }
+.selo-class-critico { background: var(--erro-fundo); color: var(--erro); }
+.tabela-topicos td, .tabela-topicos th[scope="row"] { vertical-align: top; }
+.tabela-topicos .celula-2 .selo { align-self: flex-start; }
+.tabela-topicos .linha-total th, .tabela-topicos .linha-total td { border-top: 2px solid var(--divisor); font-weight: 500; }
+.editor-topico { display: grid; gap: var(--s-1); margin: 0 0 var(--s-2); }
+.editor-topico > span { display: inline-flex; align-items: center; gap: var(--s-1); font-weight: 500; }
+.editor-topico > span .material-symbols-outlined { font-size: 18px; color: var(--primaria); }
+.editor-topico input { margin: 0; }
+.editor-topico .dica { margin: 0; }

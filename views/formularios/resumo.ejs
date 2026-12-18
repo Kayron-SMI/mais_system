@@ -27,6 +27,8 @@
   </div>
 </section>
 
+<% if (locals.topicos) { %><%- include('_topicos', { topicos: topicos, num: num, f: f }) %><% } %>
+
 <% if (notas) {
   // Média geral: na faixa das perguntas (ex.: "4,2 de 5") quando todas têm a mesma; senão, em % da nota máxima
   const geralTexto = notas.qtd === 0 ? '–' : notas.mesmaFaixa ? num(notas.media, 2) : notas.pct + '%';

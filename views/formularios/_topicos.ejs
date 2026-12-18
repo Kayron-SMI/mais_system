@@ -1,0 +1,65 @@
+<%#
+  Indicadores por tópico (perguntas de nota com tópico): média das médias das perguntas de cada tópico e a classificação
+  (Excelente, Bom, Atenção, Crítico). "Separar por" mostra o mesmo por equipe de quem respondeu ou por uma pergunta de
+  escolha (ex.: Departamento): uma média geral boa pode esconder uma área insatisfeita. Variáveis: topicos, num, f
+%>
+<% const T = topicos;
+   const valorTexto = function (v) { return !v || v.nota5 === null ? '–' : v.media !== null ? num(v.media, 2) : v.pct + '%'; };
+   const valorDe = function (v) { return !v || v.nota5 === null ? '' : v.media !== null ? 'de ' + v.notaMax : 'da nota máxima'; };
+   const selo = function (v) { return v && v.classe ? '<span class="selo selo-class-' + v.classe.chave + '"><span class="material-symbols-outlined" aria-hidden="true">' + v.classe.icone + '</span>' + v.classe.nome + '</span>' : ''; }; %>
+<section class="cartao topicos-cartao" aria-labelledby="topicos-titulo">
+  <div class="grafico-cabecalho">
+    <h2 id="topicos-titulo"><span class="material-symbols-outlined">insights</span> Indicadores por tópico</h2>
+    <% if (T.opcoesSeparar.length) { %>
+    <form method="get" action="/formularios/<%= f.id %>/resumo" id="form-topicos" class="topicos-separar" data-filtro-auto data-filtro-swap>
+      <label>Separar por
+        <select name="separar">
+          <option value="">Não separar</option>
+          <% T.opcoesSeparar.forEach(function (o) { %><option value="<%= o.valor %>" <%= T.separar === o.valor ? 'selected' : '' %>><%= o.nome %></option><% }) %>
+        </select>
+      </label>
+    </form>
+    <% } %>
+  </div>
+  <div class="indicadores topicos-indicadores">
+    <% T.topicos.forEach(function (t) { const v = T.geral[t.chave]; %>
+      <div class="indicador">
+        <span class="indicador-rotulo"><%= t.nome %></span>
+        <strong class="indicador-valor"><%= valorTexto(v) %> <small><%= valorDe(v) %></small></strong>
+        <%- selo(v) %>
+        <span class="indicador-contexto" title="<%= t.perguntas.join(' · ') %>">Média de <%= t.perguntas.length %> pergunta(s)<%= v.nota5 === null ? ' · sem notas ainda' : '' %></span>
+      </div>
+    <% }) %>
+  </div>
+  <p class="dica topicos-legenda">Cada indicador é a média das médias das perguntas de nota com aquele tópico (o tópico é escolhido no editor, em cada pergunta de nota). Classificação na escala de 1 a 5: <strong>4,50 a 5,00</strong> Excelente · <strong>4,00 a 4,49</strong> Bom · <strong>3,00 a 3,99</strong> Atenção · <strong>abaixo de 3,00</strong> Crítico<% if (T.topicos.some(function (t) { const v = T.geral[t.chave]; return v.nota5 !== null && v.media === null; })) { %> (perguntas com faixas diferentes contam em proporção da nota máxima e o valor sai em %)<% } %>.</p>
+
+  <div id="topicos-grupos" data-filtro-parte>
+  <% if (T.grupos) { %>
+    <h3 class="topicos-sub">Separado por: <%= T.separarNome %></h3>
+    <% if (!T.grupos.length) { %>
+      <p class="vazio pequeno">Sem respostas ainda.</p>
+    <% } else { %>
+    <div class="tabela-rolagem">
+      <table class="tabela tabela-topicos">
+        <thead><tr><th scope="col"><%= T.separar === 'equipe' ? 'Equipe' : T.separarNome %></th><th scope="col">Respostas</th><% T.topicos.forEach(function (t) { %><th scope="col"><%= t.nome %></th><% }) %></tr></thead>
+        <tbody>
+          <% T.grupos.forEach(function (g) { %>
+            <tr>
+              <th scope="row"><%= g.nome %></th>
+              <td><%= g.respostas %></td>
+              <% T.topicos.forEach(function (t) { const v = g.valores[t.chave]; %><td><div class="celula-2"><span><%= valorTexto(v) %></span><%- selo(v) %></div></td><% }) %>
+            </tr>
+          <% }) %>
+          <tr class="linha-total">
+            <th scope="row">Todas as respostas</th>
+            <td><%= T.grupos.reduce(function (a, g) { return a + g.respostas; }, 0) %></td>
+            <% T.topicos.forEach(function (t) { const v = T.geral[t.chave]; %><td><div class="celula-2"><span><%= valorTexto(v) %></span><%- selo(v) %></div></td><% }) %>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <% if (T.separar === 'equipe') { %><p class="dica">Equipe principal atual de quem respondeu (o formulário exige login).</p><% } %>
+    <% } %>
+  <% } %>
+  </div>
+</section>

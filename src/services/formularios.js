@@ -67,6 +67,9 @@ function normalizarCampos(lista, imagensValidas) {
       const rotulos = (Array.isArray(bruto.rotulos) ? bruto.rotulos : NOTAS).slice(0, NOTA_MAX).map((t) => str(t, 60));
       while (rotulos.length < NOTA_MIN) rotulos.push('');
       c.rotulos = rotulos;
+      // Tópico (indicador): perguntas com o mesmo tópico formam um indicador no resumo (ex.: "Qualidade das entregas")
+      const topico = str(bruto.topico, 60).replace(/\s+/g, ' ');
+      if (topico) c.topico = topico;
     }
     if (c.tipo === 'imagem') {
       const img = parseInt(bruto.imagemId, 10);
@@ -324,6 +327,88 @@ function resumirNotas(resumo) {
   return geral;
 }
 
+// ---------- Indicadores por tópico ----------
+// Cada pergunta de nota pode ter um tópico; o indicador do tópico é a MÉDIA DAS MÉDIAS das perguntas dele (cada
+// pergunta pesa igual; pergunta sem nota no recorte fica de fora). A classificação usa a nota levada para a escala
+// de 1 a 5 (média ÷ nota máxima × 5): 4,50 a 5,00 Excelente; 4,00 a 4,49 Bom; 3,00 a 3,99 Atenção; abaixo de 3,00 Crítico.
+const CLASSIFICACOES = [
+  { min: 4.5, chave: 'excelente', nome: 'Excelente', icone: 'verified' },
+  { min: 4, chave: 'bom', nome: 'Bom', icone: 'thumb_up' },
+  { min: 3, chave: 'atencao', nome: 'Atenção', icone: 'warning' },
+  { min: -Infinity, chave: 'critico', nome: 'Crítico', icone: 'error' },
+];
+// Classifica pelo valor com 2 casas (o mesmo que aparece na tela: 4,495 mostra "4,50" e é Excelente).
+const classificar = (nota5) => {
+  if (nota5 === null || nota5 === undefined || !Number.isFinite(nota5)) return null;
+  const v = Math.round(nota5 * 100) / 100;
+  return CLASSIFICACOES.find((c) => v >= c.min);
+};
+const chaveTopico = (t) => String(t || '').trim().toLowerCase();
+
+// Tópicos do formulário, na ordem em que aparecem: [{ chave, nome, campos: [pergunta de nota] }]
+function topicosDe(campos) {
+  const mapa = new Map();
+  for (const c of campos) {
+    if (c.tipo !== 'nota' || !chaveTopico(c.topico)) continue;
+    const k = chaveTopico(c.topico);
+    if (!mapa.has(k)) mapa.set(k, { chave: k, nome: c.topico.trim(), campos: [] });
+    mapa.get(k).campos.push(c);
+  }
+  return [...mapa.values()];
+}
+
+// Valor de cada tópico num conjunto de respostas: { [chave]: { media, notaMax, pct, nota5, classe, perguntas } }
+function valoresTopicos(topicos, respostas) {
+  const out = {};
+  for (const t of topicos) {
+    const medias = [];
+    for (const c of t.campos) {
+      const max = rotulosNota(c).length;
+      const vals = respostas.map((r) => r.respostas[c.id]).filter((v) => Number.isInteger(v) && v >= 1);
+      if (vals.length) medias.push({ media: vals.reduce((a, b) => a + b, 0) / vals.length, max });
+    }
+    if (!medias.length) { out[t.chave] = { media: null, pct: null, nota5: null, classe: null, perguntas: 0 }; continue; }
+    const faixas = [...new Set(medias.map((m) => m.max))];
+    const prop = medias.reduce((a, m) => a + m.media / m.max, 0) / medias.length;
+    const nota5 = prop * 5;
+    out[t.chave] = {
+      media: faixas.length === 1 ? medias.reduce((a, m) => a + m.media, 0) / medias.length : null,
+      notaMax: faixas.length === 1 ? faixas[0] : null,
+      pct: Math.round(prop * 100), nota5, classe: classificar(nota5), perguntas: medias.length,
+    };
+  }
+  return out;
+}
+
+// Indicadores do resumo. separar: 'equipe' (equipe principal de quem respondeu, só com login obrigatório) ou o id
+// de uma pergunta de múltipla escolha / lista suspensa (ex.: "Departamento"). null quando não há tópicos.
+function resumirTopicos(campos, respostas, { separar = null, exigeLogin = false } = {}) {
+  const topicos = topicosDe(campos);
+  if (!topicos.length) return null;
+  const opcoesSeparar = [];
+  if (exigeLogin) opcoesSeparar.push({ valor: 'equipe', nome: 'Equipe de quem respondeu' });
+  for (const c of campos) if (c.tipo === 'multipla' || c.tipo === 'lista') opcoesSeparar.push({ valor: c.id, nome: c.titulo || 'Pergunta sem título' });
+  const escolhido = opcoesSeparar.find((o) => o.valor === separar) || null;
+  const geral = valoresTopicos(topicos, respostas);
+  let grupos = null;
+  if (escolhido) {
+    const porGrupo = new Map();
+    const campo = campos.find((c) => c.id === escolhido.valor);
+    for (const r of respostas) {
+      const nome = escolhido.valor === 'equipe' ? (r.usuario_equipe || 'Sem equipe') : (r.respostas[campo.id] || 'Sem resposta');
+      if (!porGrupo.has(nome)) porGrupo.set(nome, []);
+      porGrupo.get(nome).push(r);
+    }
+    grupos = [...porGrupo].map(([nome, lista]) => ({ nome, respostas: lista.length, valores: valoresTopicos(topicos, lista) }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+  return {
+    topicos: topicos.map((t) => ({ chave: t.chave, nome: t.nome, perguntas: t.campos.map((c) => c.titulo || 'Pergunta sem título') })),
+    geral, grupos, opcoesSeparar, separar: escolhido ? escolhido.valor : null, separarNome: escolhido ? escolhido.nome : null,
+    classificacoes: CLASSIFICACOES,
+  };
+}
+
 // Respostas por dia (últimos 30 dias, fuso de São Paulo) para o gráfico do resumo
 async function porDia(formularioId) {
   const { rows } = await db.query(
@@ -343,5 +428,5 @@ function linkPublico(req, token) {
 
 module.exports = {
   TIPOS, LIMITES, NOTAS, rotulosNota, normalizarCampos, lerRespostas, carregar, listar, criar, salvarDefinicao, gravarImagem, idsImagens,
-  limparImagens, excluir, duplicar, textoResposta, resumir, resumirNotas, porDia, linkPublico, novoToken,
+  limparImagens, excluir, duplicar, textoResposta, resumir, resumirNotas, resumirTopicos, classificar, porDia, linkPublico, novoToken,
 };

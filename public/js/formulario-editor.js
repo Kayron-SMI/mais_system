@@ -233,6 +233,22 @@
   function corpoNota(c, i) {
     if (!Array.isArray(c.rotulos) || c.rotulos.length < TIPOS.nota.min) c.rotulos = TIPOS.nota.valores.slice();
     var caixa = el('div', { classe: 'editor-notas' });
+    // Tópico (indicador): as perguntas de nota com o mesmo tópico viram um indicador no Resumo (ex.: "Qualidade das
+    // entregas"). A lista sugere os tópicos já usados no formulário, para não criar dois parecidos.
+    var idLista = 'topicos-' + c.id;
+    var usados = [];
+    estado.campos.forEach(function (o) {
+      var t = o.tipo === 'nota' && o !== c && typeof o.topico === 'string' ? o.topico.trim() : '';
+      if (t && usados.indexOf(t) < 0) usados.push(t);
+    });
+    var topico = el('input', { value: c.topico || '', maxlength: 60, list: idLista, placeholder: 'Ex.: Qualidade das entregas', 'aria-describedby': idLista + '-dica' });
+    topico.addEventListener('input', function () { c.topico = topico.value; agendar(); });
+    caixa.appendChild(el('label', { classe: 'editor-topico' }, [
+      el('span', {}, [icone('insights'), 'Tópico (indicador) ', el('small', { texto: '(opcional)' })]),
+      topico,
+      el('datalist', { id: idLista }, usados.map(function (t) { return el('option', { value: t }); })),
+      el('small', { classe: 'dica', id: idLista + '-dica', texto: 'Perguntas de nota com o mesmo tópico formam um indicador no Resumo (média das médias), com a classificação Excelente, Bom, Atenção ou Crítico.' }),
+    ]));
     c.rotulos.forEach(function (rotulo, j) {
       var input = el('input', { value: rotulo, maxlength: 60, placeholder: 'Texto da nota ' + (j + 1) + ' (opcional)', 'aria-label': 'Texto da nota ' + (j + 1) });
       input.addEventListener('input', function () { c.rotulos[j] = input.value; agendar(); });
@@ -254,7 +270,7 @@
         agendar();
       } }, [icone('add'), 'Adicionar nota ' + (c.rotulos.length + 1)]));
     }
-    caixa.appendChild(el('p', { classe: 'dica', texto: 'Notas de 1 a ' + c.rotulos.length + ' (de ' + TIPOS.nota.min + ' a ' + TIPOS.nota.max + ' notas). No resumo, a média desta pergunta entra na média geral das notas.' }));
+    caixa.appendChild(el('p', { classe: 'dica', texto: 'Notas de 1 a ' + c.rotulos.length + ' (de ' + TIPOS.nota.min + ' a ' + TIPOS.nota.max + ' notas). No resumo, a média desta pergunta entra na média geral das notas e no indicador do tópico.' }));
     return caixa;
   }
 
