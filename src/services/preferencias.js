@@ -27,11 +27,11 @@ async function gravarKanban(usuarioId, parte) {
 }
 
 // Itens por página das listas (Demandas da equipe e Meus chamados): { listas: { painel: 50, minhas: 30 } }
-const POR_PAGINA = [30, 50, 100];
-const POR_PAGINA_PADRAO = 30;
+const POR_PAGINA = [5, 10, 20, 25, 50, 100];
+const POR_PAGINA_PADRAO = POR_PAGINA[0]; // o menor
 const TELAS_LISTA = ['painel', 'minhas'];
 
-// Itens por página da tela: o escolhido agora (?por_pagina=, e fica guardado) ou o guardado, ou 30
+// Itens por página da tela: o escolhido agora (?por_pagina=, e fica guardado) ou o guardado, ou 5, o menor (valor guardado fora da lista, como o 30 antigo, volta ao padrão)
 async function porPagina(usuarioId, tela, pedido) {
   if (!TELAS_LISTA.includes(tela)) throw new Error('Tela de lista desconhecida: ' + tela);
   const { rows } = await db.query("SELECT preferencias->'listas'->>$2 AS n FROM usuarios WHERE id = $1", [usuarioId, tela]);

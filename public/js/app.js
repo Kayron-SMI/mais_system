@@ -194,14 +194,23 @@
         if (meu !== seqFiltro) return;
         var doc = new DOMParser().parseFromString(html, 'text/html');
         var ativo = document.activeElement;
+        var refocar = null;
         document.querySelectorAll('[data-filtro-parte]').forEach(function (atual) {
           var novo = atual.id ? doc.getElementById(atual.id) : null;
           atual.classList.remove('atualizando');
           if (!novo) return;
-          // O campo do filtro que a pessoa está usando fica como está
-          if (ativo && ativo.form === form && atual.contains(ativo)) return;
+          // O campo do filtro que a pessoa está usando fica como está. Exceção: o "Mostrar N por página" fica dentro
+          // da própria lista, então a lista é trocada assim mesmo e o foco volta ao seletor novo
+          if (ativo && ativo.form === form && atual.contains(ativo)) {
+            if (!ativo.hasAttribute('data-por-pagina')) return;
+            refocar = atual.id;
+          }
           atual.replaceWith(document.importNode(novo, true));
         });
+        if (refocar) {
+          var selNovo = document.querySelector('#' + refocar + ' [data-por-pagina]');
+          if (selNovo) selNovo.focus({ preventScroll: true });
+        }
         var novoForm = form.id ? doc.getElementById(form.id) : null;
         if (novoForm && novoForm.hasAttribute('data-personalizado')) form.dataset.personalizado = novoForm.dataset.personalizado;
         tituloBase = doc.title.replace(/^\(\d+\+?\)\s*/, '');

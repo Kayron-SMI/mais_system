@@ -95,7 +95,7 @@ router.get('/', exigirPainel, async (req, res) => {
   // Vê todas sem equipe escolhida: todas as demandas (inclusive de equipes desativadas)
   const recorte = todas && !filtros.equipe ? { todas: true } : { escopo };
   const opcoesLista = { responsavel: filtros.responsavel, status: filtros.status, q: filtros.q, periodo, ...recorte };
-  // Paginação: 30 por página (ou 50/100, escolha guardada por pessoa)
+  // Paginação: 5 por página (ou 10/20/25/50/100, escolha guardada por pessoa)
   const [porPagina, total] = await Promise.all([preferencias.porPagina(req.usuario.id, 'painel', req.query.por_pagina), contarDemandas(opcoesLista)]);
   const pag = paginacao(total, porPagina, req.query.pagina);
   const [demandas, equipe, tipos] = await Promise.all([

@@ -231,7 +231,7 @@ router.get(['/todas/dashboards', '/supervisao/dashboards'], (req, res) => res.re
 router.get('/minhas', exigirFuncao('chamados'), async (req, res) => {
   const status = texto(req.query.status) || 'todas';
   const opcoesLista = { solicitanteId: req.usuario.id, status, q: texto(req.query.q) };
-  // Paginação: 30 por página (ou 50/100, escolha guardada por pessoa)
+  // Paginação: 5 por página (ou 10/20/25/50/100, escolha guardada por pessoa)
   const [porPagina, total] = await Promise.all([preferencias.porPagina(req.usuario.id, 'minhas', req.query.por_pagina), contarDemandas(opcoesLista)]);
   const pag = paginacao(total, porPagina, req.query.pagina);
   const demandas = await listarDemandas({ ...opcoesLista, limite: porPagina, offset: pag.offset });
