@@ -1495,3 +1495,16 @@ dialog.dialogo.seletor { width: min(880px, calc(100vw - 32px)); overflow-x: hidd
 .form-cabecalho .abas { margin-bottom: var(--s-5); }
 .editor-barra { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin-bottom: var(--s-4); }
 .editor-barra .editor-status, .editor-barra .dica { margin: 0; }
+
+/* v1.63.0 – Paginação das listas (Demandas da equipe e Meus chamados) */
+.paginacao-lista { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); margin-top: var(--s-3); padding: var(--s-2) var(--s-3); border-radius: var(--raio); background: var(--superficie); font-size: .86rem; color: var(--suave); }
+.por-pagina { display: inline-flex; align-items: center; gap: var(--s-2); margin: 0; font-size: .86rem; color: var(--suave); }
+.por-pagina select { width: auto; min-width: 76px; margin: 0; padding-top: 6px; padding-bottom: 6px; }
+.paginacao-info { font-variant-numeric: tabular-nums; color: var(--texto); }
+.paginacao-botoes { display: inline-flex; align-items: center; gap: var(--s-1); }
+.paginacao-pagina { padding: 0 var(--s-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.paginacao-botoes .icone-botao:disabled { opacity: .38; cursor: default; background: transparent; }
+@media (max-width: 600px) {
+  .paginacao-lista { justify-content: center; }
+  .paginacao-botoes .icone-botao { width: 44px; height: 44px; }
+}

@@ -199,6 +199,10 @@ casos['painel-dashboards-equipes'] = (() => {
   })();
 casos['painel-dashboards-supervisionada'] = { ...casos['painel-dashboards-equipes'], filtros: { ...casos['painel-dashboards-equipes'].filtros, equipe: 2 } };
 // Quem vê todas as equipes (Ver todas as demandas): filtro com "Suas equipes" e "Outras equipes"
+// Listas paginadas: página do meio (botões dos dois lados) e uma página só (sem botões)
+casos['painel-paginado'] = { ...casos.painel, view: 'painel', pag: { total: 64, porPagina: 30, pagina: 2, paginas: 3, primeiro: 31, ultimo: 60 }, opcoesPorPagina: [30, 50, 100] };
+casos['minhas-paginado'] = { ...casos.minhas, view: 'minhas', pag: { total: 12, porPagina: 50, pagina: 1, paginas: 1, primeiro: 1, ultimo: 12 }, opcoesPorPagina: [30, 50, 100] };
+casos['minhas-vazia-paginada'] = { ...casos.minhas, view: 'minhas', demandas: [], pag: { total: 0, porPagina: 30, pagina: 1, paginas: 1, primeiro: 0, ultimo: 0 }, opcoesPorPagina: [30, 50, 100] };
 casos['painel-todas'] = { ...casos.painel, view: 'painel', todas: true, filtros: { ...casos.painel.filtros, equipe: 2 },
   equipes: [{ id: 2, nome: 'Marketing', atende: false, supervisiona: false, outra: true }, { id: 1, nome: 'Sistemas (T.I)', atende: true, supervisiona: true, outra: false }],
   usuario: { ...usuario, funcoes: ['demandas.ver_todas', 'dashboards.todas'], equipe_id: null, equipes: [], equipes_ids: [] } };

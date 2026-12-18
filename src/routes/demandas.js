@@ -5,11 +5,12 @@ const voalleFluxo = require('../services/voalle-fluxo');
 const voalle = require('../services/voalle');
 const { registrarEvento, listarEventos } = require('../services/eventos');
 const {
-  buscarDemanda, listarDemandas, listarEquipe, listarEquipesAtivas, listarTiposAndamento, arvoreCategorias, statusInicial,
+  buscarDemanda, listarDemandas, contarDemandas, paginacao, listarEquipe, listarEquipesAtivas, listarTiposAndamento, arvoreCategorias, statusInicial,
 } = require('../services/demandas');
 const { negar, exigirFuncao } = require('../middleware/auth');
 const { salvarAnexos, validarImagens } = require('../services/anexos');
 const { moverParaLixeira } = require('../services/lixeira');
+const preferencias = require('../services/preferencias');
 const { podeAtender, podeAcompanhar, podeTransferir, editaDados, veInternos, ehEquipe, temFuncao, sqlTemFuncao, fmtData, inteiro, texto, triagemFeita } = require('../helpers');
 
 const router = express.Router();
@@ -229,8 +230,12 @@ router.get(['/todas/dashboards', '/supervisao/dashboards'], (req, res) => res.re
 
 router.get('/minhas', exigirFuncao('chamados'), async (req, res) => {
   const status = texto(req.query.status) || 'todas';
-  const demandas = await listarDemandas({ solicitanteId: req.usuario.id, status, q: texto(req.query.q) });
-  res.render('minhas', { titulo: 'Meus chamados', demandas, filtros: { status, q: texto(req.query.q) } });
+  const opcoesLista = { solicitanteId: req.usuario.id, status, q: texto(req.query.q) };
+  // Paginação: 30 por página (ou 50/100, escolha guardada por pessoa)
+  const [porPagina, total] = await Promise.all([preferencias.porPagina(req.usuario.id, 'minhas', req.query.por_pagina), contarDemandas(opcoesLista)]);
+  const pag = paginacao(total, porPagina, req.query.pagina);
+  const demandas = await listarDemandas({ ...opcoesLista, limite: porPagina, offset: pag.offset });
+  res.render('minhas', { titulo: 'Meus chamados', demandas, pag, opcoesPorPagina: preferencias.POR_PAGINA, filtros: { status, q: texto(req.query.q) } });
 });
 
 // ---------- Detalhe ----------

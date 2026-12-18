@@ -1,0 +1,26 @@
+<%#
+  Rodapé das listas paginadas (Demandas da equipe e Meus chamados): quantos por página (30/50/100, fica guardado
+  por pessoa), "1–30 de 64" e os botões de página. Fica dentro da parte trocada pelo filtro; o seletor pertence ao
+  formulário de filtros pelo atributo form, e os botões usam data-ir-pagina (public/js/app.js): a página não recarrega.
+  Variáveis: pag ({ total, porPagina, pagina, paginas, primeiro, ultimo }), opcoesPorPagina, formId, unidade
+%>
+<% if (pag.total) { %>
+<nav class="paginacao-lista" aria-label="Páginas da lista">
+  <label class="por-pagina">Mostrar
+    <select name="por_pagina" form="<%= formId %>" data-por-pagina aria-label="Itens por página">
+      <% opcoesPorPagina.forEach(function (n) { %><option value="<%= n %>" <%= n === pag.porPagina ? 'selected' : '' %>><%= n %></option><% }) %>
+    </select>
+    por página
+  </label>
+  <span class="paginacao-info" role="status"><%= pag.primeiro %>–<%= pag.ultimo %> de <%= pag.total %> <%= unidade %></span>
+  <% if (pag.paginas > 1) { %>
+  <div class="paginacao-botoes">
+    <button type="button" class="icone-botao escuro" data-ir-pagina="1" <%= pag.pagina === 1 ? 'disabled' : '' %> title="Primeira página" aria-label="Primeira página"><span class="material-symbols-outlined">first_page</span></button>
+    <button type="button" class="icone-botao escuro" data-ir-pagina="<%= pag.pagina - 1 %>" <%= pag.pagina === 1 ? 'disabled' : '' %> title="Página anterior" aria-label="Página anterior"><span class="material-symbols-outlined">chevron_left</span></button>
+    <span class="paginacao-pagina">Página <%= pag.pagina %> de <%= pag.paginas %></span>
+    <button type="button" class="icone-botao escuro" data-ir-pagina="<%= pag.pagina + 1 %>" <%= pag.pagina === pag.paginas ? 'disabled' : '' %> title="Próxima página" aria-label="Próxima página"><span class="material-symbols-outlined">chevron_right</span></button>
+    <button type="button" class="icone-botao escuro" data-ir-pagina="<%= pag.paginas %>" <%= pag.pagina === pag.paginas ? 'disabled' : '' %> title="Última página" aria-label="Última página"><span class="material-symbols-outlined">last_page</span></button>
+  </div>
+  <% } %>
+</nav>
+<% } %>

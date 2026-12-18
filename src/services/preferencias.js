@@ -26,4 +26,28 @@ async function gravarKanban(usuarioId, parte) {
   return novo;
 }
 
-module.exports = { kanban, gravarKanban, COLUNAS, ORDENS };
+// Itens por página das listas (Demandas da equipe e Meus chamados): { listas: { painel: 50, minhas: 30 } }
+const POR_PAGINA = [30, 50, 100];
+const POR_PAGINA_PADRAO = 30;
+const TELAS_LISTA = ['painel', 'minhas'];
+
+// Itens por página da tela: o escolhido agora (?por_pagina=, e fica guardado) ou o guardado, ou 30
+async function porPagina(usuarioId, tela, pedido) {
+  if (!TELAS_LISTA.includes(tela)) throw new Error('Tela de lista desconhecida: ' + tela);
+  const { rows } = await db.query("SELECT preferencias->'listas'->>$2 AS n FROM usuarios WHERE id = $1", [usuarioId, tela]);
+  const guardado = parseInt(rows[0] && rows[0].n, 10);
+  const pedidoN = parseInt(pedido, 10);
+  if (POR_PAGINA.includes(pedidoN)) {
+    if (pedidoN !== guardado) {
+      await db.query(
+        `UPDATE usuarios SET preferencias = jsonb_set(jsonb_set(COALESCE(preferencias, '{}'::jsonb), '{listas}',
+                COALESCE(preferencias->'listas', '{}'::jsonb)), ARRAY['listas', $2::text], to_jsonb($3::int)) WHERE id = $1`,
+        [usuarioId, tela, pedidoN]
+      );
+    }
+    return pedidoN;
+  }
+  return POR_PAGINA.includes(guardado) ? guardado : POR_PAGINA_PADRAO;
+}
+
+module.exports = { kanban, gravarKanban, porPagina, COLUNAS, ORDENS, POR_PAGINA, POR_PAGINA_PADRAO };

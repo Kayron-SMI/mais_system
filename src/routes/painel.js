@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../db');
 const email = require('../services/email');
 const { exigirEquipe, exigirFuncao, negar } = require('../middleware/auth');
-const { listarDemandas, listarEquipe, listarEquipesAtivas, listarTiposAndamento, listarKanban, salvarOrdemKanban, DIAS_FINALIZADAS, lerPeriodo, ROTULOS_PERIODO } = require('../services/demandas');
+const { listarDemandas, contarDemandas, paginacao, listarEquipe, listarEquipesAtivas, listarTiposAndamento, listarKanban, salvarOrdemKanban, DIAS_FINALIZADAS, lerPeriodo, ROTULOS_PERIODO } = require('../services/demandas');
 const { metricas, graficosDashboard } = require('../services/dashboards');
 const { listarLixeira, restaurar, apagarDefinitivamente } = require('../services/lixeira');
 const { inteiro, texto, ehEquipe, vePainel, temFuncao, equipesDoPainel, escopoPainel, fmtData } = require('../helpers');
@@ -94,12 +94,16 @@ router.get('/', exigirPainel, async (req, res) => {
   const escopo = escopoPainel(equipes, filtros.equipe);
   // Vê todas sem equipe escolhida: todas as demandas (inclusive de equipes desativadas)
   const recorte = todas && !filtros.equipe ? { todas: true } : { escopo };
+  const opcoesLista = { responsavel: filtros.responsavel, status: filtros.status, q: filtros.q, periodo, ...recorte };
+  // Paginação: 30 por página (ou 50/100, escolha guardada por pessoa)
+  const [porPagina, total] = await Promise.all([preferencias.porPagina(req.usuario.id, 'painel', req.query.por_pagina), contarDemandas(opcoesLista)]);
+  const pag = paginacao(total, porPagina, req.query.pagina);
   const [demandas, equipe, tipos] = await Promise.all([
-    listarDemandas({ responsavel: filtros.responsavel, status: filtros.status, q: filtros.q, periodo, ...recorte }),
+    listarDemandas({ ...opcoesLista, limite: porPagina, offset: pag.offset }),
     listarEquipe([...escopo.atende, ...escopo.supervisiona]), listarTiposAndamento(),
   ]);
   res.render('painel', {
-    titulo: `Demandas da equipe – ${nomeDoRecorte(equipes, filtros.equipe, todas)}`, demandas, equipe, equipes, todas, tipos, filtros, aba: 'demandas',
+    titulo: `Demandas da equipe – ${nomeDoRecorte(equipes, filtros.equipe, todas)}`, demandas, pag, opcoesPorPagina: preferencias.POR_PAGINA, equipe, equipes, todas, tipos, filtros, aba: 'demandas',
     periodo, rotulosPeriodo: ROTULOS_PERIODO, limparPeriodo: semPeriodo(req),
     ...etiquetasDaLista({ filtros, equipes, equipe, tipos, periodo, statusForcado }),
   });

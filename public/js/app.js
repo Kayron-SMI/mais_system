@@ -170,6 +170,10 @@
   }
   function aplicarFiltro(form, gatilho) {
     clearTimeout(timerFiltro);
+    // Listas paginadas: mudar qualquer filtro (ou os itens por página) volta à página 1; trocar de página e o
+    // botão Atualizar mantêm a página
+    var mantemPagina = gatilho && gatilho.hasAttribute && (gatilho.hasAttribute('data-ir-pagina') || gatilho.hasAttribute('data-filtro-recarregar'));
+    if (form.elements.pagina && !mantemPagina) form.elements.pagina.value = '';
     var url = urlDoFiltro(form, gatilho);
     if (!form.hasAttribute('data-filtro-swap')) {
       var ativo = document.activeElement;
@@ -241,7 +245,25 @@
     });
     // Botão "Atualizar" da lista
     document.addEventListener('click', function (e) {
-      if (e.target.closest && e.target.closest('[data-filtro-recarregar]')) aplicarFiltro(formFiltro);
+      var rec = e.target.closest ? e.target.closest('[data-filtro-recarregar]') : null;
+      if (rec) aplicarFiltro(formFiltro, rec);
+    });
+    // Paginação das listas (partials/paginacao-lista): botões de página e "Mostrar N por página"
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-ir-pagina]') : null;
+      if (!b || b.disabled || !formFiltro.elements.pagina) return;
+      formFiltro.elements.pagina.value = b.getAttribute('data-ir-pagina');
+      var lista = b.closest('[data-filtro-parte]');
+      // Depois de trocar, leva para o começo da lista (sem animação)
+      document.addEventListener('filtro:atualizado', function topo() {
+        var nova = lista && lista.id ? document.getElementById(lista.id) : null;
+        if (nova && nova.getBoundingClientRect().top < 0) nova.scrollIntoView({ block: 'start' });
+      }, { once: true });
+      aplicarFiltro(formFiltro, b);
+    });
+    document.addEventListener('change', function (e) {
+      var sel = e.target;
+      if (sel && sel.hasAttribute && sel.hasAttribute('data-por-pagina') && sel.form === formFiltro) aplicarFiltro(formFiltro, sel);
     });
     // Voltou de uma navegação do filtro: reabre o modal e devolve o foco ao campo
     try {

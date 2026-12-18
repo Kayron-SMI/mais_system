@@ -73,13 +73,14 @@ function sqlPeriodo(periodo, p) {
 // todas: true = de todas as equipes (só para quem tem a função "Ver todas as demandas"; equipeId vira filtro opcional)
 // escopo: { atende: [ids], supervisiona: [ids] } (helpers.escopoPainel, tela Demandas): as demandas que as equipes em que
 // a pessoa atende recebem + as que as equipes que ela supervisiona recebem ou os membros delas abriram (helpers.supervisiona)
-async function listarDemandas({ equipeId = null, solicitanteId = null, todas = false, escopo = null, responsavel = 'todos', status = 'abertas', q = '', periodo = null } = {}) {
+// Filtro (WHERE) das listas de demandas; null quando o recorte não tem nenhuma equipe (lista vazia)
+function filtroDemandas({ equipeId = null, solicitanteId = null, todas = false, escopo = null, responsavel = 'todos', status = 'abertas', q = '', periodo = null } = {}) {
   const where = [];
   const params = [];
   const p = (v) => { params.push(v); return `$${params.length}`; };
 
   if (!equipeId && !solicitanteId && !todas && !escopo) throw new Error('listarDemandas exige equipeId, solicitanteId, escopo ou todas');
-  if (escopo && !escopo.atende.length && !escopo.supervisiona.length) return [];
+  if (escopo && !escopo.atende.length && !escopo.supervisiona.length) return null;
   where.push('d.excluida_em IS NULL'); // lixeira não aparece nas listas
   if (escopo) where.push(sqlEscopo(p(escopo.atende), p(escopo.supervisiona)));
   if (equipeId) where.push(`d.equipe_id = ${p(equipeId)}`);
@@ -104,13 +105,43 @@ async function listarDemandas({ equipeId = null, solicitanteId = null, todas = f
     where.push(`(${conds.join(' OR ')})`);
   }
   where.push(...sqlPeriodo(periodo, p));
+  return { where, params, p };
+}
 
+// Lista de demandas (uma página: limite/offset; padrão as 500 primeiras)
+async function listarDemandas(opcoes = {}) {
+  const filtro = filtroDemandas(opcoes);
+  if (!filtro) return [];
+  const { where, params, p } = filtro;
+  const limite = Math.min(500, Math.max(1, parseInt(opcoes.limite, 10) || 500));
+  const offset = Math.max(0, parseInt(opcoes.offset, 10) || 0);
   const sql = `${SELECT_DEMANDA}
     WHERE ${where.join(' AND ')}
-    ORDER BY d.encerrada, d.prazo NULLS LAST, d.criada_em DESC
-    LIMIT 500`;
+    ORDER BY d.encerrada, d.prazo NULLS LAST, d.criada_em DESC, d.id DESC
+    LIMIT ${p(limite)} OFFSET ${p(offset)}`;
   const { rows } = await db.query(sql, params);
   return rows;
+}
+
+// Página da lista: pagina (1..paginas, ajustada se passou do fim), paginas, offset, primeiro/ultimo (1–30 de 64)
+function paginacao(total, porPagina, paginaPedida) {
+  const paginas = Math.max(1, Math.ceil(total / porPagina));
+  const pagina = Math.min(paginas, Math.max(1, parseInt(paginaPedida, 10) || 1));
+  const offset = (pagina - 1) * porPagina;
+  return { total, porPagina, pagina, paginas, offset, primeiro: total ? offset + 1 : 0, ultimo: Math.min(total, offset + porPagina) };
+}
+
+// Quantas demandas a lista tem ao todo (mesmos filtros de listarDemandas), para a paginação
+async function contarDemandas(opcoes = {}) {
+  const filtro = filtroDemandas(opcoes);
+  if (!filtro) return 0;
+  const { rows: [r] } = await db.query(
+    `SELECT COUNT(*)::int AS n FROM demandas d
+       JOIN equipes eq ON eq.id = d.equipe_id JOIN usuarios s ON s.id = d.solicitante_id JOIN tipos_andamento t ON t.id = d.status_id
+      WHERE ${filtro.where.join(' AND ')}`,
+    filtro.params
+  );
+  return r.n;
 }
 
 // Kanban: abertas + finalizadas nos últimos DIAS_FINALIZADAS dias, na ordem organizada pelo responsável.
@@ -207,5 +238,5 @@ async function statusInicial(executor = db) {
 }
 
 module.exports = {
-  buscarDemanda, listarDemandas, listarKanban, lerPeriodo, ROTULOS_PERIODO, salvarOrdemKanban, DIAS_FINALIZADAS, listarEquipe, listarEquipesAtivas, sqlEscopo, listarTiposAndamento, arvoreCategorias, statusInicial,
+  buscarDemanda, listarDemandas, contarDemandas, paginacao, listarKanban, lerPeriodo, ROTULOS_PERIODO, salvarOrdemKanban, DIAS_FINALIZADAS, listarEquipe, listarEquipesAtivas, sqlEscopo, listarTiposAndamento, arvoreCategorias, statusInicial,
 };

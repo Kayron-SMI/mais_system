@@ -14,6 +14,7 @@
 %>
 <h1 id="painel-titulo" data-filtro-parte><span class="material-symbols-outlined">view_list</span> <%= titulo %></h1>
 <form class="barra-filtros" method="get" action="/painel" id="form-painel" role="search" data-filtro-auto data-filtro-swap>
+  <input type="hidden" name="pagina" value="<%= locals.pag && pag.pagina > 1 ? pag.pagina : '' %>">
   <label class="campo-pesquisa">
     <span class="material-symbols-outlined" aria-hidden="true">search</span>
     <span class="sr-only">Pesquisar</span>
@@ -86,7 +87,8 @@
   <% } else if (supervisiona) { %>
     <p class="dica">Você supervisiona <strong><%= nomeSup %></strong>: aparecem também as demandas que os integrantes abrem para outras equipes. Nas demandas de equipes em que você não atende, você vê e comenta, mas quem atende é a equipe da demanda.</p>
   <% } %>
-  <p class="contagem" role="status"><%= demandas.length %> demanda(s)</p>
+  <p class="contagem" role="status"><%= locals.pag ? pag.total : demandas.length %> demanda(s)</p>
   <%- include('partials/tabela-demandas', { demandas, mostrarSolicitante: true }) %>
+  <% if (locals.pag) { %><%- include('partials/paginacao-lista', { pag: pag, opcoesPorPagina: opcoesPorPagina, formId: 'form-painel', unidade: 'demanda(s)' }) %><% } %>
 </div>
 <%- include('partials/footer') %>

@@ -5,6 +5,7 @@
 </div>
 <%# Filtros aplicados na hora (sem botão Filtrar): a lista é trocada sem recarregar a página %>
 <form class="barra-filtros" method="get" action="/demandas/minhas" id="form-minhas" role="search" data-filtro-auto data-filtro-swap>
+  <input type="hidden" name="pagina" value="<%= locals.pag && pag.pagina > 1 ? pag.pagina : '' %>">
   <label class="campo-pesquisa">
     <span class="material-symbols-outlined" aria-hidden="true">search</span>
     <span class="sr-only">Pesquisar</span>
@@ -22,5 +23,6 @@
 </form>
 <div id="minhas-resultado" data-filtro-parte>
   <%- include('partials/tabela-demandas', { demandas, mostrarSolicitante: false }) %>
+  <% if (locals.pag) { %><%- include('partials/paginacao-lista', { pag: pag, opcoesPorPagina: opcoesPorPagina, formId: 'form-minhas', unidade: 'chamado(s)' }) %><% } %>
 </div>
 <%- include('partials/footer') %>
