@@ -74,7 +74,11 @@ function sqlPeriodo(periodo, p) {
 // escopo: { atende: [ids], supervisiona: [ids] } (helpers.escopoPainel, tela Demandas): as demandas que as equipes em que
 // a pessoa atende recebem + as que as equipes que ela supervisiona recebem ou os membros delas abriram (helpers.supervisiona)
 // Filtro (WHERE) das listas de demandas; null quando o recorte não tem nenhuma equipe (lista vazia)
-function filtroDemandas({ equipeId = null, solicitanteId = null, todas = false, escopo = null, responsavel = 'todos', status = 'abertas', q = '', periodo = null } = {}) {
+// Filtros extras da lista Demandas da equipe: tipo (categoria principal), categoria (subcategoria), solicitante (usuário).
+// status também aceita 'a_vencer' (abertas com prazo de hoje até DIAS_A_VENCER dias) e 'entregues_atraso'
+// (encerradas depois do prazo: dia da conclusão, em São Paulo, maior que o prazo).
+const DIAS_A_VENCER = 7;
+function filtroDemandas({ equipeId = null, solicitanteId = null, todas = false, escopo = null, responsavel = 'todos', status = 'abertas', q = '', periodo = null, tipo = null, categoria = null, solicitante = null } = {}) {
   const where = [];
   const params = [];
   const p = (v) => { params.push(v); return `$${params.length}`; };
@@ -92,6 +96,8 @@ function filtroDemandas({ equipeId = null, solicitanteId = null, todas = false, 
   if (status === 'abertas') where.push('NOT d.encerrada');
   else if (status === 'encerradas') where.push('d.encerrada');
   else if (status === 'vencidas') where.push("NOT d.encerrada AND d.prazo < (now() AT TIME ZONE 'America/Sao_Paulo')::date");
+  else if (status === 'a_vencer') where.push(`NOT d.encerrada AND d.prazo BETWEEN (now() AT TIME ZONE 'America/Sao_Paulo')::date AND (now() AT TIME ZONE 'America/Sao_Paulo')::date + ${p(DIAS_A_VENCER)}::int`);
+  else if (status === 'entregues_atraso') where.push("d.encerrada AND d.prazo IS NOT NULL AND d.concluida_em IS NOT NULL AND (d.concluida_em AT TIME ZONE 'America/Sao_Paulo')::date > d.prazo");
   else if (/^\d+$/.test(String(status))) where.push(`d.status_id = ${p(Number(status))}`);
 
   if (q) {
@@ -104,8 +110,34 @@ function filtroDemandas({ equipeId = null, solicitanteId = null, todas = false, 
     if (/^\d+$/.test(num)) conds.push(`d.id = ${p(Number(num))}`);
     where.push(`(${conds.join(' OR ')})`);
   }
+  if (/^\d+$/.test(String(tipo || ''))) where.push(`d.categoria_id = ${p(Number(tipo))}`);
+  if (/^\d+$/.test(String(categoria || ''))) where.push(`d.subcategoria_id = ${p(Number(categoria))}`);
+  if (/^\d+$/.test(String(solicitante || ''))) where.push(`d.solicitante_id = ${p(Number(solicitante))} AND NOT d.sem_solicitante AND d.solicitante_externo IS NULL`);
   where.push(...sqlPeriodo(periodo, p));
   return { where, params, p };
+}
+
+// Ordem da lista (Demandas da equipe › Ordenar por). Padrão: abertas primeiro e o prazo mais próximo do vencimento
+const ORDENS_LISTA = {
+  prazo: { nome: 'Prazo mais próximo do vencimento', sql: 'd.encerrada, d.prazo NULLS LAST, d.criada_em DESC' },
+  recentes: { nome: 'Abertas mais recentemente', sql: 'd.criada_em DESC' },
+  antigas: { nome: 'Abertas há mais tempo', sql: 'd.criada_em ASC' },
+  prioridade: { nome: 'Prioridade (mais alta primeiro)', sql: 'd.encerrada, d.peso DESC NULLS LAST, d.prazo NULLS LAST' },
+};
+
+// Opções dos filtros Tipo de solicitação, Categoria e Solicitante: só o que aparece nas demandas do recorte
+// (mesmo escopo da lista, sem os outros filtros), para a lista de escolhas não trazer o que não existe ali.
+async function opcoesFiltrosLista(recorte) {
+  const filtro = filtroDemandas({ ...recorte, status: 'todas' });
+  if (!filtro) return { tipos: [], categorias: [], solicitantes: [] };
+  const w = filtro.where.join(' AND ');
+  const [tipos, categorias, solicitantes] = await Promise.all([
+    db.query(`SELECT DISTINCT c.id, c.nome FROM demandas d JOIN categorias c ON c.id = d.categoria_id WHERE ${w} ORDER BY c.nome`, filtro.params),
+    db.query(`SELECT DISTINCT c.id, c.nome, c.categoria_pai_id AS tipo_id FROM demandas d JOIN categorias c ON c.id = d.subcategoria_id WHERE ${w} ORDER BY c.nome`, filtro.params),
+    db.query(`SELECT DISTINCT u.id, u.nome FROM demandas d JOIN usuarios u ON u.id = d.solicitante_id
+               WHERE ${w} AND NOT d.sem_solicitante AND d.solicitante_externo IS NULL ORDER BY u.nome`, filtro.params),
+  ]);
+  return { tipos: tipos.rows, categorias: categorias.rows, solicitantes: solicitantes.rows };
 }
 
 // Lista de demandas (uma página: limite/offset; padrão as 500 primeiras)
@@ -115,9 +147,10 @@ async function listarDemandas(opcoes = {}) {
   const { where, params, p } = filtro;
   const limite = Math.min(500, Math.max(1, parseInt(opcoes.limite, 10) || 500));
   const offset = Math.max(0, parseInt(opcoes.offset, 10) || 0);
+  const ordem = ORDENS_LISTA[opcoes.ordem] ? ORDENS_LISTA[opcoes.ordem].sql : ORDENS_LISTA.prazo.sql;
   const sql = `${SELECT_DEMANDA}
     WHERE ${where.join(' AND ')}
-    ORDER BY d.encerrada, d.prazo NULLS LAST, d.criada_em DESC, d.id DESC
+    ORDER BY ${ordem}, d.id DESC
     LIMIT ${p(limite)} OFFSET ${p(offset)}`;
   const { rows } = await db.query(sql, params);
   return rows;
@@ -238,5 +271,5 @@ async function statusInicial(executor = db) {
 }
 
 module.exports = {
-  buscarDemanda, listarDemandas, contarDemandas, paginacao, listarKanban, lerPeriodo, ROTULOS_PERIODO, salvarOrdemKanban, DIAS_FINALIZADAS, listarEquipe, listarEquipesAtivas, sqlEscopo, listarTiposAndamento, arvoreCategorias, statusInicial,
+  buscarDemanda, listarDemandas, contarDemandas, paginacao, opcoesFiltrosLista, ORDENS_LISTA, DIAS_A_VENCER, listarKanban, lerPeriodo, ROTULOS_PERIODO, salvarOrdemKanban, DIAS_FINALIZADAS, listarEquipe, listarEquipesAtivas, sqlEscopo, listarTiposAndamento, arvoreCategorias, statusInicial,
 };

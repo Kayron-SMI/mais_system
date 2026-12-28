@@ -203,6 +203,11 @@ casos['painel-dashboards-supervisionada'] = { ...casos['painel-dashboards-equipe
 casos['painel-paginado'] = { ...casos.painel, view: 'painel', pag: { total: 64, porPagina: 25, pagina: 2, paginas: 3, primeiro: 26, ultimo: 50 }, opcoesPorPagina: [5, 10, 20, 25, 50, 100] };
 casos['minhas-paginado'] = { ...casos.minhas, view: 'minhas', pag: { total: 12, porPagina: 5, pagina: 1, paginas: 3, primeiro: 1, ultimo: 5 }, opcoesPorPagina: [5, 10, 20, 25, 50, 100] };
 casos['minhas-vazia-paginada'] = { ...casos.minhas, view: 'minhas', demandas: [], pag: { total: 0, porPagina: 25, pagina: 1, paginas: 1, primeiro: 0, ultimo: 0 }, opcoesPorPagina: [5, 10, 20, 25, 50, 100] };
+casos['painel-filtros-novos'] = { ...casos['painel-paginado'], filtros: { ...casos.painel.filtros, status: 'entregues_atraso', tipo: '3', categoria: '', solicitante: '2', ordem: 'recentes' }, diasAVencer: 7,
+  opcoesFiltros: { tipos: [{ id: 3, nome: 'Power BI <x>' }, { id: 4, nome: 'Voalle' }], categorias: [{ id: 7, nome: 'Ajustes', tipo_id: 3 }, { id: 8, nome: 'Relatórios', tipo_id: 4 }], solicitantes: [{ id: 2, nome: 'Bruna' }] },
+  ordensLista: require('../src/services/demandas').ORDENS_LISTA,
+  etiquetas: [{ rotulo: 'Status: Entregues em atraso', tirar: { status: 'abertas' } }, { rotulo: 'Tipo: Power BI <x>', tirar: { tipo: '', categoria: '' } }], qtdFiltros: 2, limparFiltros: { status: 'abertas', tipo: '' } };
+casos['painel-filtros-sem-tipo'] = { ...casos['painel-filtros-novos'], filtros: { ...casos.painel.filtros, tipo: '', categoria: '8', solicitante: '', ordem: 'prazo' } };
 casos['painel-todas'] = { ...casos.painel, view: 'painel', todas: true, filtros: { ...casos.painel.filtros, equipe: 2 },
   equipes: [{ id: 2, nome: 'Marketing', atende: false, supervisiona: false, outra: true }, { id: 1, nome: 'Sistemas (T.I)', atende: true, supervisiona: true, outra: false }],
   usuario: { ...usuario, funcoes: ['demandas.ver_todas', 'dashboards.todas'], equipe_id: null, equipes: [], equipes_ids: [] } };

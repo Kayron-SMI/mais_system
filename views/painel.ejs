@@ -60,13 +60,43 @@
           <select name="status">
             <option value="abertas" <%= filtros.status === 'abertas' ? 'selected' : '' %>>Em aberto</option>
             <option value="vencidas" <%= filtros.status === 'vencidas' ? 'selected' : '' %>>Prazo vencido</option>
+            <option value="a_vencer" <%= filtros.status === 'a_vencer' ? 'selected' : '' %>>A vencer (próximos <%= locals.diasAVencer || 7 %> dias)</option>
             <option value="encerradas" <%= filtros.status === 'encerradas' ? 'selected' : '' %>>Encerradas</option>
+            <option value="entregues_atraso" <%= filtros.status === 'entregues_atraso' ? 'selected' : '' %>>Entregues em atraso</option>
             <option value="todas" <%= filtros.status === 'todas' ? 'selected' : '' %>>Todas</option>
             <optgroup label="Por andamento">
             <% tipos.forEach(function (t) { %>
               <option value="<%= t.id %>" <%= filtros.status === String(t.id) ? 'selected' : '' %>><%= t.nome %></option>
             <% }) %>
             </optgroup>
+          </select>
+        </label>
+        <% const of = locals.opcoesFiltros || { tipos: [], categorias: [], solicitantes: [] }; %>
+        <label id="f-tipo" data-filtro-parte>Tipo de solicitação
+          <select name="tipo">
+            <option value="">Todos os tipos</option>
+            <% of.tipos.forEach(function (c) { %><option value="<%= c.id %>" <%= String(filtros.tipo) === String(c.id) ? 'selected' : '' %>><%= c.nome %></option><% }) %>
+          </select>
+        </label>
+        <% const cats = of.categorias.filter(function (c) { return !filtros.tipo || String(c.tipo_id) === String(filtros.tipo); }); %>
+        <label id="f-categoria" data-filtro-parte>Categoria
+          <select name="categoria" <%= cats.length ? '' : 'disabled' %>>
+            <option value=""><%= cats.length ? 'Todas as categorias' : 'Nenhuma categoria' %></option>
+            <% if (filtros.tipo) { cats.forEach(function (c) { %><option value="<%= c.id %>" <%= String(filtros.categoria) === String(c.id) ? 'selected' : '' %>><%= c.nome %></option><% }) } else {
+                 of.tipos.forEach(function (t) { const doTipo = cats.filter(function (c) { return c.tipo_id === t.id; }); if (!doTipo.length) return; %>
+              <optgroup label="<%= t.nome %>"><% doTipo.forEach(function (c) { %><option value="<%= c.id %>" <%= String(filtros.categoria) === String(c.id) ? 'selected' : '' %>><%= c.nome %></option><% }) %></optgroup>
+            <% }) } %>
+          </select>
+        </label>
+        <label id="f-solicitante" data-filtro-parte>Solicitante
+          <select name="solicitante">
+            <option value="">Todos</option>
+            <% of.solicitantes.forEach(function (u) { %><option value="<%= u.id %>" <%= String(filtros.solicitante) === String(u.id) ? 'selected' : '' %>><%= u.nome %></option><% }) %>
+          </select>
+        </label>
+        <label id="f-ordem" data-filtro-parte>Ordenar por
+          <select name="ordem">
+            <% Object.keys(locals.ordensLista || { prazo: { nome: 'Prazo mais próximo do vencimento' } }).forEach(function (k) { %><option value="<%= k %>" <%= (filtros.ordem || 'prazo') === k ? 'selected' : '' %>><%= (locals.ordensLista || { prazo: { nome: 'Prazo mais próximo do vencimento' } })[k].nome %></option><% }) %>
           </select>
         </label>
       </div>

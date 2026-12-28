@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../db');
 const email = require('../services/email');
 const { exigirEquipe, exigirFuncao, negar } = require('../middleware/auth');
-const { listarDemandas, contarDemandas, paginacao, listarEquipe, listarEquipesAtivas, listarTiposAndamento, listarKanban, salvarOrdemKanban, DIAS_FINALIZADAS, lerPeriodo, ROTULOS_PERIODO } = require('../services/demandas');
+const { listarDemandas, contarDemandas, paginacao, opcoesFiltrosLista, ORDENS_LISTA, DIAS_A_VENCER, listarEquipe, listarEquipesAtivas, listarTiposAndamento, listarKanban, salvarOrdemKanban, DIAS_FINALIZADAS, lerPeriodo, ROTULOS_PERIODO } = require('../services/demandas');
 const { metricas, graficosDashboard } = require('../services/dashboards');
 const { listarLixeira, restaurar, apagarDefinitivamente } = require('../services/lixeira');
 const { inteiro, texto, ehEquipe, vePainel, temFuncao, equipesDoPainel, escopoPainel, fmtData } = require('../helpers');
@@ -49,8 +49,8 @@ function semPeriodo(req) {
 }
 
 // Etiquetas dos filtros ativos da lista (com o X, que volta o campo ao padrão) e o "Limpar filtros"
-const STATUS_LISTA = { abertas: 'Em aberto', vencidas: 'Prazo vencido', encerradas: 'Encerradas', todas: 'Todas' };
-function etiquetasDaLista({ filtros, equipes, equipe, tipos, periodo, statusForcado }) {
+const STATUS_LISTA = { abertas: 'Em aberto', vencidas: 'Prazo vencido', a_vencer: `A vencer (próximos ${DIAS_A_VENCER} dias)`, encerradas: 'Encerradas', entregues_atraso: 'Entregues em atraso', todas: 'Todas' };
+function etiquetasDaLista({ filtros, equipes, equipe, tipos, periodo, statusForcado, opcoes }) {
   const lista = [];
   if (filtros.equipe) lista.push({ rotulo: `Equipe: ${equipes.find((e) => e.id === filtros.equipe).nome}`, tirar: { equipe: '' } });
   if (filtros.responsavel !== 'todos') {
@@ -61,13 +61,18 @@ function etiquetasDaLista({ filtros, equipes, equipe, tipos, periodo, statusForc
     const t = tipos.find((x) => String(x.id) === filtros.status);
     lista.push({ rotulo: `Status: ${STATUS_LISTA[filtros.status] || (t ? t.nome : filtros.status)}`, tirar: { status: 'abertas' } });
   }
+  const nomeDe = (lista, id) => { const x = (lista || []).find((o) => String(o.id) === String(id)); return x ? x.nome : null; };
+  if (filtros.tipo && nomeDe(opcoes.tipos, filtros.tipo)) lista.push({ rotulo: `Tipo: ${nomeDe(opcoes.tipos, filtros.tipo)}`, tirar: { tipo: '', categoria: '' } });
+  if (filtros.categoria && nomeDe(opcoes.categorias, filtros.categoria)) lista.push({ rotulo: `Categoria: ${nomeDe(opcoes.categorias, filtros.categoria)}`, tirar: { categoria: '' } });
+  if (filtros.solicitante && nomeDe(opcoes.solicitantes, filtros.solicitante)) lista.push({ rotulo: `Solicitante: ${nomeDe(opcoes.solicitantes, filtros.solicitante)}`, tirar: { solicitante: '' } });
+  if (filtros.ordem !== 'prazo') lista.push({ rotulo: `Ordem: ${ORDENS_LISTA[filtros.ordem].nome}`, tirar: { ordem: 'prazo' } });
   for (const c of periodo.ativos) {
     if (periodo[`${c}_de`]) lista.push({ rotulo: `${ROTULOS_PERIODO[c]} – De: ${fmtData(periodo[`${c}_de`])}`, tirar: { [`${c}_de`]: '' } });
     if (periodo[`${c}_ate`]) lista.push({ rotulo: `${ROTULOS_PERIODO[c]} – Até: ${fmtData(periodo[`${c}_ate`])}`, tirar: { [`${c}_ate`]: '' } });
   }
   const qtd = lista.length; // os do modal Filtros (sem a pesquisa)
   if (filtros.q) lista.push({ rotulo: `Pesquisa: "${filtros.q}"`, tirar: { q: '' } });
-  const limpar = { equipe: '', responsavel: 'todos', status: 'abertas', q: '' };
+  const limpar = { equipe: '', responsavel: 'todos', status: 'abertas', q: '', tipo: '', categoria: '', solicitante: '', ordem: 'prazo' };
   for (const c of Object.keys(ROTULOS_PERIODO)) { limpar[`${c}_de`] = ''; limpar[`${c}_ate`] = ''; }
   return { etiquetas: lista, qtdFiltros: qtd, limparFiltros: lista.length ? limpar : null };
 }
@@ -86,6 +91,10 @@ router.get('/', exigirPainel, async (req, res) => {
     responsavel: texto(req.query.responsavel) || 'todos',
     status: texto(req.query.status) || 'abertas',
     q: texto(req.query.q),
+    tipo: /^\d+$/.test(texto(req.query.tipo)) ? texto(req.query.tipo) : '',
+    categoria: /^\d+$/.test(texto(req.query.categoria)) ? texto(req.query.categoria) : '',
+    solicitante: /^\d+$/.test(texto(req.query.solicitante)) ? texto(req.query.solicitante) : '',
+    ordem: ORDENS_LISTA[texto(req.query.ordem)] ? texto(req.query.ordem) : 'prazo',
   };
   const periodo = lerPeriodo(req.query);
   // Filtro por conclusão só encontra demandas concluídas: "Em aberto" (o padrão) vira "Todas"
@@ -94,7 +103,14 @@ router.get('/', exigirPainel, async (req, res) => {
   const escopo = escopoPainel(equipes, filtros.equipe);
   // Vê todas sem equipe escolhida: todas as demandas (inclusive de equipes desativadas)
   const recorte = todas && !filtros.equipe ? { todas: true } : { escopo };
-  const opcoesLista = { responsavel: filtros.responsavel, status: filtros.status, q: filtros.q, periodo, ...recorte };
+  // Opções de Tipo/Categoria/Solicitante: as que existem nas demandas do recorte. Categoria escolhida que não é do
+  // tipo escolhido é ignorada (ex.: trocou o tipo e a categoria antiga ficou no endereço).
+  const opcoes = await opcoesFiltrosLista(recorte);
+  if (filtros.tipo && filtros.categoria && !opcoes.categorias.some((c) => String(c.id) === filtros.categoria && String(c.tipo_id) === filtros.tipo)) filtros.categoria = '';
+  const opcoesLista = {
+    responsavel: filtros.responsavel, status: filtros.status, q: filtros.q, periodo, ...recorte,
+    tipo: filtros.tipo, categoria: filtros.categoria, solicitante: filtros.solicitante, ordem: filtros.ordem,
+  };
   // Paginação: 5 por página (ou 10/20/25/50/100, escolha guardada por pessoa)
   const [porPagina, total] = await Promise.all([preferencias.porPagina(req.usuario.id, 'painel', req.query.por_pagina), contarDemandas(opcoesLista)]);
   const pag = paginacao(total, porPagina, req.query.pagina);
@@ -103,9 +119,9 @@ router.get('/', exigirPainel, async (req, res) => {
     listarEquipe([...escopo.atende, ...escopo.supervisiona]), listarTiposAndamento(),
   ]);
   res.render('painel', {
-    titulo: `Demandas da equipe – ${nomeDoRecorte(equipes, filtros.equipe, todas)}`, demandas, pag, opcoesPorPagina: preferencias.POR_PAGINA, equipe, equipes, todas, tipos, filtros, aba: 'demandas',
+    titulo: `Demandas da equipe – ${nomeDoRecorte(equipes, filtros.equipe, todas)}`, demandas, pag, opcoesPorPagina: preferencias.POR_PAGINA, opcoesFiltros: opcoes, ordensLista: ORDENS_LISTA, diasAVencer: DIAS_A_VENCER, equipe, equipes, todas, tipos, filtros, aba: 'demandas',
     periodo, rotulosPeriodo: ROTULOS_PERIODO, limparPeriodo: semPeriodo(req),
-    ...etiquetasDaLista({ filtros, equipes, equipe, tipos, periodo, statusForcado }),
+    ...etiquetasDaLista({ filtros, equipes, equipe, tipos, periodo, statusForcado, opcoes }),
   });
 });
 
