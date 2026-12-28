@@ -1,6 +1,6 @@
 // Consultas de demandas e cadastros auxiliares usados em várias telas
 const db = require('../db');
-const { sqlTemFuncao } = require('../helpers');
+const { sqlTemFuncao, temFuncao, equipesDoPainel, inteiro } = require('../helpers');
 
 const SELECT_DEMANDA = `
   SELECT d.*,
@@ -245,6 +245,17 @@ async function listarEquipesAtivas({ recebem = false } = {}) {
   return rows;
 }
 
+// Equipes das telas Demandas da equipe e Apresentações (com "Ver todas as demandas", também as outras que recebem chamados)
+async function equipesDaLista(usuario) {
+  const todas = temFuncao(usuario, 'demandas.ver_todas') ? await listarEquipesAtivas({ recebem: true }) : null;
+  return { equipes: equipesDoPainel(usuario, { todas }), todas: !!todas };
+}
+// Filtro Equipe da tela: uma das equipes da pessoa (ou null = todas)
+function equipeEscolhida(equipes, valor) {
+  const id = inteiro(valor);
+  return equipes.some((e) => e.id === id) ? id : null;
+}
+
 async function listarTiposAndamento({ somenteAtivos = true } = {}) {
   const { rows } = await db.query(
     `SELECT * FROM tipos_andamento ${somenteAtivos ? 'WHERE ativo' : ''} ORDER BY ordem, nome`
@@ -273,5 +284,5 @@ async function statusInicial(executor = db) {
 }
 
 module.exports = {
-  buscarDemanda, listarDemandas, contarDemandas, paginacao, opcoesFiltrosLista, ORDENS_LISTA, DIAS_A_VENCER, listarKanban, lerPeriodo, ROTULOS_PERIODO, salvarOrdemKanban, DIAS_FINALIZADAS, listarEquipe, listarEquipesAtivas, sqlEscopo, listarTiposAndamento, arvoreCategorias, statusInicial,
+  buscarDemanda, listarDemandas, contarDemandas, paginacao, opcoesFiltrosLista, ORDENS_LISTA, DIAS_A_VENCER, listarKanban, lerPeriodo, ROTULOS_PERIODO, salvarOrdemKanban, DIAS_FINALIZADAS, listarEquipe, listarEquipesAtivas, equipesDaLista, equipeEscolhida, sqlEscopo, listarTiposAndamento, arvoreCategorias, statusInicial,
 };

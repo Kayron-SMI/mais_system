@@ -44,6 +44,9 @@
   if ((daEquipe && temFuncao(usuario, 'dashboards')) || ehSupervisor(usuario) || temFuncao(usuario, 'dashboards.todas')) {
     itens.push({ href: '/painel/dashboards', icone: 'monitoring', rotulo: 'Dashboards', ativo: caminho.startsWith('/painel/dashboards') });
   }
+  if (temFuncao(usuario, 'apresentacoes') && vePainel(usuario)) {
+    itens.push({ href: '/apresentacoes', icone: 'co_present', rotulo: 'Apresentações', ativo: caminho.startsWith('/apresentacoes') });
+  }
   // Organização pessoal: abaixo de Demandas da equipe e Dashboards (quem não tem: logo abaixo de Meus chamados)
   if (temFuncao(usuario, 'organizacao')) {
     itens.push({ href: '/organizacao', icone: 'dashboard_customize', rotulo: 'Organização pessoal', ativo: caminho.startsWith('/organizacao') });

@@ -53,8 +53,8 @@ app.use((req, res, next) => {
 
 app.use(carregarUsuario);
 // Formulários com imagens (multipart) precisam ser lidos antes da checagem de CSRF.
-// O .zip do backup tem leitor próprio na rota (e manda o CSRF no cabeçalho).
-app.use((req, res, next) => (req.path === '/admin/backup/restaurar' ? next() : receberImagens(req, res, next)));
+// O .zip do backup e o modelo de apresentação têm leitor próprio na rota (e mandam o CSRF no cabeçalho).
+app.use((req, res, next) => (['/admin/backup/restaurar', '/apresentacoes/modelos'].includes(req.path) ? next() : receberImagens(req, res, next)));
 app.use(csrf);
 
 // Contador e últimas notificações para o sino do topo
@@ -96,6 +96,7 @@ app.use('/notificacoes', exigirLogin, require('./routes/notificacoes'));
 app.use('/avisos', exigirLogin, require('./routes/avisos'));
 app.use('/agenda', exigirLogin, exigirFuncao('agenda'), require('./routes/agenda'));
 app.use('/organizacao', exigirLogin, exigirFuncao('organizacao'), require('./routes/organizacao'));
+app.use('/apresentacoes', exigirLogin, exigirFuncao('apresentacoes'), require('./routes/apresentacoes'));
 app.use('/anexos', exigirLogin, require('./routes/anexos'));
 app.use('/formularios', exigirLogin, exigirFuncao('formularios'), require('./routes/formularios'));
 // Formulário público (link /f/<token>): sem login, a menos que o formulário exija

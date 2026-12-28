@@ -246,8 +246,37 @@ casos.agenda = { titulo: 'Agenda', dia: '2026-12-28', dataHoje: '2026-12-28', gr
   eventos: [{ ...compromisso, id: 2, dia_inteiro: true, inicio: '2026-12-27T00:00', fim: '2026-12-30T00:00', ultimo: '2026-12-29T23:59', titulo: 'Férias' }, compromisso, { ...compromisso, id: 3, meu: false, dono_nome: 'Bruna' }, { ...compromisso, id: 4 }, { ...compromisso, id: 5, passou: true }] };
 casos['agenda-vazia'] = { ...casos.agenda, view: 'agenda', eventos: [], proximos: [], aberto: null, naoAchou: true, pessoas: [] };
 
+// Apresentações: tela (modelo padrão, modelo com marcadores e filtro vazio) e geração de verdade com os dois modelos do sistema
+const apres = require('../src/services/apresentacoes');
+const dadosApres = apres.preparar(Array.from({ length: 30 }, (_, i) => ({ ...demanda, id: 100 + i, titulo: 'Título </script> & "x" '.repeat(1 + (i % 4)), encerrada: i % 2 === 0, concluida_em: i % 2 ? null : new Date(), status_nome: i % 2 ? 'Recebida' : 'Concluída', responsavel_nome: i % 3 ? 'Vann' : null })),
+  { titulo: 'Demandas', periodo: 'dezembro de 2026', equipe: 'Sistemas', atendente: 'Todos', filtros: 'x', autor: 'Admin' });
+const tudoApres = { agrupar: 'situacao', resumo: true, graficos: true, lista: true, fichas: true };
+const padraoApres = apres.modeloDoSistema();
+const analiseEx = apres.analisar(apres.modeloExemplo());
+const importadoApres = { id: 4, nome: 'Empresa <b>"x"', meu: true, administra: true, para_todos: true, criado_em: new Date(), analise: { ...analiseEx, marcados: false, desconhecidas: ['errado'] }, config: apres.lerConfig(analiseEx) };
+casos.apresentacoes = { titulo: 'Apresentações', modelo: padraoApres, modelos: [importadoApres, { ...importadoApres, id: 5, meu: false, administra: false, dono_nome: 'Bruna', analise: analiseEx }, padraoApres], plano: apres.planejar(padraoApres.analise, {}, dadosApres, tudoApres), resumo: dadosApres.resumo,
+  filtros: { periodo: 'datas', de: '2026-12-01', ate: '', base: 'abertura', equipe: null, responsavel: '', status: 'todas', tipo: '1', categoria: '', solicitante: '', modelo: 0, titulo: '"><b>', ...tudoApres },
+  equipes: [{ id: 1, nome: 'Sistemas (T.I)' }, { id: 2, nome: 'Marketing' }], todas: true, atendentes: equipe, tipos, opcoes: { tipos: [{ id: 1, nome: 'Voalle' }], categorias: [], solicitantes: [{ id: 2, nome: 'Bruna' }] },
+  periodos: { meses: [{ valor: 'mes:2026-12', nome: 'dezembro de 2026' }], anos: [{ valor: 'ano:2026', nome: '2026' }] }, statusLista: { todas: 'Todas' }, basesPeriodo: { abertura: 'Abertas no período' }, agrupamentos: apres.AGRUPAR, maxMb: apres.MAX_MB,
+  marcas: { gerais: apres.MARCAS_GERAIS, blocos: apres.MARCAS_BLOCO, demanda: apres.MARCAS_DEMANDA }, consulta: 'f=1' };
+casos['apresentacoes-marcadores'] = { ...casos.apresentacoes, view: 'apresentacoes', modelo: { ...importadoApres, analise: analiseEx }, plano: apres.planejar(analiseEx, {}, dadosApres, tudoApres) };
+casos['apresentacoes-vazio'] = { ...casos.apresentacoes, view: 'apresentacoes', modelos: [padraoApres], plano: { slides: [], avisos: [] }, equipes: [] };
+
 (async () => {
   let falhas = 0;
+  for (const [nome, buf] of [['padrão', apres.modeloPadrao()], ['com marcadores', apres.modeloExemplo()]]) {
+    try {
+      const a = apres.analisar(buf);
+      const plano = apres.planejar(a, {}, dadosApres, tudoApres);
+      const saida = apres.analisar(apres.gerar(buf, a, dadosApres, plano)); // o arquivo gerado abre de novo, com os slides do plano
+      if (saida.slides.length !== plano.slides.length) throw new Error(`${saida.slides.length} slides, plano com ${plano.slides.length}`);
+      if (saida.slides.some((s) => s.marcas.length)) throw new Error('sobrou marcador sem trocar');
+      console.log(`ok   .pptx ${nome}`);
+    } catch (err) {
+      falhas += 1;
+      console.error(`FALHA .pptx ${nome}: ${err.message}`);
+    }
+  }
   for (const [view, dados] of Object.entries(casos)) {
     try {
       await ejs.renderFile(path.join(VIEWS, `${dados.view || view}.ejs`), { ...base, ...dados });

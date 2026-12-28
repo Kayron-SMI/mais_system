@@ -1,6 +1,6 @@
 {
   "name": "mi-pedidos-internos",
-  "version": "1.68.0",
+  "version": "1.69.0",
   "description": "Mais System: chamados internos do setor de Sistemas da Mais Internet",
   "private": true,
   "main": "src/server.js",
@@ -18,12 +18,14 @@
   },
   "dependencies": {
     "@fontsource/roboto": "^5.2.6",
+    "@xmldom/xmldom": "^0.9.12",
     "bcryptjs": "^2.4.3",
     "connect-pg-simple": "^10.0.0",
     "dotenv": "^16.4.7",
     "ejs": "^3.1.10",
     "express": "^5.1.0",
     "express-session": "^1.18.1",
+    "fflate": "^0.8.4",
     "material-symbols": "^0.31.3",
     "multer": "^2.0.2",
     "nodemailer": "^6.9.16",

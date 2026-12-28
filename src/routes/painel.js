@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../db');
 const email = require('../services/email');
 const { exigirEquipe, exigirFuncao, negar } = require('../middleware/auth');
-const { listarDemandas, contarDemandas, paginacao, opcoesFiltrosLista, ORDENS_LISTA, DIAS_A_VENCER, listarEquipe, listarEquipesAtivas, listarTiposAndamento, listarKanban, salvarOrdemKanban, DIAS_FINALIZADAS, lerPeriodo, ROTULOS_PERIODO } = require('../services/demandas');
+const { listarDemandas, contarDemandas, paginacao, opcoesFiltrosLista, ORDENS_LISTA, DIAS_A_VENCER, listarEquipe, equipesDaLista, equipeEscolhida, listarTiposAndamento, listarKanban, salvarOrdemKanban, DIAS_FINALIZADAS, lerPeriodo, ROTULOS_PERIODO } = require('../services/demandas');
 const { metricas, graficosDashboard } = require('../services/dashboards');
 const { listarLixeira, restaurar, apagarDefinitivamente } = require('../services/lixeira');
 const { inteiro, texto, ehEquipe, vePainel, temFuncao, equipesDoPainel, escopoPainel, fmtData } = require('../helpers');
@@ -15,11 +15,6 @@ const router = express.Router();
 function exigirPainel(req, res, next) {
   return vePainel(req.usuario) ? next() : negar(res);
 }
-// Equipes da tela Demandas da equipe (com "Ver todas as demandas", também as outras que recebem chamados)
-async function equipesDaLista(usuario) {
-  const todas = temFuncao(usuario, 'demandas.ver_todas') ? await listarEquipesAtivas({ recebem: true }) : null;
-  return { equipes: equipesDoPainel(usuario, { todas }), todas: !!todas };
-}
 // Dashboards: com a função Dashboards, as equipes em que atende; supervisor, sempre as que supervisiona;
 // com "Dashboards de todas as equipes", todas
 function equipesDosDashboards(usuario) {
@@ -27,11 +22,6 @@ function equipesDosDashboards(usuario) {
 }
 function exigirDashboards(req, res, next) {
   return temFuncao(req.usuario, 'dashboards.todas') || equipesDosDashboards(req.usuario).length ? next() : negar(res);
-}
-// Filtro Equipe da tela: uma das equipes da pessoa (ou null = todas)
-function equipeEscolhida(equipes, valor) {
-  const id = inteiro(valor);
-  return equipes.some((e) => e.id === id) ? id : null;
 }
 // "Marketing", "Sistemas (T.I)", "suas equipes" ou "todas as equipes"
 function nomeDoRecorte(equipes, equipeId, todas = false) {

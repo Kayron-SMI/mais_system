@@ -236,9 +236,10 @@ const GRUPOS_FUNCOES = [
     { chave: 'dashboards.todas', rotulo: 'Dashboards de todas as equipes', icone: 'monitoring', descricao: 'No menu Dashboards, os mesmos gráficos e indicadores juntando todas as equipes, com filtro por equipe e por atendente.', requer: 'demandas.ver_todas' },
   ] },
   { chave: 'ferramentas', rotulo: 'Ferramentas', icone: 'construction', funcoes: [
-    { chave: 'organizacao', rotulo: 'Organização pessoal', icone: 'dashboard_customize', descricao: 'Quadro pessoal de tarefas (privado de cada um).' },
+    { chave: 'organizacao', rotulo: 'Organização pessoal', icone: 'dashboard_customize', descricao: 'Quadro pessoal de tarefas, privado de cada um. Marcar alguém num cartão mostra só aquele cartão à pessoa.' },
     { chave: 'agenda', rotulo: 'Agenda', icone: 'calendar_month', descricao: 'Compromissos com avisos na tela; pode convidar outras pessoas que também têm a Agenda.' },
     { chave: 'formularios', rotulo: 'Formulários', icone: 'assignment', descricao: 'Criar formulários com link público, ver as respostas e o resumo.' },
+    { chave: 'apresentacoes', rotulo: 'Apresentações', icone: 'co_present', descricao: 'Gerar apresentações em PowerPoint com as demandas que a pessoa vê em Demandas da equipe e importar modelos.' },
   ] },
   { chave: 'admin', rotulo: 'Administração', icone: 'admin_panel_settings', funcoes: [
     { chave: 'admin.usuarios', rotulo: 'Usuários', icone: 'person', descricao: 'Cadastrar, editar, desativar e excluir usuários.' },

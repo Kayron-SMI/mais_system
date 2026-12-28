@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **28/12/2026** · Versão **1.68.0**
+> Última atualização: **28/12/2026** · Versão **1.69.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -11,7 +11,8 @@ Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipe
 - comentários, apontamentos e andamentos aceitam **imagens** (prints), cada uma com a sua descrição;
 - todos têm uma **central de notificações** (sino no topo) com tudo o que aconteceu nas suas demandas, inclusive **avisos de prazo** perto do vencimento;
 - cada atendente organiza as demandas de que é responsável no seu **Kanban** individual, e a equipe acompanha as entregas em **Dashboards**;
-- cada pessoa tem a sua **Organização pessoal**: um quadro privado estilo Trello, com listas e cartões livres;
+- as demandas de um período viram uma **apresentação em PowerPoint**, no visual do modelo que a pessoa importar;
+- cada pessoa tem a sua **Organização pessoal**: um quadro privado estilo Trello, com listas e cartões livres (e pode compartilhar um cartão);
 - o que cada pessoa pode fazer vem do seu **perfil de acesso** (um conjunto de funções), criado e ajustado na Administração;
 - quem tem a função cria **Formulários** (estilo Google Formulários), com link para responder sem login, respostas e resumo, e pode **concluir** cada pesquisa e **reabrir para uma nova**, comparando as pesquisas na aba **Evolução**;
 - a navegação é por um **menu lateral** com submenus;
@@ -109,9 +110,10 @@ O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um c
 | Acompanhamento | **Editar dados das demandas** | Nas demandas que a pessoa **acompanha** (por *Ver todas as demandas* ou como **supervisor**), o menu **⋯** do cartão *Dados* passa a ter **Editar título e descrição** (só antes de ir para a Voalle), **Alterar solicitante** (ou *Definir solicitante*) e **Excluir demanda**, iguais aos da equipe (histórico, Voalle e lixeira). Não dá triagem, andamento nem envio à Voalle. A demanda excluída vai para a lixeira da equipe que atende. |
 | Acompanhamento | **Transferir demandas** | Nas demandas que a pessoa **acompanha**, a opção **Transferência** do andamento: o cartão *Acompanhamento* mostra o botão **Transferir demanda**, que envia a demanda para outra equipe que recebe chamados e/ou para uma pessoa que atende nela (seção 4.4.1). Os outros andamentos continuam só com a equipe. |
 | Acompanhamento | **Dashboards de todas as equipes** | Na tela **Dashboards** (`/painel/dashboards`, item do menu, sem submenu): os mesmos dashboards da equipe (seção 3.4), mas com as demandas de **todas as equipes** e o filtro **Equipe**. Precisa de *Ver todas as demandas*. |
-| Ferramentas | **Organização pessoal** | Quadro pessoal privado (seção 3.5). |
+| Ferramentas | **Organização pessoal** | Quadro pessoal privado; marcar alguém num cartão mostra só aquele cartão à pessoa (seção 3.5). |
 | Ferramentas | **Agenda** | Compromissos com avisos e convidados (seção 3.11). Só quem tem a função pode ser convidado. |
 | Ferramentas | **Formulários** | Seção 3.10. |
+| Ferramentas | **Apresentações** | Gerar apresentações em PowerPoint com as demandas que a pessoa vê em *Demandas da equipe*, e importar modelos (seção 3.12). Quem não atende, não supervisiona e não tem *Ver todas as demandas* não vê a tela, mesmo com a função. |
 | Administração | **Usuários** | Cadastro de usuários de **todas** as equipes, senhas, perfil de cada um e lixeira de usuários. |
 | Administração | **Perfis de acesso** | Criar perfis e escolher as funções de cada um. |
 | Administração | **Equipes**, **Categorias**, **Tipos de andamento** | O cadastro de mesmo nome (seção 8). As funções antigas *Setores* e *Supervisão* saíram na 1.55.0 (foram tiradas dos perfis na atualização). |
@@ -152,6 +154,7 @@ O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um c
 | **Dashboards** | `/painel/dashboards` | Função *Dashboards* (com equipe), supervisor de alguma equipe ou função *Dashboards de todas as equipes* | Métricas de entrega das equipes da pessoa (as em que atende, com a função *Dashboards*, e as que supervisiona; com *Dashboards de todas as equipes*, de todas), com o filtro **Equipe** (com mais de uma), período, status, situação de entrega e atendente, e gráficos de tendência (seção 3.4). |
 | **Detalhe da demanda** | `/demandas/:id` | Dono e equipe destino | Equipe, descrição, dados, histórico completo (com as imagens) e comentários com imagens. Para a equipe também mostra o cartão **Ações** (Assumir, Novo andamento, com a opção *Transferência*, ou Reabrir, Triagem, Apontamento e Voalle) e o menu **⋯** no cartão *Dados*. No computador, a tela inteira cabe sem rolar a página. Detalhes na seção 3.6. |
 | **Organização pessoal** | `/organizacao` | Função *Organização pessoal* | Quadro **privado** estilo Trello: listas e cartões livres, arrastar entre listas, cores, etiquetas, datas, checklist, membros, comentários e itens arquivados (seção 3.5). |
+| **Apresentações** | `/apresentacoes` | Função *Apresentações*, para quem vê *Demandas da equipe* | Filtro das demandas, modelo, prévia dos slides e o `.pptx` para baixar (seção 3.12) |
 | **Agenda** | `/agenda` | Função *Agenda* | Calendário do mês com os compromissos da pessoa e os em que foi convidada, avisos na tela e convidados (seção 3.11). |
 | **Notificações** | `/notificacoes` (e o sino no topo) | Todos | Lista de notificações com **Ir para a demanda**, marcar como lida, excluir, *Marcar todas como lidas*, *Excluir lidas* e *Excluir todas* (seção 5.3). |
 | **Demandas da equipe > Excluídas** | `/painel/excluidas` | Função *Atender demandas* | Lixeira e excluídas definitivamente das equipes em que a pessoa atende (com mais de uma: filtro e coluna **Equipe**). Todos da equipe consultam; quem tem a função *Excluir demandas* restaura, exclui definitivamente e remove registros (seção 4.6). |
@@ -172,6 +175,7 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 | Meus chamados | Função *Abrir chamados* | – (o botão *Abrir chamado* fica dentro da tela) |
 | **Demandas da equipe** | Função *Atender demandas* (com equipe), supervisor de alguma equipe ou função *Ver todas as demandas* | Lista, **Kanban**, Excluídas (quem não atende vê só a lista, sem submenu). A dica mostra a equipe (ou *N equipes*; com *Ver todas as demandas*, *Todas as equipes*). Não há menus *Supervisão* nem *Todas as demandas*: tudo fica em *Demandas da equipe* e *Dashboards*, com o filtro **Equipe** dentro da tela |
 | **Dashboards** | Função *Dashboards*, supervisor de alguma equipe ou *Dashboards de todas as equipes* | – (fica logo abaixo de *Demandas da equipe*; agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
+| **Apresentações** | Função *Apresentações*, para quem vê *Demandas da equipe* | – (fica abaixo de *Dashboards*) |
 | **Organização pessoal** | Função *Organização pessoal* | – (fica abaixo de *Demandas da equipe* e *Dashboards*; quem não tem esses itens vê logo abaixo de *Meus chamados*) |
 | **Agenda** | Função *Agenda* | – (fica abaixo de *Organização pessoal*) |
 | **Formulários** | Função *Formulários* | – (as abas Perguntas, Respostas, Resumo, Evolução e Configurações ficam dentro de cada formulário) |
@@ -484,6 +488,27 @@ Endereço: `/agenda`. Cada pessoa vê **os próprios compromissos e os em que fo
 - **Convidados:** pessoas ativas com a função *Agenda*. Veem o compromisso na agenda delas, recebem os mesmos avisos e podem **Sair do compromisso**. Só quem criou edita e exclui.
 - **Sino:** convite, mudança de horário ou local, retirada, cancelamento e saída de um convidado (para quem criou). Compromisso que já passou é excluído sem avisar. Não envia e-mail.
 - Ainda não há compromissos que se repetem (toda semana, todo mês).
+
+### 3.12 Apresentações (função Apresentações)
+Endereço: `/apresentacoes`. Gera um arquivo do **PowerPoint (.pptx)** com as demandas do filtro, no visual do modelo escolhido. Textos, tabelas e gráficos são nativos: dá para editar tudo depois (nos gráficos, até *Editar dados*). Código: [src/services/apresentacoes.js](src/services/apresentacoes.js) (dados e slides), [src/services/pptx.js](src/services/pptx.js) (leitura e montagem do arquivo), [src/services/apresentacao-padrao.js](src/services/apresentacao-padrao.js) (modelos do sistema), [src/routes/apresentacoes.js](src/routes/apresentacoes.js), [views/apresentacoes.ejs](views/apresentacoes.ejs) e [public/js/apresentacoes.js](public/js/apresentacoes.js).
+
+- **Quais demandas:** as mesmas que a pessoa vê em *Demandas da equipe* (nunca as de outra equipe nem as da lixeira). Filtros: **período** (um dos últimos 13 meses, este ano, o anterior, datas escolhidas ou tudo), **contar as demandas** abertas, encerradas ou com prazo no período, equipe, atendente (ou *Sem atendente*), situação (também *Entregues em atraso*, *Prazo vencido*...), tipo, categoria e solicitante. O padrão é o mês atual, todas as situações.
+- **O que entra** (cada parte pode ser desmarcada), depois da capa:
+  - **Resumo em números:** total, encerradas, em aberto, em aberto com prazo vencido, % entregue no prazo (das encerradas com prazo) e tempo médio da abertura ao encerramento;
+  - **Gráficos** de barras: situação, atendente, tipo, equipe que pediu e entrega (os que só teriam uma barra ficam de fora);
+  - **Lista das demandas** em tabelas, separada por situação, atendente, tipo, solicitante ou equipe (ou sem separar), com quantos slides precisar;
+  - **Um slide por demanda** (desmarcado por padrão): descrição, dados e o **último andamento** que o solicitante também vê. Apontamentos internos **nunca** entram.
+- **Prévia:** à direita, a quantidade de demandas e a lista dos slides, atualizadas a cada escolha. **Baixar apresentação** gera o arquivo; nada fica guardado no servidor.
+- **Limites:** números e gráficos com até 3.000 demandas; lista com as primeiras 300 (na ordem do prazo); um slide por demanda, só as primeiras 60. Quando corta, a tela avisa.
+- **Modelos** (botão *Modelos*): sem importar nada, vale o modelo do Mais System. Para usar o da empresa, importe um `.pptx` ou `.potx` (até 30 MB, sem senha e sem macros). O mais novo já vem escolhido.
+  - O sistema escolhe sozinho a **capa** (o 1º slide do arquivo), os **slides de conteúdo** (o 2º slide, se tiver um fundo de imagem; senão, o layout *Título e conteúdo*) e o **encerramento** (o último, se for *Obrigado*, *Dúvidas*...). Dá para trocar os três em *Modelos*, por qualquer slide ou layout do arquivo.
+  - Na capa, o título e o subtítulo são trocados; nos slides de conteúdo saem os textos, tabelas e gráficos de exemplo e ficam imagens, formas e rodapé. Anotações, comentários, seções e os slides não usados do modelo não vão para o arquivo gerado.
+  - Cada modelo é **só de quem importou**, ou **disponível para todos** com a função (que podem usar e baixar o arquivo). Só quem importou muda ou exclui; nos compartilhados, também quem tem a função *Usuários*. Até 20 por pessoa.
+- **Marcadores (opcional):** escreva `{{...}}` no próprio modelo para dizer onde cada coisa entra. Com um marcador de conteúdo ou de demanda, os slides do arquivo mandam, na ordem deles, e as opções *O que entra* somem. Em *Modelos* está a lista completa e um **exemplo pronto** para baixar.
+  - Conteúdo, sozinho numa caixa do tamanho que deve ocupar: `{{resumo}}`, `{{lista}}`, `{{grafico.situacao}}`, `{{grafico.atendente}}`, `{{grafico.tipo}}`, `{{grafico.equipe_solicitante}}`, `{{grafico.entrega}}`; e `{{grupo}}`, o nome do grupo da tabela.
+  - Textos: `{{titulo}}`, `{{periodo}}`, `{{equipe}}`, `{{atendente}}`, `{{filtros}}`, `{{data}}`, `{{autor}}`, `{{total}}`, `{{encerradas}}`, `{{em_aberto}}`, `{{vencidas}}`, `{{atrasadas}}`, `{{no_prazo}}`, `{{tempo_medio}}`.
+  - De cada demanda (`{{demanda.numero}}`, `{{demanda.titulo}}`, `{{demanda.descricao}}`, `{{demanda.andamento}}`...): numa **linha de tabela**, a linha se repete; fora de tabela, o **slide** se repete.
+  - Maiúsculas, acentos e espaços não fazem diferença. Marcador que não existe aparece como está, e a importação avisa.
 
 ---
 
@@ -994,6 +1019,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 
   A fonte e os ícones são servidos pelo próprio sistema (`/vendor/...`, pacotes `@fontsource/roboto` e `material-symbols`), então funcionam sem internet.
 - Upload de imagens com `multer`
+- Apresentações `.pptx` montadas em JavaScript, sem PowerPoint no servidor: `fflate` (zip) e `@xmldom/xmldom` (XML)
 - **MCP do Material UI** configurado em [.mcp.json](.mcp.json) (`@mui/mcp`): dá ao assistente de código (Claude Code) acesso à documentação oficial do MUI. O Claude Code pede para aprovar o servidor na primeira vez que abre o projeto. Os componentes MUI de verdade são para React. Se a interface migrar para React no futuro, o MCP já estará pronto.
 - Sessão em `express-session` gravada no PostgreSQL (`connect-pg-simple`)
 - Senhas com `bcryptjs`, e-mails com `nodemailer`, e `fetch` nativo para a API da Voalle
@@ -1039,6 +1065,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │   │   ├── notificacoes.js    # Central de notificações
 │   │   ├── organizacao.js     # Organização pessoal (quadro privado estilo Trello)
 │   │   ├── agenda.js          # Agenda: calendário, compromissos e convidados
+│   │   ├── apresentacoes.js   # Apresentações: filtro, prévia, .pptx e modelos
 │   │   ├── avisos.js          # Avisos de tela (modal): consulta e confirmação
 │   │   ├── formularios.js     # Formulários: lista, editor, respostas, resumo, configurações
 │   │   ├── formulario-publico.js # Link público /f/<código>: responder (anônimo ou com login)
@@ -1062,6 +1089,9 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │       ├── checklist.js       # Checklist das demandas (interna da equipe)
 │       ├── lembretes.js       # Lembretes pessoais das demandas
 │       ├── agenda.js          # Compromissos, convidados e avisos da Agenda
+│       ├── apresentacoes.js   # Apresentações: dados, plano dos slides, montagem e modelos importados
+│       ├── apresentacao-padrao.js # Modelos .pptx do sistema (padrão e exemplo com marcadores)
+│       ├── pptx.js            # Leitura e montagem de arquivos .pptx
 │       ├── formularios.js     # Tipos de pergunta, validação das respostas, acesso (dono/compartilhado), resumo e pesquisas (concluir/reabrir/evolução)
 │       ├── perfis.js          # Perfis de acesso: lista, leitura e a regra "sempre sobra um administrador"
 │       ├── voalle.js          # Chamadas à API da Voalle
@@ -1069,7 +1099,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 ├── views/                     # Telas EJS (partials/, admin/)
 ├── public/                    # CSS (tema Material), JS do navegador (app.js: menu e carregamento; kanban.js; graficos.js; organizacao.js; cadastros.js: modais de usuários, perfis e equipes; seletor.js: seletor de cadastros; equipes.js: integrantes da equipe) e img/icone.png
 ├── backups/                   # Cópias feitas antes de restaurar (fora do Git; no Docker é o volume "backups")
-└── uploads/                   # Imagens anexadas (fora do Git; no Docker é o volume "anexos")
+└── uploads/                   # Imagens anexadas e modelos de apresentação (fora do Git; no Docker é o volume "anexos")
 ```
 
 ---
@@ -1100,6 +1130,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 | `avisos_prazo` | Avisos de prazo já enviados (um por demanda, tipo e prazo) | `demanda_id`, `tipo` (`prazo_proximo`/`prazo_hoje`/`prazo_vencido`), `prazo`, `avisado_em` |
 | `demanda_checklist` | Itens da checklist da demanda (seção 3.6) | `demanda_id`, `texto`, `feito`, `feito_por`, `feito_em`, `posicao` |
 | `demanda_lembretes` | Lembretes pessoais de uma demanda (seção 3.6) | `demanda_id`, `usuario_id`, `mensagem`, `intervalo`, `unidade` (`minutos`/`horas`/`dias`), `repetir`, `ativo`, `proximo_em` (quando aparece), `visto_em` |
+| `apresentacao_modelos` | Modelos de apresentação importados (seção 3.12); o arquivo fica na pasta das imagens e entra no backup | `usuario_id`, `nome`, `arquivo`, `para_todos`, `config` (capa, conteúdo, encerramento), `analise` |
 | `agenda_eventos` | Compromissos da Agenda (seção 3.11) | `dono_id`, `titulo`, `descricao`, `local`, `inicio`, `fim` (exclusivo), `dia_inteiro` |
 | `agenda_convidados` / `agenda_avisos` / `agenda_vistos` | Convidados, antecedência dos avisos e avisos que cada um já confirmou | `evento_id`, `usuario_id` / `evento_id`, `minutos` / `evento_id`, `usuario_id`, `minutos`, `inicio` |
 | `org_listas` | Listas da Organização pessoal (privadas) | `usuario_id`, `titulo`, `cor`, `posicao`, `arquivada_em` |
@@ -1406,6 +1437,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
   - aceitas só por **assinatura real** (JPG/PNG/GIF/WEBP), com limite de tamanho e quantidade;
   - gravadas com nome aleatório;
   - entregues com checagem de acesso e cabeçalhos `nosniff` e `Content-Security-Policy`.
+- Modelos de apresentação: só `.pptx`/`.potx` de verdade, até 30 MB (200 MB depois de aberto), sem macros; gravados com nome aleatório e entregues só a quem pode usar.
 - Notificações: cada usuário só vê, abre e apaga as próprias.
 - **Formulários:** cada pessoa só abre os próprios e os compartilhados com ela (checado em toda rota). O link público usa um código aleatório (`/f/<código>`), pode ser trocado, e as respostas anônimas não guardam usuário nem IP. Envio público com CSRF, campo isca contra robôs e limite por computador. A planilha neutraliza células que começam com `=`, `+`, `-` ou `@` (para o Excel não executar fórmula).
 - Credenciais só no `.env`. Os logs da Voalle mascaram senhas e tokens.
@@ -1466,6 +1498,9 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | POST | `/admin/backup/restaurar` | função *Backup* | Restaura um .zip (multipart: `arquivo` + `confirmacao=RESTAURAR`; CSRF no cabeçalho `x-csrf-token`). Responde JSON; com sucesso, encerra todas as sessões e manda para `/login?restaurado=1` |
 | POST | `/demandas/:id/excluir` | função *Excluir demandas* na equipe destino, ou quem acompanha com *Editar dados das demandas* | Move para a lixeira (`motivo` + `confirmacao` = nº da demanda) |
 | GET | `/painel/excluidas` | função *Atender demandas* | Lixeira e excluídas definitivamente das equipes em que atende (`?equipe=<id>`; `/admin/excluidas` redireciona para cá) |
+| GET | `/apresentacoes` · `/apresentacoes/gerar` | função *Apresentações* + ver *Demandas da equipe* | Tela / baixa o `.pptx`, com os mesmos parâmetros: `periodo` (`mes:AAAA-MM`, `ano:AAAA`, `datas` com `de` e `ate`, `todo`), `base` (`abertura`, `conclusao`, `prazo`), `equipe`, `responsavel`, `status`, `tipo`, `categoria`, `solicitante`, `modelo`, `titulo`, `agrupar` e, com `f=1`, `resumo`, `graficos`, `lista`, `fichas` (`1`). Sem demandas: 422 |
+| GET | `/apresentacoes/exemplo` · `/apresentacoes/modelos/:id/baixar` | função *Apresentações* | Exemplo com marcadores / arquivo do modelo |
+| POST | `/apresentacoes/modelos` · `/:id` · `/:id/excluir` | função *Apresentações* (mudar e excluir: quem importou) | Importa (multipart, CSRF no cabeçalho) / nome, `para_todos`, `capa`, `conteudo`, `fim` / exclui. Respondem JSON |
 | GET | `/agenda` | função *Agenda* | Calendário (`?dia=AAAA-MM-DD` escolhe o mês e o dia; `?evento=<id>` abre um compromisso) |
 | POST | `/agenda` · `/agenda/:id` · `/agenda/:id/excluir` | função *Agenda* (alterar e excluir: só quem criou) | Cria / edita (`titulo`, `dia_inteiro=on`, `data_inicio`, `hora_inicio`, `data_fim`, `hora_fim`, `local`, `descricao`, `avisos` e `convidados` repetidos) / exclui |
 | POST | `/agenda/:id/sair` | convidado | Sai do compromisso |
@@ -1501,7 +1536,8 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 
 ## 15. Testes e verificação
 
-- `npm run check`: carrega todos os módulos e renderiza **todas as telas** com dados de exemplo (perfil de equipe e de solicitante), incluindo Kanban e Dashboards. Não precisa de banco. Rode antes de cada entrega.
+- `npm run check`: carrega todos os módulos e renderiza **todas as telas** com dados de exemplo (perfil de equipe e de solicitante), incluindo Kanban e Dashboards, e gera duas apresentações `.pptx` completas. Não precisa de banco. Rode antes de cada entrega.
+- Versão 1.69.0 validada no Docker local e no PowerPoint: 34 verificações no servidor (recorte de equipe, lixeira, período no fuso de São Paulo, filtros, apontamento interno fora, importação, arquivo inválido, compartilhamento e exclusão de modelos) e as apresentações geradas abertas no PowerPoint com sete modelos (padrão, com marcadores, fundo em imagem, 4:3 `.potx`, tema escuro, tabela própria e títulos longos).
 - Versão 1.61.0 validada no Docker local com um formulário de teste (8 perguntas de nota em 3 tópicos, lista *Departamento*, 4 respostas com login; apagado depois): os três indicadores batem com a conta à mão (média das médias, 3,75 = *Atenção*); *Separar por* Departamento troca só a tabela, sem recarregar e sem tirar o foco do campo, com *Sem resposta* e a linha *Todas as respostas*; *Equipe de quem respondeu* agrupa pela equipe principal; valor inválido em `?separar=` é ignorado; no editor, o campo *Tópico* aparece em cada pergunta de nota com as sugestões dos outros tópicos; o salvamento junta espaços, corta em 60 caracteres e ignora tópico vazio ou em pergunta que não é de nota; classificação no limite (4,495 = Excelente, 4,494 = Bom).
 - Versão 1.63.1 validada no Docker local: o seletor mostra 5, 10, 20, 25, 50 e 100; o padrão é 5 (*1–5 de 64*, *Página 1 de 13*), também para quem tinha 30 guardado; 25 escolhido fica guardado; *Meus chamados* guarda 10 à parte; `?por_pagina=30` é ignorado e mantém o valor guardado. No Edge (pelo DevTools), escolhendo no seletor em foco: 20, 10 e 100 trocam a lista na hora (20, 10 e 64 linhas, *1–20/1–10/1–64 de 64*), sem recarregar, com o endereço atualizado e o foco no seletor; o mesmo em *Meus chamados*.
 - Versão 1.59.0 validada no Docker local, num navegador controlado por script (Edge pelo DevTools): pesquisa aplicada ao parar de digitar sem recarregar (foco e texto mantidos, endereço atualizado, etiqueta *Pesquisa*); status mudado com o modal *Filtros* aberto (lista trocada atrás, modal continua aberto); X da etiqueta tira só aquele filtro; Dashboards (agrupamento e status trocam indicadores e gráficos sem recarregar); Kanban (atalho de período aplica e o modal volta aberto; *Limpar período*); Meus chamados; notificação criada no banco apareceu em até 15 s como aviso com *Abrir*, contador, título da aba e menu do sino, com o texto digitado num comentário intacto.
@@ -1638,6 +1674,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 28/12/2026 | 1.69.0 | **Apresentações em PowerPoint.** Tela nova `/apresentacoes` (função *Apresentações*, incluída nos perfis que já tinham *Dashboards*): escolha o período e os filtros (equipe, atendente, situação, tipo, categoria, solicitante), importe um modelo `.pptx`/`.potx` com o visual da empresa e baixe a apresentação pronta, com capa, resumo, gráficos, lista e, se quiser, um slide por demanda. Tudo editável no PowerPoint. O modelo pode ter marcadores `{{...}}` para dizer onde cada coisa entra. Dependências novas: `fflate` e `@xmldom/xmldom` (seção 3.12). |
 | 28/12/2026 | 1.68.0 | **Organização pessoal: Membros compartilha o cartão.** Marcar uma pessoa mostra o cartão na Organização pessoal dela, na coluna **Compartilhados comigo**: ela vê o cartão inteiro, comenta, marca a checklist, conclui e pode sair; não edita nem vê o resto do quadro. Avisos no sino ao ser marcada, em comentários e conclusões, e quando a entrega é hoje ou venceu. **As marcações antigas continuam só informativas** até serem clicadas de novo. |
 | 28/12/2026 | 1.67.0 | **Checklist nas demandas (opcional).** Botão **Checklist** no cartão *Ações*: itens para marcar, editar e excluir, com progresso, sem recarregar a página. É interna da equipe (o solicitante não vê); quem vê os apontamentos consulta. O histórico interno registra as mudanças, o modal de andamento avisa quantos itens estão em aberto e o Kanban mostra *feitos/total*. Tabela nova `demanda_checklist`. |
 | 28/12/2026 | 1.66.0 | **Agenda.** Tela nova `/agenda` (função *Agenda*, incluída nos perfis que já tinham *Organização pessoal*): calendário do mês, compromissos com hora ou de dia inteiro, local, descrição, **convidados** e **vários avisos** por compromisso (na hora, 15 minutos, 1 dia, 1 semana...). O aviso abre no meio da tela em qualquer página, **assim que a pessoa entra** no sistema, para quem criou e para os convidados. Convite, mudança e cancelamento chegam pelo sino. Tabelas `agenda_*` e coluna `notificacoes.link`. |

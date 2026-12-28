@@ -1582,3 +1582,45 @@ dialog.dialogo.seletor { width: min(880px, calc(100vw - 32px)); overflow-x: hidd
 .kcard-check .material-symbols-outlined { font-size: 16px; }
 .cartao-checklist .org-check-novo input { min-width: 0; }
 @media (hover: none) { .cartao-checklist .org-checklist li .icone-botao { opacity: 1; } }
+
+/* ---------- Apresentações (.pptx) ---------- */
+.apres-topo { margin: 0 0 var(--s-2); }
+.apres-topo h1 { margin: 0; }
+.apres { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: var(--s-4); align-items: start; margin-top: var(--s-4); }
+.apres-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--s-3) var(--s-4); }
+.apres-campos label { margin: 0; }
+.apres-campos .apres-largo, .apres-datas { grid-column: 1 / -1; }
+.apres-datas { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-4); }
+.apres-datas:not(:has(label)) { display: none; }
+.apres-partes { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--s-3) var(--s-4); margin: var(--s-4) 0 0; padding: 0; border: 0; }
+.apres-partes legend { margin-bottom: var(--s-2); padding: 0; font-size: .85rem; font-weight: 500; color: var(--suave); }
+.apres-partes label.check { margin: 0; }
+#ap-partes > .dica { margin: var(--s-4) 0 0; }
+.apres-previa { position: sticky; top: calc(var(--altura-topo, 56px) + var(--s-4)); display: flex; flex-direction: column; max-height: calc(100vh - 120px); margin: 0; }
+.apres-previa h2 .contador { font-size: .9rem; font-weight: 400; color: var(--suave); }
+.apres-gerar { justify-content: center; }
+.apres-aviso { display: flex; align-items: flex-start; gap: var(--s-2); margin: var(--s-3) 0 0; font-size: .85rem; color: var(--suave); }
+.apres-aviso .material-symbols-outlined { flex: none; font-size: 18px; color: var(--alerta); }
+.apres-slides { flex: 1 1 auto; min-height: 120px; margin: var(--s-3) 0 0; padding: 0; overflow-y: auto; list-style: none; border-top: 1px solid var(--divisor); }
+.apres-slides li { display: flex; align-items: flex-start; gap: var(--s-2); padding: var(--s-2) var(--s-1); border-bottom: 1px solid var(--divisor); font-size: .9rem; }
+.apres-slides .material-symbols-outlined { flex: none; font-size: 18px; color: var(--suave); }
+.apres-n { flex: none; min-width: 1.6em; text-align: right; color: var(--suave); font-variant-numeric: tabular-nums; }
+.apres-t { min-width: 0; overflow-wrap: anywhere; }
+.apres-t small { display: block; color: var(--suave); font-size: .78rem; }
+.apres-sub { margin: var(--s-5) 0 var(--s-2); font-size: 1rem; font-weight: 500; }
+.apres-modelo { margin-top: var(--s-2); border: 1px solid var(--divisor); border-radius: var(--raio); }
+.apres-modelo summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); min-height: 44px; padding: var(--s-2) var(--s-3); cursor: pointer; list-style: none; }
+.apres-modelo summary::-webkit-details-marker { display: none; }
+.apres-modelo summary strong { font-weight: 500; overflow-wrap: anywhere; }
+.apres-modelo summary small { margin-left: auto; color: var(--suave); }
+.apres-modelo summary .seta { transition: transform var(--m-in) var(--ease); color: var(--suave); }
+.apres-modelo[open] summary .seta { transform: rotate(90deg); }
+.apres-modelo-corpo { padding: var(--s-2) var(--s-4) var(--s-4); }
+.apres-modelo-corpo h4 { margin: var(--s-4) 0 var(--s-2); font-size: .85rem; font-weight: 500; }
+.apres-modelo-acoes { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-3); padding-top: var(--s-3); border-top: 1px solid var(--divisor); }
+.apres-modelo-acoes form { margin: 0; }
+.apres-modelo label.check, .cartao-interno[data-form-modelo] label.check { margin: var(--s-3) 0; }
+.apres-marcas { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--s-2) var(--s-4); margin: 0; font-size: .82rem; }
+.apres-marcas dd { margin: 0; color: var(--suave); }
+@media (max-width: 960px) { .apres { grid-template-columns: minmax(0, 1fr); } .apres-previa { position: static; max-height: none; } .apres-slides { max-height: 320px; } }
+@media (prefers-reduced-motion: reduce) { .apres-modelo summary .seta { transition: none; } }

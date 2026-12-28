@@ -695,3 +695,25 @@ CREATE TABLE IF NOT EXISTS org_avisos_prazo (
   tipo       TEXT NOT NULL CHECK (tipo IN ('hoje', 'vencido')),
   PRIMARY KEY (cartao_id, usuario_id, prazo, tipo)
 );
+
+
+-- v1.69.0: Apresentações (.pptx). Modelos importados: o arquivo fica na pasta das imagens (UPLOAD_DIR); analise = o que foi
+-- lido do modelo (slides, layouts, áreas e marcadores); config = slide/layout escolhido para capa, conteúdo e encerramento.
+CREATE TABLE IF NOT EXISTS apresentacao_modelos (
+  id            SERIAL PRIMARY KEY,
+  usuario_id    INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+  nome          TEXT NOT NULL,
+  arquivo       TEXT NOT NULL,
+  nome_original TEXT,
+  tamanho       INTEGER NOT NULL DEFAULT 0,
+  para_todos    BOOLEAN NOT NULL DEFAULT FALSE,
+  config        JSONB NOT NULL DEFAULT '{}'::jsonb,
+  analise       JSONB,
+  criado_em     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS apresentacao_modelos_usuario ON apresentacao_modelos (usuario_id);
+-- A função Apresentações entra uma única vez nos perfis que já têm Dashboards (depois, vale o que estiver no perfil)
+UPDATE perfis_acesso SET funcoes = array_append(funcoes, 'apresentacoes')
+ WHERE (funcoes && ARRAY['dashboards', 'dashboards.todas'] OR chave IN ('atendente', 'admin')) AND NOT 'apresentacoes' = ANY (funcoes)
+   AND NOT EXISTS (SELECT 1 FROM configuracoes WHERE chave = 'migracao_apresentacoes');
+INSERT INTO configuracoes (chave, valor) VALUES ('migracao_apresentacoes', 'feita') ON CONFLICT (chave) DO NOTHING;
