@@ -1563,3 +1563,12 @@ dialog.dialogo.seletor { width: min(880px, calc(100vw - 32px)); overflow-x: hidd
   .agenda-pontos { display: block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--primaria-clara); color: var(--primaria); font-size: .72rem; font-weight: 500; text-align: center; }
   .agenda-semana span { padding: var(--s-1) 0; text-align: center; }
 }
+
+/* ---------- Checklist da demanda ---------- */
+.cartao-checklist h2 { display: flex; align-items: center; gap: var(--s-2); }
+.cartao-checklist .org-checklist .check > span { overflow-wrap: anywhere; }
+.cartao-checklist.salvando .org-checklist { opacity: .6; pointer-events: none; }
+.kcard-check { display: inline-flex; align-items: center; gap: var(--s-1); margin-left: auto; color: var(--suave); font-size: .76rem; }
+.kcard-check .material-symbols-outlined { font-size: 16px; }
+.cartao-checklist .org-check-novo input { min-width: 0; }
+@media (hover: none) { .cartao-checklist .org-checklist li .icone-botao { opacity: 1; } }

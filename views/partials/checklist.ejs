@@ -1,0 +1,13 @@
+<%# Checklist da demanda (public/js/checklist.js desenha os itens). Sem itens, fica escondida até clicar em Checklist. Usa: demanda, checklist, mudaChecklist, limiteItem %>
+<section class="cartao cartao-checklist" id="checklist" data-demanda="<%= demanda.id %>" data-csrf="<%= csrfToken %>" data-muda="<%= mudaChecklist ? '1' : '0' %>" <%= checklist.length ? '' : 'hidden' %>>
+  <h2><span class="material-symbols-outlined">checklist</span>Checklist <small class="contagem" data-check-contagem></small></h2>
+  <div class="org-progresso" role="progressbar" aria-label="Progresso da checklist" aria-valuemin="0" aria-valuemax="100" data-check-progresso><span></span><div class="org-barra"><div></div></div></div>
+  <ul class="org-checklist" data-check-itens></ul>
+  <% if (mudaChecklist) { %>
+  <form class="org-check-novo" data-check-novo>
+    <input name="texto" maxlength="<%= limiteItem %>" placeholder="Adicionar um item…" aria-label="Novo item da checklist" autocomplete="off">
+    <button class="botao pequeno">Adicionar</button>
+  </form>
+  <% } %>
+  <script type="application/json" data-check-dados><%- JSON.stringify(checklist).replace(/</g, '\\u003c') %></script>
+</section>

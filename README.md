@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **28/12/2026** · Versão **1.66.0**
+> Última atualização: **28/12/2026** · Versão **1.67.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -306,9 +306,16 @@ No celular (ou em janelas pequenas), a página volta a rolar normalmente, com as
 | **Reabrir demanda** | No lugar do andamento, quando a demanda está encerrada. Modal com novo status e motivo (seção 4.5) |
 | **Triagem** | Modal com responsável, categoria, subcategoria, item, peso, prazo e *Precisa ir para a Voalle* (seção 4.2) |
 | **Apontamento** | Modal do **apontamento interno**: nota só da equipe, com imagens, sem e-mail (seção 5.1) |
+| **Checklist** | Com a demanda aberta: mostra o cartão da checklist da equipe para adicionar itens (abaixo) |
 | **Lembretes** (com a quantidade de ativos) | Com a demanda aberta: modal para criar e cuidar dos **próprios** lembretes desta demanda (abaixo). Quem acompanha vê o botão no cartão *Acompanhamento* |
 | **Enviar para a Voalle** | Sem protocolo. **Bloqueado até a triagem** (e sem solicitante): o botão fica desabilitado, com o motivo embaixo (*Faça a triagem primeiro…*). Depois da triagem, pede confirmação e cria a solicitação com os dados dela, **sem formulário** (seção 7.3). Depois de uma falha, vira *Tentar enviar à Voalle de novo* |
 | **Consultar status na Voalle** | Com protocolo: busca na Voalle o status, o progresso, a equipe e o responsável atuais, mostra na tela e registra no histórico (evento interno). Não muda nada na Voalle |
+
+**Checklist da demanda** (código: [src/services/checklist.js](src/services/checklist.js) e [public/js/checklist.js](public/js/checklist.js)):
+- **Opcional:** sem itens, o cartão *Checklist* não aparece; o botão **Checklist** (cartão *Ações*) abre. Até 100 itens de até 500 caracteres. Marcar, editar e excluir salvam na hora, sem recarregar a página.
+- **Interna:** o solicitante não vê. A equipe que atende altera; os supervisores dela e quem acompanha com *Ver e registrar apontamentos internos* só consultam. Com a demanda encerrada, ninguém altera (reaberta, volta a valer).
+- **Não impede concluir:** o modal *Novo andamento* só avisa quantos itens estão em aberto. No Kanban, o card mostra *feitos/total*.
+- Cada mudança entra no histórico como evento **interno** (*Checklist*); mudanças seguidas da mesma pessoa, em até 10 minutos, ficam no mesmo evento. Não notifica, não gera e-mail e não vai para a Voalle.
 
 **Lembretes da demanda** (código: [src/services/lembretes.js](src/services/lembretes.js), [src/services/avisos.js](src/services/avisos.js) e [public/js/avisos.js](public/js/avisos.js)):
 - Quem usa: a equipe que atende e quem acompanha (não o solicitante). Cada pessoa vê e recebe **só os próprios**.
@@ -1048,6 +1055,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │       ├── graficos.js        # Gráficos em SVG (linhas e colunas)
 │       ├── organizacao.js     # Listas, cartões, etiquetas, checklist e comentários (sempre do próprio usuário)
 │       ├── avisos.js          # Avisos de tela: junta as fontes (lembretes e agenda)
+│       ├── checklist.js       # Checklist das demandas (interna da equipe)
 │       ├── lembretes.js       # Lembretes pessoais das demandas
 │       ├── agenda.js          # Compromissos, convidados e avisos da Agenda
 │       ├── formularios.js     # Tipos de pergunta, validação das respostas, acesso (dono/compartilhado), resumo e pesquisas (concluir/reabrir/evolução)
@@ -1086,6 +1094,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 | `saude_medicoes` | Uma medição do servidor por dia (tela *Servidor*, previsão) | `dia`, `disco_total`, `disco_livre`, `banco_bytes`, `anexos_bytes`, `mem_total`, `mem_livre`, `medido_em` |
 | `alertas_servidor` | Alertas do servidor enviados aos administradores (controle das 24 h) | `tipo` (`servidor_disco`/`servidor_previsao`/`servidor_memoria`), `nivel` (`atencao`/`critico`), `titulo`, `texto`, `criado_em` |
 | `avisos_prazo` | Avisos de prazo já enviados (um por demanda, tipo e prazo) | `demanda_id`, `tipo` (`prazo_proximo`/`prazo_hoje`/`prazo_vencido`), `prazo`, `avisado_em` |
+| `demanda_checklist` | Itens da checklist da demanda (seção 3.6) | `demanda_id`, `texto`, `feito`, `feito_por`, `feito_em`, `posicao` |
 | `demanda_lembretes` | Lembretes pessoais de uma demanda (seção 3.6) | `demanda_id`, `usuario_id`, `mensagem`, `intervalo`, `unidade` (`minutos`/`horas`/`dias`), `repetir`, `ativo`, `proximo_em` (quando aparece), `visto_em` |
 | `agenda_eventos` | Compromissos da Agenda (seção 3.11) | `dono_id`, `titulo`, `descricao`, `local`, `inicio`, `fim` (exclusivo), `dia_inteiro` |
 | `agenda_convidados` / `agenda_avisos` / `agenda_vistos` | Convidados, antecedência dos avisos e avisos que cada um já confirmou | `evento_id`, `usuario_id` / `evento_id`, `minutos` / `evento_id`, `usuario_id`, `minutos`, `inicio` |
@@ -1102,7 +1111,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 | `formulario_respostas` | Respostas | `formulario_id`, `usuario_id` (só com *Exigir login*; anônimo = vazio), `respostas` (JSON: id da pergunta → valor ou lista), `pesquisa` (número da pesquisa), `criada_em` |
 | `session` | Sessões de login | (gerida pelo `connect-pg-simple`) |
 
-Tipos de evento aceitos: `abertura`, `triagem`, `assumir`, `andamento`, `comentario`, `apontamento`, `reabertura`, `voalle_envio`, `voalle_falha`, `voalle_status`, `voalle_sync`.
+Tipos de evento aceitos: `abertura`, `triagem`, `assumir`, `andamento`, `comentario`, `apontamento`, `reabertura`, `solicitante`, `edicao`, `transferencia`, `checklist`, `voalle_envio`, `voalle_falha`, `voalle_status`, `voalle_sync`.
 
 **Alterações de esquema:** acrescente ao **final** de `db/schema.sql` com comandos idempotentes (`ALTER TABLE ... ADD COLUMN IF NOT EXISTS ...`), rode `npm run db:schema` e documente aqui.
 
@@ -1416,6 +1425,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | GET | `/demandas/:id` | dono/equipe destino/*Ver todas as demandas*/supervisor | Detalhe (eventos internos só para a equipe, os supervisores dela e quem tem *Ver e registrar apontamentos internos*) |
 | POST | `/demandas/:id/comentarios` | dono/equipe/*Ver todas as demandas*/supervisor | Comentário (multipart: `imagens` + `legenda_N`). De quem acompanha, avisa o solicitante e a equipe |
 | POST | `/demandas/:id/apontamentos` | equipe destino ou *Ver e registrar apontamentos internos* | Apontamento interno |
+| POST | `/demandas/:id/checklist/:acao` | equipe destino | Checklist em JSON, com CSRF no cabeçalho: `criar` (`texto`), `marcar` (`item`, `feito=1\|0`), `editar` (`item`, `texto`), `excluir` (`item`). Devolve `itens` |
 | POST | `/demandas/:id/lembretes` · `/lembretes/:lembrete/alternar` · `/lembretes/:lembrete/excluir` | equipe destino ou quem acompanha (só os próprios) | Cria (`mensagem`, `intervalo`, `unidade`, `repetir=on`; só com a demanda aberta) / desativa ou ativa / exclui um lembrete |
 | POST | `/demandas/:id/triagem` | equipe destino | Triagem |
 | POST | `/demandas/:id/assumir` | equipe destino | Assumir |
@@ -1623,6 +1633,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 28/12/2026 | 1.67.0 | **Checklist nas demandas (opcional).** Botão **Checklist** no cartão *Ações*: itens para marcar, editar e excluir, com progresso, sem recarregar a página. É interna da equipe (o solicitante não vê); quem vê os apontamentos consulta. O histórico interno registra as mudanças, o modal de andamento avisa quantos itens estão em aberto e o Kanban mostra *feitos/total*. Tabela nova `demanda_checklist`. |
 | 28/12/2026 | 1.66.0 | **Agenda.** Tela nova `/agenda` (função *Agenda*, incluída nos perfis que já tinham *Organização pessoal*): calendário do mês, compromissos com hora ou de dia inteiro, local, descrição, **convidados** e **vários avisos** por compromisso (na hora, 15 minutos, 1 dia, 1 semana...). O aviso abre no meio da tela em qualquer página, **assim que a pessoa entra** no sistema, para quem criou e para os convidados. Convite, mudança e cancelamento chegam pelo sino. Tabelas `agenda_*` e coluna `notificacoes.link`. |
 | 28/12/2026 | 1.65.0 | **Lembretes nas demandas.** Botão **Lembretes** nos cartões *Ações* e *Acompanhamento*: a pessoa escreve a mensagem e escolhe o tempo (minutos, horas ou dias), repetindo ou só uma vez. Na hora, um **modal no meio da tela** aparece em qualquer página, com *Entendi*, *Abrir a demanda* e *Desativar lembrete*. Só vale com a demanda aberta, é pessoal, e dá para desativar, ativar de novo e excluir. Tabela nova `demanda_lembretes`; rotas `/avisos`. |
 | 28/12/2026 | 1.64.0 | **Filtros novos em Demandas da equipe.** No modal *Filtros*: status **Entregues em atraso** (concluídas depois do prazo, pelo dia de São Paulo) e **A vencer nos próximos 7 dias**; **Tipo de solicitação**, **Categoria** (depende do tipo), **Solicitante** e **Ordenar por** (prazo mais próximo do vencimento, recentes, antigas ou prioridade). Todos se combinam entre si e com Equipe, Responsável e a busca, aplicam na hora e viram etiquetas com X. |

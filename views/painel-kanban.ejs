@@ -97,6 +97,7 @@
         <% if (categoria || equipeCard) { %><span class="kcard-cat"><%= [equipeCard, categoria].filter(Boolean).join(' · ') %></span><% } %>
         <div class="kcard-rodape">
           <span class="prazo-tag <%= tag.classe %>"><span class="material-symbols-outlined"><%= tag.icone %></span><%= tag.texto %></span>
+          <% if (d.checklist_total) { %><span class="kcard-check" title="Checklist: <%= d.checklist_feitos %> de <%= d.checklist_total %> itens concluídos"><span class="material-symbols-outlined">checklist</span><%= d.checklist_feitos %>/<%= d.checklist_total %></span><% } %>
           <span class="avatar mini <%= d.responsavel_nome ? '' : 'vazio-av' %>" title="<%= d.responsavel_nome ? 'Responsável: ' + d.responsavel_nome : 'Sem atendente' %>"><%= d.responsavel_nome ? d.responsavel_nome.trim().charAt(0).toUpperCase() : '–' %></span>
         </div>
       </li>

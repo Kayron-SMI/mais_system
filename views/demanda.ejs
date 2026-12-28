@@ -17,6 +17,8 @@
    const triagemErro = equipeVe && !!demanda.triagem_voalle_erro;
    // Transferência (outra equipe e/ou pessoa): quem atende e os supervisores da equipe que recebeu
    const transfereVe = !!locals.transfere && !demanda.encerrada;
+   // Checklist (opcional): a equipe altera; quem vê os apontamentos só consulta
+   const itensCheck = locals.checklist || []; const mudaCheck = !!locals.mudaChecklist;
    // Lembretes pessoais (demanda aberta): a equipe e quem acompanha
    const lembraVe = !!locals.lembra; const lembretesAtivos = (locals.lembretes || []).filter(function (l) { return l.ativo; }).length; %>
 <div class="titulo-acao">
@@ -139,7 +141,12 @@
             <button type="button" class="botao secundario" data-abrir-dialogo="dlg-triagem"><span class="material-symbols-outlined">rule</span>Triagem</button>
             <button type="button" class="botao secundario" data-abrir-dialogo="dlg-apontamento" title="Apontamento interno (o solicitante não vê)"><span class="material-symbols-outlined">sticky_note_2</span>Apontamento</button>
           </div>
-          <% if (lembraVe) { %><button type="button" class="botao secundario largo" data-abrir-dialogo="dlg-lembretes"><span class="material-symbols-outlined">alarm</span>Lembretes<% if (lembretesAtivos) { %> (<%= lembretesAtivos %>)<% } %></button><% } %>
+          <% if (lembraVe) { %>
+          <div class="botoes-2">
+            <button type="button" class="botao secundario" data-abrir-checklist title="Checklist da equipe (o solicitante não vê)"><span class="material-symbols-outlined">checklist</span>Checklist</button>
+            <button type="button" class="botao secundario" data-abrir-dialogo="dlg-lembretes"><span class="material-symbols-outlined">alarm</span>Lembretes<% if (lembretesAtivos) { %> (<%= lembretesAtivos %>)<% } %></button>
+          </div>
+          <% } %>
           <% if (voalleAtiva) { %>
             <% if (demanda.voalle_protocolo) { %>
               <form method="post" action="/voalle/demandas/<%= demanda.id %>/status">
@@ -174,6 +181,7 @@
         <% if (lembraVe) { %><button type="button" class="botao secundario largo" data-abrir-dialogo="dlg-lembretes"><span class="material-symbols-outlined">alarm</span>Lembretes<% if (lembretesAtivos) { %> (<%= lembretesAtivos %>)<% } %></button><% } %>
       </section>
     <% } %>
+    <% if (veInternosAqui && (mudaCheck || itensCheck.length)) { %><%- include('partials/checklist', { checklist: itensCheck, mudaChecklist: mudaCheck, limiteItem: locals.limiteItem }) %><% } %>
   </aside>
 </div>
 
@@ -305,6 +313,7 @@
     <% if (equipeVe && !triagemFeita(demanda)) { %>
       <p class="dica dica-acao" data-so-andamento><span class="material-symbols-outlined">lock</span>Para concluir, faça a triagem antes (categoria e prazo).</p>
     <% } %>
+    <% if (mudaCheck) { %><div data-so-andamento><p class="dica dica-acao" data-check-abertos hidden><span class="material-symbols-outlined">checklist</span><span></span></p></div><% } %>
     <label><span data-rotulo-texto data-transf="Motivo da transferência">Mensagem ao solicitante</span> <textarea name="texto" rows="4" placeholder="Obrigatória ao concluir (solução) e ao encaminhar ao suporte de terceiros." data-transf-placeholder="Obrigatório: por que a demanda está sendo transferida (o solicitante vê)."></textarea></label>
     <label data-so-andamento>Alterar prazo (opcional) <input type="date" name="prazo"></label>
     <%- include('partials/campo-imagens') %>
@@ -427,5 +436,6 @@
 <% if (lembraVe) { %><%- include('partials/lembretes') %><% } %>
 <%# Modais (data-abrir-dialogo): a equipe e quem acompanha com apontamentos internos usam %>
 <% if (equipeVe || veInternosAqui || transfereVe || editaVe || lembraVe) { %><script src="/js/demanda.js"></script><% } %>
+<% if (veInternosAqui && (mudaCheck || itensCheck.length)) { %><script src="/js/checklist.js"></script><% } %>
 <script src="/js/anexos.js"></script>
 <%- include('partials/footer') %>

@@ -139,7 +139,7 @@ ALTER TABLE categorias ADD COLUMN IF NOT EXISTS equipe_id INT REFERENCES equipes
 ALTER TABLE eventos DROP CONSTRAINT IF EXISTS eventos_tipo_check;
 -- (inclui os tipos das versões seguintes: o esquema roda inteiro a cada início e esta regra não pode recusar eventos já gravados)
 ALTER TABLE eventos ADD CONSTRAINT eventos_tipo_check CHECK (tipo IN (
-  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao',
+  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao', 'checklist',
   'transferencia', 'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
 
 -- v1.6.0 – Imagens anexadas a comentários, apontamentos e andamentos
@@ -327,7 +327,7 @@ ALTER TABLE demandas ADD COLUMN IF NOT EXISTS sem_voalle BOOLEAN NOT NULL DEFAUL
 ALTER TABLE demandas ADD COLUMN IF NOT EXISTS sem_solicitante BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE eventos DROP CONSTRAINT IF EXISTS eventos_tipo_check;
 ALTER TABLE eventos ADD CONSTRAINT eventos_tipo_check CHECK (tipo IN (
-  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao',
+  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao', 'checklist',
   'transferencia', 'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
 
 -- v1.22.0 – Tema da interface escolhido por cada pessoa: auto (segue o sistema operacional), claro ou escuro
@@ -380,7 +380,7 @@ ALTER TABLE demandas ADD COLUMN IF NOT EXISTS triagem_voalle_erro TEXT;
 -- v1.37.0 – Evento "edicao": admin edita título/descrição antes de a demanda ir para a Voalle
 ALTER TABLE eventos DROP CONSTRAINT IF EXISTS eventos_tipo_check;
 ALTER TABLE eventos ADD CONSTRAINT eventos_tipo_check CHECK (tipo IN (
-  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao',
+  'abertura', 'triagem', 'assumir', 'andamento', 'comentario', 'apontamento', 'reabertura', 'solicitante', 'edicao', 'checklist',
   'transferencia', 'voalle_envio', 'voalle_falha', 'voalle_status', 'voalle_sync'));
 
 -- v1.41.0: lembrete de manutenção periódica para os administradores (Administração > Manutenção)
@@ -666,3 +666,18 @@ UPDATE perfis_acesso SET funcoes = array_append(funcoes, 'agenda')
  WHERE ('organizacao' = ANY (funcoes) OR chave IN ('solicitante', 'atendente', 'admin')) AND NOT 'agenda' = ANY (funcoes)
    AND NOT EXISTS (SELECT 1 FROM configuracoes WHERE chave = 'migracao_agenda');
 INSERT INTO configuracoes (chave, valor) VALUES ('migracao_agenda', 'feita') ON CONFLICT (chave) DO NOTHING;
+
+
+-- v1.67.0: checklist da demanda (opcional, da equipe; o solicitante não vê). O tipo de evento 'checklist' entrou nas
+-- regras eventos_tipo_check acima.
+CREATE TABLE IF NOT EXISTS demanda_checklist (
+  id         SERIAL PRIMARY KEY,
+  demanda_id INTEGER NOT NULL REFERENCES demandas(id) ON DELETE CASCADE,
+  texto      TEXT NOT NULL,
+  feito      BOOLEAN NOT NULL DEFAULT FALSE,
+  feito_por  INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
+  feito_em   TIMESTAMPTZ,
+  posicao    INTEGER NOT NULL DEFAULT 0,
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS demanda_checklist_demanda ON demanda_checklist (demanda_id, posicao);

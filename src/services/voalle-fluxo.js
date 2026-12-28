@@ -209,6 +209,11 @@ function aposApontamento() {
   return null;
 }
 
+// Checklist: controle interno da equipe, não vai para a Voalle
+function aposChecklist() {
+  return null;
+}
+
 // Troca de solicitante: a API da Voalle não troca o solicitante de uma solicitação já aberta,
 // então a troca (com o motivo) vira relato na solicitação. Sem protocolo, nada a fazer: a abertura já usa o novo solicitante.
 function aposMudarSolicitante(d, autorId, corpo) {
@@ -524,7 +529,7 @@ async function verificarMatrizes(categorias, ctx = {}) {
 module.exports = {
   verificarMatrizes,
   pessoaIdDoUsuario, solicitanteDe, responsavelDe, montarDescricao,
-  sincronizarResponsavel, aposMudarResponsavel, aposTriagem, aposAndamento, aposComentario, aposApontamento,
+  sincronizarResponsavel, aposMudarResponsavel, aposTriagem, aposAndamento, aposComentario, aposApontamento, aposChecklist,
   aposReabertura, aposMudarSolicitante, aposTransferencia, abrirAutomatico,
   faltaParaEnviar, prioridadeDoPeso, enviarPelaTriagem, aposExclusao, aposEdicao,
 };

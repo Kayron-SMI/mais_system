@@ -15,7 +15,9 @@ const SELECT_DEMANDA = `
          r.nome  AS responsavel_nome, r.email AS responsavel_email,
          r.cpf   AS responsavel_cpf, r.voalle_pessoa_id AS responsavel_voalle_pessoa_id,
          c.nome  AS categoria_nome, sc.nome AS subcategoria_nome, it.nome AS item_nome,
-         t.nome  AS status_nome, t.encerra AS status_encerra, t.etapa AS status_etapa
+         t.nome  AS status_nome, t.encerra AS status_encerra, t.etapa AS status_etapa,
+         (SELECT count(*)::int FROM demanda_checklist k WHERE k.demanda_id = d.id) AS checklist_total,
+         (SELECT count(*)::int FROM demanda_checklist k WHERE k.demanda_id = d.id AND k.feito) AS checklist_feitos
     FROM demandas d
     JOIN equipes eq          ON eq.id = d.equipe_id
     JOIN usuarios s          ON s.id  = d.solicitante_id

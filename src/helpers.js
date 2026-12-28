@@ -19,6 +19,7 @@ const ROTULOS_EVENTO = {
   solicitante: 'Solicitante alterado',
   edicao: 'Título/descrição editados',
   transferencia: 'Transferência',
+  checklist: 'Checklist',
   voalle_envio: 'Enviada para a Voalle',
   voalle_falha: 'Falha no envio à Voalle',
   voalle_status: 'Consulta de status na Voalle',

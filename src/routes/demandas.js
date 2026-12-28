@@ -12,6 +12,7 @@ const { salvarAnexos, validarImagens } = require('../services/anexos');
 const { moverParaLixeira } = require('../services/lixeira');
 const preferencias = require('../services/preferencias');
 const lembretes = require('../services/lembretes');
+const checklist = require('../services/checklist');
 const { podeAtender, podeAcompanhar, podeTransferir, editaDados, veInternos, ehEquipe, temFuncao, sqlTemFuncao, fmtData, fmtDataHora, inteiro, texto, triagemFeita } = require('../helpers');
 
 const router = express.Router();
@@ -260,6 +261,8 @@ router.get('/:id', async (req, res) => {
   // Lembretes (só os da própria pessoa): com a demanda aberta, para a equipe e quem acompanha
   const lembra = !demanda.encerrada && lembretes.podeLembrar(req.usuario, demanda);
   res.render('demanda', {
+    // Checklist: quem vê os apontamentos vê; só quem atende altera, com a demanda aberta
+    checklist: internos ? await checklist.listar(demanda.id) : [], mudaChecklist: atende && !demanda.encerrada, limiteItem: checklist.LIMITES.item,
     lembra, lembretes: lembra ? await lembretes.listar(req.usuario.id, demanda.id) : [], unidadesLembrete: lembretes.UNIDADES,
     transfere, equipesTransf, atendentes,
     titulo: `${atende || acompanha ? 'Demanda' : 'Chamado'} #${demanda.id}`, demanda, eventos, equipe, tipos, categorias, atende, acompanha, edita, internos, pessoas, equipesSol, telaCheia: true,
@@ -317,6 +320,15 @@ router.post('/:id/lembretes/:lembrete/excluir', async (req, res) => {
 });
 
 // ---------- Ações da equipe destino ----------
+
+// Checklist (JSON; CSRF no cabeçalho): criar { texto }, marcar { item, feito }, editar { item, texto }, excluir { item }
+router.post('/:id/checklist/:acao', async (req, res) => {
+  const demanda = await carregar(req, res, { atender: true });
+  if (!demanda) return;
+  const r = await checklist.executar(demanda, req.usuario, req.params.acao, req.body || {});
+  if (r.erro) return res.status(r.status).json({ erro: r.erro });
+  res.json({ itens: r.itens });
+});
 
 // Apontamento interno: a equipe da demanda, ou quem acompanha com a função "Ver e registrar apontamentos internos"
 router.post('/:id/apontamentos', async (req, res) => {

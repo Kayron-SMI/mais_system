@@ -229,6 +229,12 @@ casos['demanda-lembretes'] = { ...casos.demanda, view: 'demanda', ...comLembrete
 casos['demanda-lembretes-vazio'] = { ...casos['demanda-lembretes'], lembretes: [] };
 casos['demanda-lembretes-acompanha'] = { ...casos['demanda-acompanha'], ...comLembretes };
 
+// Checklist: equipe (com e sem itens, demanda aberta) e quem só consulta
+const itensCheck = [{ id: 1, texto: 'Validar <b>', feito: true, feito_por_nome: 'Jeff' }, { id: 2, texto: 'Publicar </script>', feito: false }];
+casos['demanda-checklist'] = { ...casos['demanda-lembretes'], internos: true, checklist: itensCheck, mudaChecklist: true, limiteItem: 500 };
+casos['demanda-checklist-vazia'] = { ...casos['demanda-checklist'], checklist: [] };
+casos['demanda-checklist-consulta'] = { ...casos['demanda-acompanha'], checklist: itensCheck, mudaChecklist: false, limiteItem: 500 };
+
 // Agenda: próprio, convite, dia inteiro de vários dias, muitos no mesmo dia, e a tela vazia
 const compromisso = { id: 1, dono_id: 1, dono_nome: 'Admin', meu: true, titulo: 'Reunião </script><b>x', descricao: 'Pauta', local: 'Sala 2', inicio: '2026-12-28T14:00', fim: '2026-12-28T15:00', ultimo: '2026-12-28T14:59', quando: '28/12/2026, 14:00 às 15:00', dia_inteiro: false, passou: false, convidados: [{ id: 2, nome: 'Bruna' }], avisos: [15, 1440] };
 const agendaSrv = require('../src/services/agenda');
