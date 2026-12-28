@@ -63,7 +63,7 @@ app.use(async (req, res, next) => {
   res.locals.notifRecentes = [];
   res.locals.notifUltima = 0; // maior id das notificações do usuário: o navegador avisa só as que chegarem depois
   res.locals.cadastrosPendentes = 0; // pedidos de cadastro aguardando aprovação (só para quem tem a função Usuários)
-  if (req.usuario && req.method === 'GET' && !req.path.startsWith('/anexos/') && req.path !== '/notificacoes/contagem') {
+  if (req.usuario && req.method === 'GET' && !req.path.startsWith('/anexos/') && req.path !== '/notificacoes/contagem' && req.path !== '/avisos') {
     [res.locals.notifQtd, res.locals.notifRecentes, res.locals.cadastrosPendentes, res.locals.notifUltima] = await Promise.all([
       contarNaoLidas(req.usuario.id),
       listarNotificacoes(req.usuario.id, { somenteNaoLidas: true, limite: 6 }),
@@ -93,6 +93,7 @@ app.use('/painel', exigirLogin, require('./routes/painel'));
 app.use('/voalle', exigirLogin, require('./routes/voalle'));
 app.use('/admin', exigirLogin, require('./routes/admin'));
 app.use('/notificacoes', exigirLogin, require('./routes/notificacoes'));
+app.use('/avisos', exigirLogin, require('./routes/avisos'));
 app.use('/organizacao', exigirLogin, exigirFuncao('organizacao'), require('./routes/organizacao'));
 app.use('/anexos', exigirLogin, require('./routes/anexos'));
 app.use('/formularios', exigirLogin, exigirFuncao('formularios'), require('./routes/formularios'));

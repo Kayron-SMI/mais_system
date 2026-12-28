@@ -11,7 +11,8 @@ const { negar, exigirFuncao } = require('../middleware/auth');
 const { salvarAnexos, validarImagens } = require('../services/anexos');
 const { moverParaLixeira } = require('../services/lixeira');
 const preferencias = require('../services/preferencias');
-const { podeAtender, podeAcompanhar, podeTransferir, editaDados, veInternos, ehEquipe, temFuncao, sqlTemFuncao, fmtData, inteiro, texto, triagemFeita } = require('../helpers');
+const lembretes = require('../services/lembretes');
+const { podeAtender, podeAcompanhar, podeTransferir, editaDados, veInternos, ehEquipe, temFuncao, sqlTemFuncao, fmtData, fmtDataHora, inteiro, texto, triagemFeita } = require('../helpers');
 
 const router = express.Router();
 
@@ -256,7 +257,10 @@ router.get('/:id', async (req, res) => {
   // Transferência: equipes que recebem chamados e quem atende em cada uma
   const transfere = !demanda.encerrada && podeTransferir(req.usuario, demanda);
   const [equipesTransf, atendentes] = transfere ? await Promise.all([listarEquipesAtivas({ recebem: true }), atendentesPorEquipe()]) : [[], {}];
+  // Lembretes (só os da própria pessoa): com a demanda aberta, para a equipe e quem acompanha
+  const lembra = !demanda.encerrada && lembretes.podeLembrar(req.usuario, demanda);
   res.render('demanda', {
+    lembra, lembretes: lembra ? await lembretes.listar(req.usuario.id, demanda.id) : [], unidadesLembrete: lembretes.UNIDADES,
     transfere, equipesTransf, atendentes,
     titulo: `${atende || acompanha ? 'Demanda' : 'Chamado'} #${demanda.id}`, demanda, eventos, equipe, tipos, categorias, atende, acompanha, edita, internos, pessoas, equipesSol, telaCheia: true,
     faltaEnvio: voalleFluxo.faltaParaEnviar(demanda),
@@ -277,6 +281,39 @@ router.post('/:id/comentarios', async (req, res) => {
   email.comentario(demanda, req.usuario, (msg || '') + qtdImagensMsg(req), papel).catch(console.error);
   const sync = await voalleFluxo.aposComentario(demanda, req.usuario.id, msg, (req.files || []).length);
   voltarComMensagem(req, res, demanda.id, sync && !sync.ok ? 'erro' : 'ok', comVoalle('Comentário registrado' + qtdImagensMsg(req) + '.', sync));
+});
+
+// ---------- Lembretes (pessoais: sem evento no histórico e sem Voalle) ----------
+
+async function carregarParaLembrar(req, res) {
+  const demanda = await carregar(req, res);
+  if (!demanda) return null;
+  if (!lembretes.podeLembrar(req.usuario, demanda)) { negar(res); return null; }
+  return demanda;
+}
+
+router.post('/:id/lembretes', async (req, res) => {
+  const demanda = await carregarParaLembrar(req, res);
+  if (!demanda) return;
+  if (demanda.encerrada) return voltarComMensagem(req, res, demanda.id, 'erro', 'Lembretes são só para demandas abertas.');
+  const { erro, lembrete } = await lembretes.criar(req.usuario.id, demanda.id, req.body);
+  if (erro) return voltarComMensagem(req, res, demanda.id, 'erro', erro);
+  voltarComMensagem(req, res, demanda.id, 'ok', `Lembrete criado. Aparece em ${fmtDataHora(lembrete.proximo_em)}.`);
+});
+
+router.post('/:id/lembretes/:lembrete/alternar', async (req, res) => {
+  const demanda = await carregarParaLembrar(req, res);
+  if (!demanda) return;
+  const l = await lembretes.alternar(req.usuario.id, demanda.id, inteiro(req.params.lembrete));
+  if (!l) return voltarComMensagem(req, res, demanda.id, 'erro', 'Lembrete não encontrado.');
+  voltarComMensagem(req, res, demanda.id, 'ok', l.ativo ? `Lembrete ativado. Aparece em ${fmtDataHora(l.proximo_em)}.` : 'Lembrete desativado.');
+});
+
+router.post('/:id/lembretes/:lembrete/excluir', async (req, res) => {
+  const demanda = await carregarParaLembrar(req, res);
+  if (!demanda) return;
+  const ok = await lembretes.excluir(req.usuario.id, demanda.id, inteiro(req.params.lembrete));
+  voltarComMensagem(req, res, demanda.id, ok ? 'ok' : 'erro', ok ? 'Lembrete excluído.' : 'Lembrete não encontrado.');
 });
 
 // ---------- Ações da equipe destino ----------

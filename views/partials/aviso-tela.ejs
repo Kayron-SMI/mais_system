@@ -1,0 +1,16 @@
+<%# Aviso de tela (lembretes de demandas...): modal no meio da tela, em qualquer página. Preenchido por public/js/avisos.js %>
+<dialog class="dialogo dialogo-pergunta dialogo-aviso" id="dlg-avisos" data-csrf="<%= csrfToken %>" aria-labelledby="dlg-avisos-titulo" aria-describedby="dlg-avisos-mensagem">
+  <div class="dialogo-corpo">
+    <h2 id="dlg-avisos-titulo"><span class="material-symbols-outlined" data-aviso="icone" aria-hidden="true">alarm</span><span data-aviso="titulo"></span></h2>
+    <p class="aviso-mensagem" id="dlg-avisos-mensagem" data-aviso="mensagem" tabindex="-1"></p>
+    <p class="aviso-detalhe" data-aviso="detalhe"></p>
+    <p class="dica" data-aviso="rodape"></p>
+    <div class="dialogo-acoes">
+      <button type="button" class="botao" data-aviso="visto"><span class="material-symbols-outlined">check</span>Entendi</button>
+      <button type="button" class="botao secundario" data-aviso="abrir"><span class="material-symbols-outlined">open_in_new</span><span data-aviso="abrir-rotulo">Abrir</span></button>
+      <button type="button" class="botao-texto" data-aviso="desativar">Desativar lembrete</button>
+    </div>
+    <p class="contagem" data-aviso="contagem" hidden></p>
+  </div>
+</dialog>
+<script src="/js/avisos.js"></script>

@@ -16,7 +16,9 @@
    // Triagem salva no sistema, mas não concluída na Voalle (erro guardado): ao concluir, a tela avisa
    const triagemErro = equipeVe && !!demanda.triagem_voalle_erro;
    // Transferência (outra equipe e/ou pessoa): quem atende e os supervisores da equipe que recebeu
-   const transfereVe = !!locals.transfere && !demanda.encerrada; %>
+   const transfereVe = !!locals.transfere && !demanda.encerrada;
+   // Lembretes pessoais (demanda aberta): a equipe e quem acompanha
+   const lembraVe = !!locals.lembra; const lembretesAtivos = (locals.lembretes || []).filter(function (l) { return l.ativo; }).length; %>
 <div class="titulo-acao">
   <h1>#<%= demanda.id %> · <%= demanda.titulo %></h1>
   <a href="<%= equipeVe ? '/painel' : acompanhaVe ? '/painel' : temFuncao(usuario, 'chamados') ? '/demandas/minhas' : '/' %>">← Voltar</a>
@@ -137,6 +139,7 @@
             <button type="button" class="botao secundario" data-abrir-dialogo="dlg-triagem"><span class="material-symbols-outlined">rule</span>Triagem</button>
             <button type="button" class="botao secundario" data-abrir-dialogo="dlg-apontamento" title="Apontamento interno (o solicitante não vê)"><span class="material-symbols-outlined">sticky_note_2</span>Apontamento</button>
           </div>
+          <% if (lembraVe) { %><button type="button" class="botao secundario largo" data-abrir-dialogo="dlg-lembretes"><span class="material-symbols-outlined">alarm</span>Lembretes<% if (lembretesAtivos) { %> (<%= lembretesAtivos %>)<% } %></button><% } %>
           <% if (voalleAtiva) { %>
             <% if (demanda.voalle_protocolo) { %>
               <form method="post" action="/voalle/demandas/<%= demanda.id %>/status">
@@ -168,6 +171,7 @@
         <% if (veInternosAqui) { %>
           <button type="button" class="botao secundario largo" data-abrir-dialogo="dlg-apontamento" title="Apontamento interno (o solicitante não vê)"><span class="material-symbols-outlined">sticky_note_2</span>Apontamento interno</button>
         <% } %>
+        <% if (lembraVe) { %><button type="button" class="botao secundario largo" data-abrir-dialogo="dlg-lembretes"><span class="material-symbols-outlined">alarm</span>Lembretes<% if (lembretesAtivos) { %> (<%= lembretesAtivos %>)<% } %></button><% } %>
       </section>
     <% } %>
   </aside>
@@ -420,7 +424,8 @@
   </form>
 </dialog>
 <script src="/js/solicitante.js"></script><% } %>
+<% if (lembraVe) { %><%- include('partials/lembretes') %><% } %>
 <%# Modais (data-abrir-dialogo): a equipe e quem acompanha com apontamentos internos usam %>
-<% if (equipeVe || veInternosAqui || transfereVe || editaVe) { %><script src="/js/demanda.js"></script><% } %>
+<% if (equipeVe || veInternosAqui || transfereVe || editaVe || lembraVe) { %><script src="/js/demanda.js"></script><% } %>
 <script src="/js/anexos.js"></script>
 <%- include('partials/footer') %>

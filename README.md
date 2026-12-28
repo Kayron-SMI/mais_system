@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **28/12/2026** · Versão **1.64.0**
+> Última atualização: **28/12/2026** · Versão **1.65.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -303,8 +303,17 @@ No celular (ou em janelas pequenas), a página volta a rolar normalmente, com as
 | **Reabrir demanda** | No lugar do andamento, quando a demanda está encerrada. Modal com novo status e motivo (seção 4.5) |
 | **Triagem** | Modal com responsável, categoria, subcategoria, item, peso, prazo e *Precisa ir para a Voalle* (seção 4.2) |
 | **Apontamento** | Modal do **apontamento interno**: nota só da equipe, com imagens, sem e-mail (seção 5.1) |
+| **Lembretes** (com a quantidade de ativos) | Com a demanda aberta: modal para criar e cuidar dos **próprios** lembretes desta demanda (abaixo). Quem acompanha vê o botão no cartão *Acompanhamento* |
 | **Enviar para a Voalle** | Sem protocolo. **Bloqueado até a triagem** (e sem solicitante): o botão fica desabilitado, com o motivo embaixo (*Faça a triagem primeiro…*). Depois da triagem, pede confirmação e cria a solicitação com os dados dela, **sem formulário** (seção 7.3). Depois de uma falha, vira *Tentar enviar à Voalle de novo* |
 | **Consultar status na Voalle** | Com protocolo: busca na Voalle o status, o progresso, a equipe e o responsável atuais, mostra na tela e registra no histórico (evento interno). Não muda nada na Voalle |
+
+**Lembretes da demanda** (código: [src/services/lembretes.js](src/services/lembretes.js), [src/services/avisos.js](src/services/avisos.js) e [public/js/avisos.js](public/js/avisos.js)):
+- Quem usa: a equipe que atende e quem acompanha (não o solicitante). Cada pessoa vê e recebe **só os próprios**.
+- **Criar:** mensagem (até 300 caracteres), o tempo em **minutos** (até 1440), **horas** (até 720) ou **dias** (até 365) e a opção **Repetir nesse intervalo** (desmarcada, aparece uma vez só). Até 20 por demanda. A lista mostra quando cada um aparece; dá para **desativar**, **ativar de novo** (o tempo conta a partir de agora) e **excluir**.
+- **Na hora, abre um modal no meio da tela**, em qualquer página do Mais System, com a mensagem e a demanda: **Entendi** (ou Esc), **Abrir a demanda** e **Desativar lembrete**. O que repete volta a contar o intervalo a partir do *Entendi*, então nunca acumula: quem passou a noite fora vê um aviso só ao voltar. Vários na mesma hora aparecem um por vez.
+- O navegador consulta ao abrir a página, a cada 20 s e ao voltar para a aba. Com o Mais System em segundo plano, o título da aba mostra ⏰ e a mensagem. Com o sistema fechado, o aviso aparece ao entrar.
+- Só com a demanda **aberta** e fora da lixeira. Encerrada, os lembretes param; se for **reaberta**, os que estavam ativos voltam. Quem perde o acesso à demanda deixa de receber.
+- Não fica no histórico, não gera notificação nem e-mail e não vai para a Voalle.
 
 Os modais abrem no meio da tela, fecham com *Cancelar*, Esc ou clique fora, e mantêm o que foi digitado enquanto a página não recarrega.
 
@@ -1056,6 +1065,7 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 | `saude_medicoes` | Uma medição do servidor por dia (tela *Servidor*, previsão) | `dia`, `disco_total`, `disco_livre`, `banco_bytes`, `anexos_bytes`, `mem_total`, `mem_livre`, `medido_em` |
 | `alertas_servidor` | Alertas do servidor enviados aos administradores (controle das 24 h) | `tipo` (`servidor_disco`/`servidor_previsao`/`servidor_memoria`), `nivel` (`atencao`/`critico`), `titulo`, `texto`, `criado_em` |
 | `avisos_prazo` | Avisos de prazo já enviados (um por demanda, tipo e prazo) | `demanda_id`, `tipo` (`prazo_proximo`/`prazo_hoje`/`prazo_vencido`), `prazo`, `avisado_em` |
+| `demanda_lembretes` | Lembretes pessoais de uma demanda (seção 3.6) | `demanda_id`, `usuario_id`, `mensagem`, `intervalo`, `unidade` (`minutos`/`horas`/`dias`), `repetir`, `ativo`, `proximo_em` (quando aparece), `visto_em` |
 | `org_listas` | Listas da Organização pessoal (privadas) | `usuario_id`, `titulo`, `cor`, `posicao`, `arquivada_em` |
 | `org_cartoes` | Cartões da Organização pessoal | `usuario_id`, `lista_id`, `titulo`, `descricao`, `cor`, `posicao`, `concluido`, `inicio`, `prazo`, `arquivado_em` |
 | `org_etiquetas` / `org_cartao_etiquetas` | Etiquetas do quadro (nome opcional + cor) e as marcadas em cada cartão | `usuario_id`, `nome`, `cor` / `cartao_id`, `etiqueta_id` |
@@ -1383,6 +1393,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | GET | `/demandas/:id` | dono/equipe destino/*Ver todas as demandas*/supervisor | Detalhe (eventos internos só para a equipe, os supervisores dela e quem tem *Ver e registrar apontamentos internos*) |
 | POST | `/demandas/:id/comentarios` | dono/equipe/*Ver todas as demandas*/supervisor | Comentário (multipart: `imagens` + `legenda_N`). De quem acompanha, avisa o solicitante e a equipe |
 | POST | `/demandas/:id/apontamentos` | equipe destino ou *Ver e registrar apontamentos internos* | Apontamento interno |
+| POST | `/demandas/:id/lembretes` · `/lembretes/:lembrete/alternar` · `/lembretes/:lembrete/excluir` | equipe destino ou quem acompanha (só os próprios) | Cria (`mensagem`, `intervalo`, `unidade`, `repetir=on`; só com a demanda aberta) / desativa ou ativa / exclui um lembrete |
 | POST | `/demandas/:id/triagem` | equipe destino | Triagem |
 | POST | `/demandas/:id/assumir` | equipe destino | Assumir |
 | POST | `/demandas/:id/andamento` | equipe destino | Novo andamento (`integrar_voalle=1` ao concluir uma demanda sem protocolo: integra à Voalle antes de encerrar). Com `status_id=transferencia`, é a transferência (linha abaixo) |
@@ -1438,6 +1449,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | POST | `/admin/usuarios/:id/excluir` | função *Usuários* (não a própria conta) | Move o usuário para a lixeira de usuários |
 | GET | `/notificacoes` (`?filtro=nao-lidas`) | logado | Central de notificações |
 | GET | `/notificacoes/contagem` | logado | Nº de não lidas (JSON, usado pelo sino). Com `?desde=<id>`, também `novas` (não lidas depois dessa id, viram aviso na tela) e `ultima` (maior id) |
+| GET | `/avisos` · POST `/avisos/:chave/visto` · `/avisos/:chave/desativar` | logado (só os próprios) | JSON: avisos de tela na hora de aparecer (`lembrete-<id>`) / confirma / desativa. CSRF no cabeçalho `x-csrf-token` |
 | GET | `/notificacoes/menu` | logado | Só o menu do sino (HTML), para trocar sem recarregar a página (`?voltar=` = página aberta) |
 | POST | `/notificacoes/:id/ir` | logado (dono) | Marca como lida e abre a demanda |
 | POST | `/notificacoes/:id/lida` · `/notificacoes/:id/excluir` | logado (dono) | Alterna lida / exclui |
@@ -1585,6 +1597,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 28/12/2026 | 1.65.0 | **Lembretes nas demandas.** Botão **Lembretes** nos cartões *Ações* e *Acompanhamento*: a pessoa escreve a mensagem e escolhe o tempo (minutos, horas ou dias), repetindo ou só uma vez. Na hora, um **modal no meio da tela** aparece em qualquer página, com *Entendi*, *Abrir a demanda* e *Desativar lembrete*. Só vale com a demanda aberta, é pessoal, e dá para desativar, ativar de novo e excluir. Tabela nova `demanda_lembretes`; rotas `/avisos`. |
 | 28/12/2026 | 1.64.0 | **Filtros novos em Demandas da equipe.** No modal *Filtros*: status **Entregues em atraso** (concluídas depois do prazo, pelo dia de São Paulo) e **A vencer nos próximos 7 dias**; **Tipo de solicitação**, **Categoria** (depende do tipo), **Solicitante** e **Ordenar por** (prazo mais próximo do vencimento, recentes, antigas ou prioridade). Todos se combinam entre si e com Equipe, Responsável e a busca, aplicam na hora e viram etiquetas com X. |
 | 28/12/2026 | 1.63.2 | **Correções.** (1) **Avisos de notificação duplicados:** ao voltar para a aba, a consulta do sino rodava duas vezes ao mesmo tempo (a de "voltou para a aba" e a de 15 s), com o mesmo ponto de partida, e cada uma mostrava o mesmo lote (ex.: *Prazo de #328 vence hoje* duas vezes). Agora é uma consulta por vez e cada notificação só vira aviso uma vez ([public/js/app.js](public/js/app.js)). (2) **Organização pessoal:** ao abrir um cartão, fechar e abrir outro, a descrição do primeiro aparecia no segundo (e o Salvar gravaria o texto errado): o texto em edição só é mantido ao redesenhar o mesmo cartão e o modal é esvaziado ao fechar. **Salvar** a descrição agora avisa *Descrição salva.* e fecha o cartão. |
 | 18/12/2026 | 1.63.1 | **Itens por página:** *Demandas da equipe* e *Meus chamados* passam a oferecer **5, 10, 20, 25, 50 e 100** por página (antes 30, 50 e 100); o padrão passou a ser o menor, **5**, e quem tinha guardado 30 volta ao padrão (`POR_PAGINA` em [src/services/preferencias.js](src/services/preferencias.js)). **Correção:** trocar a quantidade não atualizava a lista (o seletor fica dentro da lista, e a troca sem recarregar pulava a parte com o campo em uso); agora a lista é trocada na hora e o foco volta ao seletor ([public/js/app.js](public/js/app.js)). |

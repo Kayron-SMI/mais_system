@@ -1,0 +1,41 @@
+<%# Lembretes da demanda (só os da própria pessoa): criar, desativar/ativar e excluir. Usa: demanda, lembretes, unidadesLembrete %>
+<dialog class="dialogo" id="dlg-lembretes" aria-labelledby="dlg-lembretes-titulo">
+  <button type="button" class="icone-botao escuro dialogo-fechar" data-fechar-dialogo title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
+  <div class="dialogo-corpo">
+    <h2 id="dlg-lembretes-titulo"><span class="material-symbols-outlined">alarm</span>Lembretes da demanda</h2>
+    <form method="post" action="/demandas/<%= demanda.id %>/lembretes">
+      <%- include('csrf') %>
+      <label>Mensagem <textarea name="mensagem" rows="2" maxlength="300" required placeholder="Ex.: Checar a situação desta demanda com a Apple"></textarea></label>
+      <div class="linha">
+        <label>Avisar daqui a <input type="number" name="intervalo" min="1" max="1440" value="30" inputmode="numeric" required></label>
+        <label>Tempo em
+          <select name="unidade"><% Object.keys(unidadesLembrete).forEach(function (u) { %><option value="<%= u %>"><%= u %></option><% }) %></select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" name="repetir" checked> Repetir nesse intervalo, enquanto a demanda estiver aberta</label>
+      <p class="dica">Só você vê. Aparece no meio da tela, em qualquer página do Mais System.</p>
+      <div class="dialogo-acoes"><button class="botao"><span class="material-symbols-outlined">add_alarm</span>Criar lembrete</button></div>
+    </form>
+    <% if (lembretes.length) { %>
+    <h3 class="lembretes-titulo">Seus lembretes nesta demanda</h3>
+    <ul class="lembretes-lista">
+      <% lembretes.forEach(function (l) { %>
+      <li class="<%= l.ativo ? '' : 'inativo' %>">
+        <div class="lembrete-texto">
+          <strong><%= l.mensagem %></strong>
+          <small><%= l.tempo %> · <%= l.ativo ? 'próximo em ' + fmtDataHora(l.proximo_em) : 'desativado' %></small>
+        </div>
+        <form method="post" action="/demandas/<%= demanda.id %>/lembretes/<%= l.id %>/alternar">
+          <%- include('csrf') %>
+          <button class="icone-botao escuro" title="<%= l.ativo ? 'Desativar' : 'Ativar de novo' %>" aria-label="<%= (l.ativo ? 'Desativar' : 'Ativar de novo') + ' o lembrete: ' + l.mensagem %>"><span class="material-symbols-outlined"><%= l.ativo ? 'alarm_off' : 'alarm_on' %></span></button>
+        </form>
+        <form method="post" action="/demandas/<%= demanda.id %>/lembretes/<%= l.id %>/excluir">
+          <%- include('csrf') %>
+          <button class="icone-botao escuro" title="Excluir" aria-label="Excluir o lembrete: <%= l.mensagem %>"><span class="material-symbols-outlined">delete</span></button>
+        </form>
+      </li>
+      <% }) %>
+    </ul>
+    <% } %>
+  </div>
+</dialog>

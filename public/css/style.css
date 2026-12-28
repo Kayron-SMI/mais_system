@@ -1508,3 +1508,18 @@ dialog.dialogo.seletor { width: min(880px, calc(100vw - 32px)); overflow-x: hidd
   .paginacao-lista { justify-content: center; }
   .paginacao-botoes .icone-botao { width: 44px; height: 44px; }
 }
+
+/* ---------- Avisos de tela (modal de lembretes) e lembretes da demanda ---------- */
+.dialogo-aviso .aviso-mensagem { font-size: 1.25rem; line-height: 1.4; font-weight: 500; overflow-wrap: anywhere; outline: none; white-space: pre-line; }
+.dialogo-aviso .aviso-detalhe { color: var(--suave); overflow-wrap: anywhere; }
+.dialogo-aviso .contagem { margin: var(--s-3) 0 0; }
+.dialogo-aviso.salvando .dialogo-acoes { opacity: .6; pointer-events: none; }
+.lembretes-titulo { margin: var(--s-5) 0 var(--s-2); padding-top: var(--s-4); border-top: 1px solid var(--divisor); font-size: .95rem; }
+.lembretes-lista { list-style: none; margin: 0; padding: 0; }
+.lembretes-lista li { display: flex; align-items: center; gap: var(--s-1); padding: var(--s-2) 0; border-bottom: 1px solid var(--divisor); }
+.lembretes-lista li:last-child { border-bottom: 0; }
+.lembretes-lista form { margin: 0; }
+.lembrete-texto { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lembrete-texto strong { display: block; font-weight: 500; }
+.lembrete-texto small { color: var(--suave); }
+.lembretes-lista .inativo strong { color: var(--suave); }

@@ -602,3 +602,23 @@ CREATE TABLE IF NOT EXISTS formulario_pesquisas (
   resultado     JSONB NOT NULL, -- fotografia do resultado (notas, tópicos e perguntas de nota), ver fotografar() em src/services/formularios.js
   PRIMARY KEY (formulario_id, numero)
 );
+
+
+-- v1.65.0: lembretes de uma demanda (pessoais: só quem criou vê). Aparecem num modal, no meio da tela, enquanto a
+-- demanda está aberta. proximo_em = quando aparece de novo; ao confirmar, o que repete conta o intervalo de novo e o
+-- "só uma vez" é desativado.
+CREATE TABLE IF NOT EXISTS demanda_lembretes (
+  id         SERIAL PRIMARY KEY,
+  demanda_id INTEGER NOT NULL REFERENCES demandas(id) ON DELETE CASCADE,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  mensagem   TEXT NOT NULL,
+  intervalo  INTEGER NOT NULL CHECK (intervalo > 0),
+  unidade    TEXT NOT NULL CHECK (unidade IN ('minutos', 'horas', 'dias')),
+  repetir    BOOLEAN NOT NULL DEFAULT TRUE,
+  ativo      BOOLEAN NOT NULL DEFAULT TRUE,
+  proximo_em TIMESTAMPTZ NOT NULL,
+  visto_em   TIMESTAMPTZ,
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS demanda_lembretes_vencidos ON demanda_lembretes (usuario_id, proximo_em) WHERE ativo;
+CREATE INDEX IF NOT EXISTS demanda_lembretes_demanda ON demanda_lembretes (demanda_id, usuario_id);

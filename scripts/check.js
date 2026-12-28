@@ -223,6 +223,12 @@ casos['painel-supervisor'] = { ...casos.painel, view: 'painel', equipes: [{ id: 
 casos['painel-excluidas-varias'] = { ...casos['painel-excluidas'], view: 'painel-excluidas', equipes: [{ id: 1, nome: 'Sistemas (T.I)' }, { id: 2, nome: 'Marketing' }], equipeFiltro: 2,
   lixeira: casos['painel-excluidas'].lixeira.map((x) => ({ ...x, equipe_nome: 'Marketing' })), excluidas: casos['painel-excluidas'].excluidas.map((x) => ({ ...x, equipe_nome: 'Marketing' })) };
 
+// Lembretes da demanda: equipe (com e sem lembretes) e quem acompanha
+const comLembretes = { lembra: true, unidadesLembrete: require('../src/services/lembretes').UNIDADES, lembretes: [{ id: 1, mensagem: 'Checar <b>com a Apple</b>', tempo: 'A cada 30 minutos', ativo: true, proximo_em: new Date() }, { id: 2, mensagem: 'Uma vez', tempo: 'Uma vez, 2 dias depois de criado', ativo: false, proximo_em: new Date() }] };
+casos['demanda-lembretes'] = { ...casos.demanda, view: 'demanda', ...comLembretes };
+casos['demanda-lembretes-vazio'] = { ...casos['demanda-lembretes'], lembretes: [] };
+casos['demanda-lembretes-acompanha'] = { ...casos['demanda-acompanha'], ...comLembretes };
+
 (async () => {
   let falhas = 0;
   for (const [view, dados] of Object.entries(casos)) {
