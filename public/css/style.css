@@ -1523,3 +1523,43 @@ dialog.dialogo.seletor { width: min(880px, calc(100vw - 32px)); overflow-x: hidd
 .lembrete-texto strong { display: block; font-weight: 500; }
 .lembrete-texto small { color: var(--suave); }
 .lembretes-lista .inativo strong { color: var(--suave); }
+
+/* ---------- Agenda ---------- */
+.agenda { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--s-4); align-items: start; }
+.agenda-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-3); }
+.agenda-topo h2 { margin: 0; }
+.agenda-nav { display: flex; align-items: center; gap: var(--s-1); }
+.agenda-semana, .agenda-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.agenda-semana span { padding: var(--s-1) var(--s-2); color: var(--suave); font-size: .78rem; font-weight: 500; }
+.agenda-grade { gap: 1px; background: var(--divisor); border: 1px solid var(--divisor); border-radius: var(--raio); overflow: hidden; }
+.agenda-dia { min-height: 104px; min-width: 0; padding: var(--s-1); background: var(--superficie); cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.agenda-dia:hover { background: linear-gradient(var(--hover), var(--hover)), var(--superficie); }
+.agenda-dia.fora { background: var(--superficie-2); }
+.agenda-dia.fora .agenda-num { color: var(--desabilitado); }
+.agenda-dia.escolhido { box-shadow: inset 0 0 0 2px var(--primaria); }
+.agenda-num { align-self: flex-start; min-width: 26px; height: 26px; line-height: 26px; padding: 0 var(--s-1); border-radius: 13px; text-align: center; color: var(--texto); font-size: .82rem; font-weight: 500; text-decoration: none; }
+.agenda-dia.hoje .agenda-num { background: var(--primaria); color: var(--texto-botao); }
+.agenda-ev { display: block; width: 100%; padding: 2px var(--s-1); border: 0; border-left: 3px solid var(--primaria); border-radius: 4px; background: var(--primaria-clara); color: var(--texto); font: inherit; font-size: .75rem; line-height: 1.4; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.agenda-ev .material-symbols-outlined { font-size: 14px; vertical-align: -3px; margin-right: 2px; }
+.agenda-ev.convite, .agenda-item.convite { border-left-color: var(--interno); background: var(--interno-fundo); }
+.agenda-ev.passou, .agenda-item.passou { color: var(--suave); }
+.agenda-mais { padding: 0 var(--s-1); color: var(--suave); font-size: .72rem; }
+.agenda-pontos { display: none; }
+.agenda-item { display: grid; gap: 2px; width: 100%; margin-bottom: var(--s-2); padding: var(--s-2) var(--s-3); border: 0; border-left: 3px solid var(--primaria); border-radius: 4px; background: var(--primaria-clara); color: var(--texto); font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.agenda-item small, .agenda-item span { color: var(--suave); font-size: .8rem; }
+.agenda-item strong { font-weight: 500; }
+.agenda-dados dd { overflow-wrap: anywhere; }
+.agenda-horas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); }
+.agenda-avisos { margin: 0 0 var(--s-3); padding: var(--s-3); border: 1px solid var(--divisor); border-radius: var(--raio); }
+.agenda-avisos-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--s-2); }
+.agenda-avisos label.check { margin: 0; }
+@media (max-width: 960px) { .agenda { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .agenda-horas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Celular: o dia mostra só a quantidade; os compromissos aparecem na lista abaixo ao tocar */
+  .agenda-dia { min-height: 52px; align-items: center; }
+  .agenda-num { align-self: center; }
+  .agenda-ev, .agenda-mais { display: none; }
+  .agenda-pontos { display: block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--primaria-clara); color: var(--primaria); font-size: .72rem; font-weight: 500; text-align: center; }
+  .agenda-semana span { padding: var(--s-1) 0; text-align: center; }
+}

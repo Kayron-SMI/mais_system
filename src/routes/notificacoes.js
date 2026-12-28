@@ -38,10 +38,12 @@ router.get('/menu', (req, res) => {
 // Botão "Ir para a demanda": marca como lida e abre a demanda
 router.post('/:id/ir', async (req, res) => {
   const { rows } = await db.query(
-    'UPDATE notificacoes SET lida = TRUE WHERE id = $1 AND usuario_id = $2 RETURNING demanda_id, tipo',
+    'UPDATE notificacoes SET lida = TRUE WHERE id = $1 AND usuario_id = $2 RETURNING demanda_id, tipo, link',
     [inteiro(req.params.id), req.usuario.id]
   );
   if (!rows[0]) return res.redirect('/notificacoes');
+  // Agenda e outras telas: endereço interno guardado na notificação
+  if (rows[0].link && /^\/(?![/\\])/.test(rows[0].link)) return res.redirect(rows[0].link);
   // Alertas do servidor não são de uma demanda: abrem a tela Servidor (função Servidor)
   if (!rows[0].demanda_id) return res.redirect(String(rows[0].tipo).startsWith('servidor_') && temFuncao(req.usuario, 'admin.servidor') ? '/admin/servidor' : '/notificacoes');
   res.redirect(`/demandas/${rows[0].demanda_id}`);

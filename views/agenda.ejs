@@ -1,0 +1,113 @@
+<%- include('partials/header') %>
+<%
+  const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const nomeMes = MESES[Number(grade.mes.slice(5)) - 1] + ' de ' + grade.mes.slice(0, 4);
+  const doDia = function (d) { return eventos.filter(function (e) { return e.inicio.slice(0, 10) <= d && e.ultimo.slice(0, 10) >= d; }); };
+  const NO_DIA = 3;
+  const dados = { dia: dia, hoje: dataHoje, eventos: eventos, proximos: proximos, aberto: aberto, avisos: avisos };
+  const fontePessoas = { colunas: ['Pessoa', 'Equipe'], itens: pessoas.map(function (p) { return { id: p.id, nome: p.nome, icone: 'person', valores: [p.equipe] }; }) };
+%>
+<div class="titulo-acao">
+  <h1><span class="material-symbols-outlined">calendar_month</span> <%= titulo %></h1>
+  <button type="button" class="botao" id="agenda-novo"><span class="material-symbols-outlined">add</span>Novo compromisso</button>
+</div>
+<% if (naoAchou) { %><p class="aviso alerta">Este compromisso não existe mais ou você não participa dele.</p><% } %>
+
+<div class="agenda" id="agenda">
+  <section class="cartao agenda-mes" aria-labelledby="agenda-mes-nome">
+    <div class="agenda-topo">
+      <h2 id="agenda-mes-nome"><%= nomeMes %></h2>
+      <nav class="agenda-nav" aria-label="Trocar de mês">
+        <a class="icone-botao escuro" href="/agenda?dia=<%= grade.anterior %>" title="Mês anterior" aria-label="Mês anterior"><span class="material-symbols-outlined">chevron_left</span></a>
+        <a class="botao secundario pequeno" href="/agenda">Hoje</a>
+        <a class="icone-botao escuro" href="/agenda?dia=<%= grade.proximo %>" title="Próximo mês" aria-label="Próximo mês"><span class="material-symbols-outlined">chevron_right</span></a>
+      </nav>
+    </div>
+    <div class="agenda-semana" aria-hidden="true"><% ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].forEach(function (s) { %><span><%= s %></span><% }) %></div>
+    <div class="agenda-grade">
+      <% grade.dias.forEach(function (d) { const lista = doDia(d); %>
+      <div class="agenda-dia <%= d.slice(0, 7) !== grade.mes ? 'fora' : '' %> <%= d === dataHoje ? 'hoje' : '' %> <%= d === dia ? 'escolhido' : '' %>" data-dia="<%= d %>">
+        <a class="agenda-num" href="/agenda?dia=<%= d %>" <%- d === dia ? 'aria-current="date"' : '' %> aria-label="<%= fmtData(d) %><%= d === dataHoje ? ' (hoje)' : '' %>: <%= lista.length %> compromisso(s)"><%= Number(d.slice(8)) %></a>
+        <% lista.slice(0, NO_DIA).forEach(function (e) { %>
+          <button type="button" class="agenda-ev <%= e.meu ? '' : 'convite' %> <%= e.passou ? 'passou' : '' %>" data-evento="<%= e.id %>" title="<%= e.titulo + ' · ' + e.quando + (e.meu ? '' : ' · convite de ' + e.dono_nome) %>"><% if (!e.meu) { %><span class="material-symbols-outlined" aria-hidden="true">group</span><% } %><% if (!e.dia_inteiro && e.inicio.slice(0, 10) === d) { %><b><%= e.inicio.slice(11) %></b> <% } %><%= e.titulo %></button>
+        <% }) %>
+        <% if (lista.length > NO_DIA) { %><span class="agenda-mais">+<%= lista.length - NO_DIA %> mais</span><% } %>
+        <% if (lista.length) { %><span class="agenda-pontos" aria-hidden="true"><%= lista.length %></span><% } %>
+      </div>
+      <% }) %>
+    </div>
+  </section>
+
+  <aside>
+    <section class="cartao" aria-live="polite">
+      <h2 id="agenda-dia-nome"></h2>
+      <div id="agenda-dia-lista"><noscript><p class="vazio">Ative o JavaScript do navegador para usar a agenda.</p></noscript></div>
+    </section>
+    <section class="cartao">
+      <h2>Próximos</h2>
+      <div id="agenda-proximos"></div>
+    </section>
+  </aside>
+</div>
+
+<%# Detalhe do compromisso (preenchido por public/js/agenda.js) %>
+<dialog class="dialogo" id="dlg-agenda-ver" aria-labelledby="agenda-ver-titulo">
+  <button type="button" class="icone-botao escuro dialogo-fechar" data-fechar-agenda title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
+  <div class="dialogo-corpo">
+    <h2 id="agenda-ver-titulo"><span class="material-symbols-outlined">event</span><span data-ver="titulo"></span></h2>
+    <dl class="dados agenda-dados">
+      <dt>Quando</dt><dd data-ver="quando"></dd>
+      <dt>Local</dt><dd data-ver="local"></dd>
+      <dt>Descrição</dt><dd data-ver="descricao" class="texto-livre"></dd>
+      <dt>Criado por</dt><dd data-ver="dono"></dd>
+      <dt>Convidados</dt><dd data-ver="convidados"></dd>
+      <dt>Avisos</dt><dd data-ver="avisos"></dd>
+    </dl>
+    <div class="dialogo-acoes">
+      <button type="button" class="botao" data-agenda-editar><span class="material-symbols-outlined">edit</span>Editar</button>
+      <form method="post" data-agenda-excluir data-confirmar="Excluir este compromisso? Ele sai da sua agenda e da agenda dos convidados, que são avisados.">
+        <%- include('partials/csrf') %>
+        <button class="botao secundario"><span class="material-symbols-outlined">delete</span>Excluir</button>
+      </form>
+      <form method="post" data-agenda-sair data-confirmar="Sair deste compromisso? Ele some da sua agenda, e quem convidou é avisado.">
+        <%- include('partials/csrf') %>
+        <button class="botao secundario"><span class="material-symbols-outlined">logout</span>Sair do compromisso</button>
+      </form>
+    </div>
+  </div>
+</dialog>
+
+<%# Novo / editar %>
+<dialog class="dialogo dialogo-largo" id="dlg-agenda-form" aria-labelledby="agenda-form-titulo">
+  <form method="post" action="/agenda" class="dialogo-corpo" id="form-agenda">
+    <%- include('partials/csrf') %>
+    <h2 id="agenda-form-titulo"><span class="material-symbols-outlined">edit_calendar</span><span data-form-titulo>Novo compromisso</span></h2>
+    <label>Título <input name="titulo" maxlength="<%= limites.titulo %>" required placeholder="Ex.: Reunião com o fornecedor"></label>
+    <label class="check"><input type="checkbox" name="dia_inteiro"> Dia inteiro</label>
+    <div class="agenda-horas">
+      <label>Início <input type="date" name="data_inicio" required></label>
+      <label data-hora>Hora <input type="time" name="hora_inicio" required></label>
+      <label>Fim <input type="date" name="data_fim" required></label>
+      <label data-hora>Hora <input type="time" name="hora_fim" required></label>
+    </div>
+    <label>Local <small>(opcional)</small> <input name="local" maxlength="<%= limites.local %>" placeholder="Sala, endereço ou link da reunião"></label>
+    <fieldset class="agenda-avisos">
+      <legend>Avisar <small>(marque quantos quiser)</small></legend>
+      <div class="agenda-avisos-lista">
+        <% avisos.forEach(function (a) { %><label class="check"><input type="checkbox" name="avisos" value="<%= a[0] %>"> <%= a[1] %></label><% }) %>
+      </div>
+    </fieldset>
+    <%- include('partials/campo-seletor', { nome: 'convidados', rotulo: 'Convidados', fonte: 'fonte-pessoas', itens: [], selecionados: [], multiplo: true, titulo: 'Convidar pessoas', vazio: 'Só você', dica: 'Veem o compromisso na agenda deles e recebem os mesmos avisos.' }) %>
+    <label>Descrição <small>(opcional)</small> <textarea name="descricao" rows="3" maxlength="<%= limites.descricao %>"></textarea></label>
+    <div class="dialogo-acoes">
+      <button class="botao"><span class="material-symbols-outlined">save</span>Salvar</button>
+      <button type="button" class="botao-texto" data-fechar-agenda>Cancelar</button>
+    </div>
+  </form>
+</dialog>
+
+<script type="application/json" id="fonte-pessoas"><%- JSON.stringify(fontePessoas).replace(/</g, '\\u003c') %></script>
+<script type="application/json" id="agenda-dados"><%- JSON.stringify(dados).replace(/</g, '\\u003c') %></script>
+<script src="/js/seletor.js"></script>
+<script src="/js/agenda.js"></script>
+<%- include('partials/footer') %>

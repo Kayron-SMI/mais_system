@@ -229,6 +229,13 @@ casos['demanda-lembretes'] = { ...casos.demanda, view: 'demanda', ...comLembrete
 casos['demanda-lembretes-vazio'] = { ...casos['demanda-lembretes'], lembretes: [] };
 casos['demanda-lembretes-acompanha'] = { ...casos['demanda-acompanha'], ...comLembretes };
 
+// Agenda: próprio, convite, dia inteiro de vários dias, muitos no mesmo dia, e a tela vazia
+const compromisso = { id: 1, dono_id: 1, dono_nome: 'Admin', meu: true, titulo: 'Reunião </script><b>x', descricao: 'Pauta', local: 'Sala 2', inicio: '2026-12-28T14:00', fim: '2026-12-28T15:00', ultimo: '2026-12-28T14:59', quando: '28/12/2026, 14:00 às 15:00', dia_inteiro: false, passou: false, convidados: [{ id: 2, nome: 'Bruna' }], avisos: [15, 1440] };
+const agendaSrv = require('../src/services/agenda');
+casos.agenda = { titulo: 'Agenda', dia: '2026-12-28', dataHoje: '2026-12-28', grade: agendaSrv.grade('2026-12-28'), pessoas: [{ id: 2, nome: 'Bruna', equipe: null }], avisos: agendaSrv.AVISOS, limites: agendaSrv.LIMITES, naoAchou: false, aberto: compromisso, proximos: [compromisso],
+  eventos: [{ ...compromisso, id: 2, dia_inteiro: true, inicio: '2026-12-27T00:00', fim: '2026-12-30T00:00', ultimo: '2026-12-29T23:59', titulo: 'Férias' }, compromisso, { ...compromisso, id: 3, meu: false, dono_nome: 'Bruna' }, { ...compromisso, id: 4 }, { ...compromisso, id: 5, passou: true }] };
+casos['agenda-vazia'] = { ...casos.agenda, view: 'agenda', eventos: [], proximos: [], aberto: null, naoAchou: true, pessoas: [] };
+
 (async () => {
   let falhas = 0;
   for (const [view, dados] of Object.entries(casos)) {

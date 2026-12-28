@@ -622,3 +622,47 @@ CREATE TABLE IF NOT EXISTS demanda_lembretes (
 );
 CREATE INDEX IF NOT EXISTS demanda_lembretes_vencidos ON demanda_lembretes (usuario_id, proximo_em) WHERE ativo;
 CREATE INDEX IF NOT EXISTS demanda_lembretes_demanda ON demanda_lembretes (demanda_id, usuario_id);
+
+
+-- v1.66.0: Agenda. Cada compromisso é do dono e dos convidados (só eles veem). fim é exclusivo; dia inteiro vai de 00:00
+-- a 00:00 (São Paulo). agenda_avisos = com quantos minutos de antecedência avisar (vários). agenda_vistos = avisos que
+-- cada pessoa já confirmou, por horário de início: se o compromisso mudar de horário, avisa de novo.
+CREATE TABLE IF NOT EXISTS agenda_eventos (
+  id            SERIAL PRIMARY KEY,
+  dono_id       INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  titulo        TEXT NOT NULL,
+  descricao     TEXT,
+  local         TEXT,
+  inicio        TIMESTAMPTZ NOT NULL,
+  fim           TIMESTAMPTZ NOT NULL,
+  dia_inteiro   BOOLEAN NOT NULL DEFAULT FALSE,
+  criado_em     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (fim > inicio)
+);
+CREATE INDEX IF NOT EXISTS agenda_eventos_dono ON agenda_eventos (dono_id, inicio);
+CREATE TABLE IF NOT EXISTS agenda_convidados (
+  evento_id  INTEGER NOT NULL REFERENCES agenda_eventos(id) ON DELETE CASCADE,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  PRIMARY KEY (evento_id, usuario_id)
+);
+CREATE INDEX IF NOT EXISTS agenda_convidados_usuario ON agenda_convidados (usuario_id);
+CREATE TABLE IF NOT EXISTS agenda_avisos (
+  evento_id INTEGER NOT NULL REFERENCES agenda_eventos(id) ON DELETE CASCADE,
+  minutos   INTEGER NOT NULL CHECK (minutos >= 0),
+  PRIMARY KEY (evento_id, minutos)
+);
+CREATE TABLE IF NOT EXISTS agenda_vistos (
+  evento_id  INTEGER NOT NULL REFERENCES agenda_eventos(id) ON DELETE CASCADE,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  minutos    INTEGER NOT NULL,
+  inicio     TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (evento_id, usuario_id, minutos, inicio)
+);
+-- Notificações que não são de uma demanda e abrem outra tela (endereço interno, ex.: /agenda?evento=5)
+ALTER TABLE notificacoes ADD COLUMN IF NOT EXISTS link TEXT;
+-- A função Agenda entra uma única vez nos perfis que já têm Organização pessoal (depois, vale o que estiver no perfil)
+UPDATE perfis_acesso SET funcoes = array_append(funcoes, 'agenda')
+ WHERE ('organizacao' = ANY (funcoes) OR chave IN ('solicitante', 'atendente', 'admin')) AND NOT 'agenda' = ANY (funcoes)
+   AND NOT EXISTS (SELECT 1 FROM configuracoes WHERE chave = 'migracao_agenda');
+INSERT INTO configuracoes (chave, valor) VALUES ('migracao_agenda', 'feita') ON CONFLICT (chave) DO NOTHING;

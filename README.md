@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **28/12/2026** · Versão **1.65.0**
+> Última atualização: **28/12/2026** · Versão **1.66.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -110,6 +110,7 @@ O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um c
 | Acompanhamento | **Transferir demandas** | Nas demandas que a pessoa **acompanha**, a opção **Transferência** do andamento: o cartão *Acompanhamento* mostra o botão **Transferir demanda**, que envia a demanda para outra equipe que recebe chamados e/ou para uma pessoa que atende nela (seção 4.4.1). Os outros andamentos continuam só com a equipe. |
 | Acompanhamento | **Dashboards de todas as equipes** | Na tela **Dashboards** (`/painel/dashboards`, item do menu, sem submenu): os mesmos dashboards da equipe (seção 3.4), mas com as demandas de **todas as equipes** e o filtro **Equipe**. Precisa de *Ver todas as demandas*. |
 | Ferramentas | **Organização pessoal** | Quadro pessoal privado (seção 3.5). |
+| Ferramentas | **Agenda** | Compromissos com avisos e convidados (seção 3.11). Só quem tem a função pode ser convidado. |
 | Ferramentas | **Formulários** | Seção 3.10. |
 | Administração | **Usuários** | Cadastro de usuários de **todas** as equipes, senhas, perfil de cada um e lixeira de usuários. |
 | Administração | **Perfis de acesso** | Criar perfis e escolher as funções de cada um. |
@@ -122,8 +123,8 @@ O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um c
 
 | Perfil | Funções |
 |---|---|
-| **Solicitante** | Abrir chamados e Organização pessoal |
-| **Atendente** | Abrir chamados, Atender demandas, Dashboards e Organização pessoal |
+| **Solicitante** | Abrir chamados, Organização pessoal e Agenda |
+| **Atendente** | Abrir chamados, Atender demandas, Dashboards, Organização pessoal e Agenda |
 | **Administrador** | Todas |
 
 - **Nenhum perfil atende demandas de outra equipe**, nem com todas as funções: o atendimento é sempre das equipes do usuário. Só *Ver todas as demandas* e os supervisores **veem** demandas de outras equipes.
@@ -151,6 +152,7 @@ O que cada pessoa pode fazer vem do **perfil de acesso** dela. Um perfil é um c
 | **Dashboards** | `/painel/dashboards` | Função *Dashboards* (com equipe), supervisor de alguma equipe ou função *Dashboards de todas as equipes* | Métricas de entrega das equipes da pessoa (as em que atende, com a função *Dashboards*, e as que supervisiona; com *Dashboards de todas as equipes*, de todas), com o filtro **Equipe** (com mais de uma), período, status, situação de entrega e atendente, e gráficos de tendência (seção 3.4). |
 | **Detalhe da demanda** | `/demandas/:id` | Dono e equipe destino | Equipe, descrição, dados, histórico completo (com as imagens) e comentários com imagens. Para a equipe também mostra o cartão **Ações** (Assumir, Novo andamento, com a opção *Transferência*, ou Reabrir, Triagem, Apontamento e Voalle) e o menu **⋯** no cartão *Dados*. No computador, a tela inteira cabe sem rolar a página. Detalhes na seção 3.6. |
 | **Organização pessoal** | `/organizacao` | Função *Organização pessoal* | Quadro **privado** estilo Trello: listas e cartões livres, arrastar entre listas, cores, etiquetas, datas, checklist, membros, comentários e itens arquivados (seção 3.5). |
+| **Agenda** | `/agenda` | Função *Agenda* | Calendário do mês com os compromissos da pessoa e os em que foi convidada, avisos na tela e convidados (seção 3.11). |
 | **Notificações** | `/notificacoes` (e o sino no topo) | Todos | Lista de notificações com **Ir para a demanda**, marcar como lida, excluir, *Marcar todas como lidas*, *Excluir lidas* e *Excluir todas* (seção 5.3). |
 | **Demandas da equipe > Excluídas** | `/painel/excluidas` | Função *Atender demandas* | Lixeira e excluídas definitivamente das equipes em que a pessoa atende (com mais de uma: filtro e coluna **Equipe**). Todos da equipe consultam; quem tem a função *Excluir demandas* restaura, exclui definitivamente e remove registros (seção 4.6). |
 | **Formulários** | `/formularios` | Função *Formulários* | Formulários estilo Google Formulários: editor com arrastar, link público, respostas, resumo, evolução das pesquisas e configurações (seção 3.10). |
@@ -171,6 +173,7 @@ Todas as telas (de todos os perfis) têm um **menu lateral** à esquerda e uma b
 | **Demandas da equipe** | Função *Atender demandas* (com equipe), supervisor de alguma equipe ou função *Ver todas as demandas* | Lista, **Kanban**, Excluídas (quem não atende vê só a lista, sem submenu). A dica mostra a equipe (ou *N equipes*; com *Ver todas as demandas*, *Todas as equipes*). Não há menus *Supervisão* nem *Todas as demandas*: tudo fica em *Demandas da equipe* e *Dashboards*, com o filtro **Equipe** dentro da tela |
 | **Dashboards** | Função *Dashboards*, supervisor de alguma equipe ou *Dashboards de todas as equipes* | – (fica logo abaixo de *Demandas da equipe*; agrupamento, período, status, situação de entrega e atendente são filtros dentro da tela) |
 | **Organização pessoal** | Função *Organização pessoal* | – (fica abaixo de *Demandas da equipe* e *Dashboards*; quem não tem esses itens vê logo abaixo de *Meus chamados*) |
+| **Agenda** | Função *Agenda* | – (fica abaixo de *Organização pessoal*) |
 | **Formulários** | Função *Formulários* | – (as abas Perguntas, Respostas, Resumo, Evolução e Configurações ficam dentro de cada formulário) |
 | **Administração** | Quem tem alguma função de Administração (só as áreas liberadas aparecem) | **Usuários** (com um 2º nível, que abre ao lado ao passar o mouse: *Usuários*, **Cadastros pendentes** e *Lixeira de usuários*; com pedidos aguardando, o número aparece em *Administração*, em *Usuários* e em *Cadastros pendentes*), **Perfis de acesso**, Equipes, Categorias, Tipos de andamento, **Servidor** (saúde e alertas; seção 3.7), **Backup** (seção 3.8) e **Manutenção** (seção 3.9) |
 | Notificações (com o nº de não lidas) | Todos | – |
@@ -462,6 +465,18 @@ Cada formulário tem cinco **abas** (partes do mesmo formulário, como no Google
 
 ---
 
+### 3.11 Agenda (função Agenda)
+Endereço: `/agenda`. Cada pessoa vê **os próprios compromissos e os em que foi convidada**; ninguém mais vê, nem o administrador. Não tem ligação com as demandas nem com a Voalle. Código: [src/services/agenda.js](src/services/agenda.js), [src/routes/agenda.js](src/routes/agenda.js), [views/agenda.ejs](views/agenda.ejs) e [public/js/agenda.js](public/js/agenda.js).
+
+- **Calendário do mês** (setas e *Hoje* para trocar): cada dia mostra até 3 compromissos e quantos há a mais. Clicar num dia lista todos ao lado; **Próximos** mostra os 5 seguintes. Convites têm outra cor e o ícone de grupo. No celular, o dia mostra só a quantidade, e a lista fica embaixo.
+- **Novo compromisso:** título, data e hora de início e fim (ou **dia inteiro**, de um ou mais dias), local, descrição, avisos e convidados. Ao mudar o início, o fim acompanha com a mesma duração. O fim precisa ser depois do início (até 1 ano de duração).
+- **Avisos:** marque quantos quiser: na hora, 5, 15 ou 30 minutos, 1 ou 2 horas, 1 ou 2 dias e 1 semana antes. Na hora do aviso, abre o mesmo **modal no meio da tela** dos lembretes (seção 3.6), em qualquer página, com *Entendi* e *Abrir na agenda*. **Quem estava fora vê assim que entra**, enquanto o compromisso não terminou; vários avisos vencidos do mesmo compromisso viram um só. Se o horário mudar, os avisos valem de novo. Em dia inteiro, a antecedência conta a partir da meia-noite.
+- **Convidados:** pessoas ativas com a função *Agenda*. Veem o compromisso na agenda delas, recebem os mesmos avisos e podem **Sair do compromisso**. Só quem criou edita e exclui.
+- **Sino:** convite, mudança de horário ou local, retirada, cancelamento e saída de um convidado (para quem criou). Compromisso que já passou é excluído sem avisar. Não envia e-mail.
+- Ainda não há compromissos que se repetem (toda semana, todo mês).
+
+---
+
 ## 4. Ciclo de vida de uma demanda
 
 ### 4.1 Abertura
@@ -669,6 +684,7 @@ Quem recebe (o **autor da ação nunca é notificado**, e eventos internos só c
 | Envio à Voalle | "Demanda #N registrada na Voalle (protocolo X)" | Solicitante e responsável |
 | Falha na Voalle | "Falha na integração com a Voalle em #N" | Responsável (ou a equipe) |
 | Alerta do servidor (disco, previsão, memória) | "Disco do servidor em 82%", "... CRÍTICO ...", "... chega a 90% em cerca de N dias", "Memória do servidor em 93%" (seção 3.7); o botão **Abrir** leva à tela *Servidor* | Administradores ativos (sino + e-mail) |
+| Agenda (convite, mudança, retirada, cancelamento, saída) | "Fulano convidou você: título", "Compromisso alterado: título"... O botão **Abrir** leva ao compromisso (seção 3.11) | Convidados; na saída, quem criou |
 | Prazo perto do vencimento, hoje ou vencido | "Prazo de #N vence amanhã / vence hoje / venceu em..." (seção 4.7) | Responsável (ou a equipe) |
 
 O texto da notificação traz o início da mensagem e quantas imagens foram anexadas. As notificações são geradas automaticamente por `registrarEvento()`, na mesma transação do evento; os avisos de prazo são gerados pela verificação periódica (seção 4.7).
@@ -1011,6 +1027,8 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │   │   ├── voalle.js          # Envio à Voalle (pela triagem) e consulta de status
 │   │   ├── notificacoes.js    # Central de notificações
 │   │   ├── organizacao.js     # Organização pessoal (quadro privado estilo Trello)
+│   │   ├── agenda.js          # Agenda: calendário, compromissos e convidados
+│   │   ├── avisos.js          # Avisos de tela (modal): consulta e confirmação
 │   │   ├── formularios.js     # Formulários: lista, editor, respostas, resumo, configurações
 │   │   ├── formulario-publico.js # Link público /f/<código>: responder (anônimo ou com login)
 │   │   ├── anexos.js          # Entrega das imagens (com checagem de acesso)
@@ -1029,6 +1047,9 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 │       ├── dashboards.js      # Métricas dos dashboards
 │       ├── graficos.js        # Gráficos em SVG (linhas e colunas)
 │       ├── organizacao.js     # Listas, cartões, etiquetas, checklist e comentários (sempre do próprio usuário)
+│       ├── avisos.js          # Avisos de tela: junta as fontes (lembretes e agenda)
+│       ├── lembretes.js       # Lembretes pessoais das demandas
+│       ├── agenda.js          # Compromissos, convidados e avisos da Agenda
 │       ├── formularios.js     # Tipos de pergunta, validação das respostas, acesso (dono/compartilhado), resumo e pesquisas (concluir/reabrir/evolução)
 │       ├── perfis.js          # Perfis de acesso: lista, leitura e a regra "sempre sobra um administrador"
 │       ├── voalle.js          # Chamadas à API da Voalle
@@ -1066,6 +1087,8 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 | `alertas_servidor` | Alertas do servidor enviados aos administradores (controle das 24 h) | `tipo` (`servidor_disco`/`servidor_previsao`/`servidor_memoria`), `nivel` (`atencao`/`critico`), `titulo`, `texto`, `criado_em` |
 | `avisos_prazo` | Avisos de prazo já enviados (um por demanda, tipo e prazo) | `demanda_id`, `tipo` (`prazo_proximo`/`prazo_hoje`/`prazo_vencido`), `prazo`, `avisado_em` |
 | `demanda_lembretes` | Lembretes pessoais de uma demanda (seção 3.6) | `demanda_id`, `usuario_id`, `mensagem`, `intervalo`, `unidade` (`minutos`/`horas`/`dias`), `repetir`, `ativo`, `proximo_em` (quando aparece), `visto_em` |
+| `agenda_eventos` | Compromissos da Agenda (seção 3.11) | `dono_id`, `titulo`, `descricao`, `local`, `inicio`, `fim` (exclusivo), `dia_inteiro` |
+| `agenda_convidados` / `agenda_avisos` / `agenda_vistos` | Convidados, antecedência dos avisos e avisos que cada um já confirmou | `evento_id`, `usuario_id` / `evento_id`, `minutos` / `evento_id`, `usuario_id`, `minutos`, `inicio` |
 | `org_listas` | Listas da Organização pessoal (privadas) | `usuario_id`, `titulo`, `cor`, `posicao`, `arquivada_em` |
 | `org_cartoes` | Cartões da Organização pessoal | `usuario_id`, `lista_id`, `titulo`, `descricao`, `cor`, `posicao`, `concluido`, `inicio`, `prazo`, `arquivado_em` |
 | `org_etiquetas` / `org_cartao_etiquetas` | Etiquetas do quadro (nome opcional + cor) e as marcadas em cada cartão | `usuario_id`, `nome`, `cor` / `cartao_id`, `etiqueta_id` |
@@ -1428,6 +1451,9 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | POST | `/admin/backup/restaurar` | função *Backup* | Restaura um .zip (multipart: `arquivo` + `confirmacao=RESTAURAR`; CSRF no cabeçalho `x-csrf-token`). Responde JSON; com sucesso, encerra todas as sessões e manda para `/login?restaurado=1` |
 | POST | `/demandas/:id/excluir` | função *Excluir demandas* na equipe destino, ou quem acompanha com *Editar dados das demandas* | Move para a lixeira (`motivo` + `confirmacao` = nº da demanda) |
 | GET | `/painel/excluidas` | função *Atender demandas* | Lixeira e excluídas definitivamente das equipes em que atende (`?equipe=<id>`; `/admin/excluidas` redireciona para cá) |
+| GET | `/agenda` | função *Agenda* | Calendário (`?dia=AAAA-MM-DD` escolhe o mês e o dia; `?evento=<id>` abre um compromisso) |
+| POST | `/agenda` · `/agenda/:id` · `/agenda/:id/excluir` | função *Agenda* (alterar e excluir: só quem criou) | Cria / edita (`titulo`, `dia_inteiro=on`, `data_inicio`, `hora_inicio`, `data_fim`, `hora_fim`, `local`, `descricao`, `avisos` e `convidados` repetidos) / exclui |
+| POST | `/agenda/:id/sair` | convidado | Sai do compromisso |
 | GET | `/organizacao` | função *Organização pessoal* | Organização pessoal (cria as listas iniciais no primeiro acesso) |
 | GET · POST | `/formularios` | função *Formulários* | Lista / cria um formulário novo |
 | GET | `/formularios/:id` · `/respostas` · `/resumo` · `/evolucao` · `/configuracoes` | função + dono ou compartilhado | Abas do formulário (`/respostas?pagina=N`; `?pesquisa=N` em Respostas e Resumo mostra uma pesquisa anterior; `/resumo?separar=equipe` ou `?separar=<id da pergunta>` separa os indicadores por tópico; `/evolucao?ver=geral|t:<tópico>|p:<id da pergunta>&a=N&b=M`) |
@@ -1449,7 +1475,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | POST | `/admin/usuarios/:id/excluir` | função *Usuários* (não a própria conta) | Move o usuário para a lixeira de usuários |
 | GET | `/notificacoes` (`?filtro=nao-lidas`) | logado | Central de notificações |
 | GET | `/notificacoes/contagem` | logado | Nº de não lidas (JSON, usado pelo sino). Com `?desde=<id>`, também `novas` (não lidas depois dessa id, viram aviso na tela) e `ultima` (maior id) |
-| GET | `/avisos` · POST `/avisos/:chave/visto` · `/avisos/:chave/desativar` | logado (só os próprios) | JSON: avisos de tela na hora de aparecer (`lembrete-<id>`) / confirma / desativa. CSRF no cabeçalho `x-csrf-token` |
+| GET | `/avisos` · POST `/avisos/:chave/visto` · `/avisos/:chave/desativar` | logado (só os próprios) | JSON: avisos de tela na hora de aparecer (`lembrete-<id>`, `agenda-<id>`) / confirma / desativa. CSRF no cabeçalho `x-csrf-token` |
 | GET | `/notificacoes/menu` | logado | Só o menu do sino (HTML), para trocar sem recarregar a página (`?voltar=` = página aberta) |
 | POST | `/notificacoes/:id/ir` | logado (dono) | Marca como lida e abre a demanda |
 | POST | `/notificacoes/:id/lida` · `/notificacoes/:id/excluir` | logado (dono) | Alterna lida / exclui |
@@ -1597,6 +1623,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 28/12/2026 | 1.66.0 | **Agenda.** Tela nova `/agenda` (função *Agenda*, incluída nos perfis que já tinham *Organização pessoal*): calendário do mês, compromissos com hora ou de dia inteiro, local, descrição, **convidados** e **vários avisos** por compromisso (na hora, 15 minutos, 1 dia, 1 semana...). O aviso abre no meio da tela em qualquer página, **assim que a pessoa entra** no sistema, para quem criou e para os convidados. Convite, mudança e cancelamento chegam pelo sino. Tabelas `agenda_*` e coluna `notificacoes.link`. |
 | 28/12/2026 | 1.65.0 | **Lembretes nas demandas.** Botão **Lembretes** nos cartões *Ações* e *Acompanhamento*: a pessoa escreve a mensagem e escolhe o tempo (minutos, horas ou dias), repetindo ou só uma vez. Na hora, um **modal no meio da tela** aparece em qualquer página, com *Entendi*, *Abrir a demanda* e *Desativar lembrete*. Só vale com a demanda aberta, é pessoal, e dá para desativar, ativar de novo e excluir. Tabela nova `demanda_lembretes`; rotas `/avisos`. |
 | 28/12/2026 | 1.64.0 | **Filtros novos em Demandas da equipe.** No modal *Filtros*: status **Entregues em atraso** (concluídas depois do prazo, pelo dia de São Paulo) e **A vencer nos próximos 7 dias**; **Tipo de solicitação**, **Categoria** (depende do tipo), **Solicitante** e **Ordenar por** (prazo mais próximo do vencimento, recentes, antigas ou prioridade). Todos se combinam entre si e com Equipe, Responsável e a busca, aplicam na hora e viram etiquetas com X. |
 | 28/12/2026 | 1.63.2 | **Correções.** (1) **Avisos de notificação duplicados:** ao voltar para a aba, a consulta do sino rodava duas vezes ao mesmo tempo (a de "voltou para a aba" e a de 15 s), com o mesmo ponto de partida, e cada uma mostrava o mesmo lote (ex.: *Prazo de #328 vence hoje* duas vezes). Agora é uma consulta por vez e cada notificação só vira aviso uma vez ([public/js/app.js](public/js/app.js)). (2) **Organização pessoal:** ao abrir um cartão, fechar e abrir outro, a descrição do primeiro aparecia no segundo (e o Salvar gravaria o texto errado): o texto em edição só é mantido ao redesenhar o mesmo cartão e o modal é esvaziado ao fechar. **Salvar** a descrição agora avisa *Descrição salva.* e fecha o cartão. |

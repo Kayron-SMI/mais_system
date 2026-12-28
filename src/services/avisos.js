@@ -2,8 +2,9 @@
 // Cada fonte devolve pendentes(usuario) -> [{ chave: '<tipo>-<id>', icone, titulo, mensagem, detalhe, rodape, link,
 // linkRotulo, desativa }] e trata visto(usuarioId, id) ("Entendi") e, se houver, desativar(usuarioId, id).
 const lembretes = require('./lembretes');
+const agenda = require('./agenda');
 
-const FONTES = { lembrete: lembretes };
+const FONTES = { lembrete: lembretes, agenda };
 
 async function pendentes(usuario) {
   const listas = await Promise.all(Object.values(FONTES).map((f) => f.pendentes(usuario)));

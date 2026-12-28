@@ -236,6 +236,7 @@ const GRUPOS_FUNCOES = [
   ] },
   { chave: 'ferramentas', rotulo: 'Ferramentas', icone: 'construction', funcoes: [
     { chave: 'organizacao', rotulo: 'Organização pessoal', icone: 'dashboard_customize', descricao: 'Quadro pessoal de tarefas (privado de cada um).' },
+    { chave: 'agenda', rotulo: 'Agenda', icone: 'calendar_month', descricao: 'Compromissos com avisos na tela; pode convidar outras pessoas que também têm a Agenda.' },
     { chave: 'formularios', rotulo: 'Formulários', icone: 'assignment', descricao: 'Criar formulários com link público, ver as respostas e o resumo.' },
   ] },
   { chave: 'admin', rotulo: 'Administração', icone: 'admin_panel_settings', funcoes: [
@@ -284,6 +285,7 @@ function telaInicial(usuario) {
   if (vePainel(usuario)) return '/painel';
   if (temFuncao(usuario, 'chamados')) return '/demandas/minhas';
   if (temFuncao(usuario, 'organizacao')) return '/organizacao';
+  if (temFuncao(usuario, 'agenda')) return '/agenda';
   if (temFuncao(usuario, 'formularios')) return '/formularios';
   return areaAdminInicial(usuario) || '/notificacoes';
 }

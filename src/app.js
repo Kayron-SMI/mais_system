@@ -94,6 +94,7 @@ app.use('/voalle', exigirLogin, require('./routes/voalle'));
 app.use('/admin', exigirLogin, require('./routes/admin'));
 app.use('/notificacoes', exigirLogin, require('./routes/notificacoes'));
 app.use('/avisos', exigirLogin, require('./routes/avisos'));
+app.use('/agenda', exigirLogin, exigirFuncao('agenda'), require('./routes/agenda'));
 app.use('/organizacao', exigirLogin, exigirFuncao('organizacao'), require('./routes/organizacao'));
 app.use('/anexos', exigirLogin, require('./routes/anexos'));
 app.use('/formularios', exigirLogin, exigirFuncao('formularios'), require('./routes/formularios'));

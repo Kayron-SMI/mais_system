@@ -48,6 +48,9 @@
   if (temFuncao(usuario, 'organizacao')) {
     itens.push({ href: '/organizacao', icone: 'dashboard_customize', rotulo: 'Organização pessoal', ativo: caminho.startsWith('/organizacao') });
   }
+  if (temFuncao(usuario, 'agenda')) {
+    itens.push({ href: '/agenda', icone: 'calendar_month', rotulo: 'Agenda', ativo: caminho.startsWith('/agenda') });
+  }
   if (temFuncao(usuario, 'formularios')) {
     itens.push({ href: '/formularios', icone: 'assignment', rotulo: 'Formulários', ativo: caminho.startsWith('/formularios') });
   }
