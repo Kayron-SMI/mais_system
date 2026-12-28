@@ -4,6 +4,7 @@
 const db = require('../db');
 const email = require('./email');
 const { buscarDemanda } = require('./demandas');
+const organizacao = require('./organizacao');
 const { fmtData, hoje, diasAvisoPrazo, diasParaPrazo, sqlTemFuncao, sqlMembroEquipe } = require('../helpers');
 
 // Vencidos há mais de 7 dias não geram aviso (evita uma enxurrada ao ligar o recurso)
@@ -76,7 +77,9 @@ function iniciarAvisosPrazo({ intervaloMs = 30 * 60 * 1000, atrasoInicialMs = 15
   if (timer) return;
   const rodar = () => verificarPrazos()
     .then((n) => { if (n) console.log(`Avisos de prazo: ${n} demanda(s) notificada(s).`); })
-    .catch((err) => console.error('Avisos de prazo:', err.message));
+    .catch((err) => console.error('Avisos de prazo:', err.message))
+    .then(() => organizacao.avisarEntregas()) // cartões compartilhados da Organização pessoal
+    .catch((err) => console.error('Avisos de entrega (Organização pessoal):', err.message));
   setTimeout(rodar, atrasoInicialMs).unref();
   timer = setInterval(rodar, intervaloMs);
   timer.unref();

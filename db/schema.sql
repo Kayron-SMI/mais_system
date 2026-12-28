@@ -681,3 +681,17 @@ CREATE TABLE IF NOT EXISTS demanda_checklist (
   criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS demanda_checklist_demanda ON demanda_checklist (demanda_id, posicao);
+
+
+-- v1.68.0: marcar uma pessoa num cartão da Organização pessoal compartilha o cartão com ela. As marcações feitas antes
+-- (compartilhado_em vazio) continuam só informativas: na época, a tela dizia que o cartão era visível só para o dono.
+ALTER TABLE org_cartao_membros ADD COLUMN IF NOT EXISTS compartilhado_em TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS org_cartao_membros_usuario ON org_cartao_membros (usuario_id) WHERE compartilhado_em IS NOT NULL;
+-- Avisos de entrega já enviados a quem foi marcado (um por cartão, pessoa, data e situação)
+CREATE TABLE IF NOT EXISTS org_avisos_prazo (
+  cartao_id  INTEGER NOT NULL REFERENCES org_cartoes(id) ON DELETE CASCADE,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  prazo      DATE NOT NULL,
+  tipo       TEXT NOT NULL CHECK (tipo IN ('hoje', 'vencido')),
+  PRIMARY KEY (cartao_id, usuario_id, prazo, tipo)
+);

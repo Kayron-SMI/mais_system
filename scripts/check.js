@@ -229,6 +229,10 @@ casos['demanda-lembretes'] = { ...casos.demanda, view: 'demanda', ...comLembrete
 casos['demanda-lembretes-vazio'] = { ...casos['demanda-lembretes'], lembretes: [] };
 casos['demanda-lembretes-acompanha'] = { ...casos['demanda-acompanha'], ...comLembretes };
 
+// Organização pessoal com um cartão compartilhado por outra pessoa
+casos['organizacao-compartilhado'] = { ...casos.organizacao, view: 'organizacao', abrir: 9, pessoas: [{ id: 1, nome: 'Admin', pode: true }, { id: 2, nome: 'Bruna', pode: true }], estado: { ...casos.organizacao.estado,
+  compartilhados: [{ id: 9, titulo: 'Campanha <b>', descricao: 'Texto </script>', cor: null, concluido: false, inicio: null, prazo: '2026-12-28', dono_id: 2, dono_nome: 'Bruna', etiquetas: [], etqs: [{ nome: 'Urgente', cor: '#c62828' }], membros: [1], comentarios: 1, checklist: [{ id: 5, texto: 'Arte', feito: false }] }] } };
+
 // Checklist: equipe (com e sem itens, demanda aberta) e quem só consulta
 const itensCheck = [{ id: 1, texto: 'Validar <b>', feito: true, feito_por_nome: 'Jeff' }, { id: 2, texto: 'Publicar </script>', feito: false }];
 casos['demanda-checklist'] = { ...casos['demanda-lembretes'], internos: true, checklist: itensCheck, mudaChecklist: true, limiteItem: 500 };

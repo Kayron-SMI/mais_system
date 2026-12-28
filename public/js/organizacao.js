@@ -75,8 +75,12 @@
       var l = S.listas[i];
       for (var j = 0; j < l.cartoes.length; j++) if (l.cartoes[j].id === id) return { c: l.cartoes[j], l: l, i: i, j: j };
     }
+    // Cartão de outra pessoa, compartilhado comigo: k.comp (só ver, comentar, marcar a checklist e concluir)
+    var comp = S.compartilhados || [];
+    for (var n = 0; n < comp.length; n++) if (comp[n].id === id) return { c: comp[n], l: null, i: -1, j: -1, comp: true };
     return null;
   }
+  function etiquetasDe(c) { return c.etqs || c.etiquetas.map(etiqueta).filter(Boolean); }
   function situacaoPrazo(c) {
     if (!c.prazo) return null;
     var h = hojeISO();
@@ -162,14 +166,15 @@
   function htmlCartao(c) {
     var sit = situacaoPrazo(c);
     var feitos = c.checklist.filter(function (i) { return i.feito; }).length;
-    var etqs = c.etiquetas.map(etiqueta).filter(Boolean);
-    var h = '<li class="ocard' + (c.concluido ? ' concluido' : '') + (c.cor ? ' com-cor' : '') + '" draggable="true" tabindex="0" data-cartao="' + c.id + '"'
+    var etqs = etiquetasDe(c);
+    var h = '<li class="ocard' + (c.concluido ? ' concluido' : '') + (c.cor ? ' com-cor' : '') + '" draggable="' + !c.dono_id + '" tabindex="0" data-cartao="' + c.id + '"'
       + ' style="' + estiloCor(c.cor) + '" aria-label="' + esc(c.titulo) + (c.concluido ? ' (concluído)' : '') + '">';
     if (etqs.length) h += '<div class="ocard-etqs">' + etqs.map(function (e) { return chipEtiqueta(e); }).join('') + '</div>';
     h += '<div class="ocard-linha"><button type="button" class="ocard-check" data-acao="concluir" aria-pressed="' + c.concluido + '"'
       + ' title="' + (c.concluido ? 'Marcar como não concluído' : 'Marcar como concluído') + '" aria-label="' + (c.concluido ? 'Marcar como não concluído' : 'Marcar como concluído') + '">'
       + icone(c.concluido ? 'check_circle' : 'radio_button_unchecked', c.concluido ? 'preenchido' : '') + '</button>'
       + '<span class="ocard-titulo">' + esc(c.titulo) + '</span></div>';
+    if (c.dono_id) h += '<div class="ocard-dono">' + icone('person') + 'De ' + esc(c.dono_nome) + '</div>';
     var badges = '';
     if (sit) badges += '<span class="prazo-tag ' + sit.classe + '" title="Entrega: ' + br(c.prazo) + ' (' + sit.nome + ')">' + icone(sit.icone) + esc(sit.texto) + '</span>';
     if (c.descricao) badges += '<span class="ocard-badge" title="Tem descrição">' + icone('notes') + '</span>';
@@ -211,7 +216,11 @@
     var rolagem = { x: raiz.scrollLeft, listas: {} };
     raiz.querySelectorAll('.org-lista').forEach(function (s) { rolagem.listas[s.dataset.lista] = s.querySelector('.org-cartoes').scrollTop; });
     var g = guardar(raiz);
-    var h = S.listas.map(htmlLista).join('');
+    // Compartilhados comigo: coluna fixa no começo (não é uma lista: não move, não arrasta), só quando há algum
+    var comp = S.compartilhados || [];
+    var h = (comp.length ? '<section class="org-compartilhados" aria-label="Compartilhados comigo"><header class="org-lista-topo"><h2>' + icone('group') + 'Compartilhados comigo</h2>'
+      + '<span class="org-qtd" title="Cartões">' + comp.length + '</span></header><ol class="org-cartoes">' + comp.map(htmlCartao).join('') + '</ol></section>' : '')
+      + S.listas.map(htmlLista).join('');
     if (novaLista) {
       h += '<form class="org-nova-lista org-compor" data-form="lista"><input id="org-nova-lista-txt" data-guardar maxlength="' + LIM.lista + '" placeholder="Insira o título da lista…" aria-label="Título da nova lista" required>'
         + '<div class="org-compor-acoes"><button class="botao pequeno">Adicionar lista</button>'
@@ -331,7 +340,7 @@
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirModal(id); return; }
     if (!e.altKey) return;
     var k = acharCartao(id);
-    if (!k) return;
+    if (!k || k.comp) return;
     var destino = null; var ordem = null;
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       var ids = k.l.cartoes.map(function (c) { return c.id; });
@@ -362,6 +371,7 @@
     var card = e.target.closest('.ocard');
     var topo = !card && e.target.closest('[data-arrastar-lista]');
     if (!card && !topo) return;
+    if (card && card.closest('.org-compartilhados')) return;
     arr = card ? { tipo: 'cartao', el: card, id: Number(card.dataset.cartao) } : { tipo: 'lista', el: topo.closest('.org-lista'), id: Number(topo.closest('.org-lista').dataset.lista) };
     e.dataTransfer.effectAllowed = 'move';
     try { e.dataTransfer.setData('text/plain', arr.tipo + arr.id); } catch (err) { /* navegador antigo */ }
@@ -558,11 +568,12 @@
   function abrirMembros(ancora, k) {
     abrirPop(ancora, 'Membros',
       '<input type="search" data-filtro placeholder="Buscar pessoas…" aria-label="Buscar pessoas" autofocus>'
-      + '<p class="dica pequena">Marcação só para a sua organização: o cartão continua visível só para você.</p>'
-      + '<ul class="org-pop-lista">' + PESSOAS.map(function (u) {
-        var on = k.c.membros.indexOf(u.id) !== -1;
+      + '<p class="dica pequena">Quem você marcar é avisado e vê <strong>este cartão inteiro</strong> (descrição, comentários e checklist), comenta, marca a checklist e conclui. O resto do quadro continua só seu.</p>'
+      + '<ul class="org-pop-lista">' + PESSOAS.filter(function (u) { return u.pode || k.c.membros.indexOf(u.id) !== -1; }).map(function (u) {
+        var marcada = k.c.membros.indexOf(u.id) !== -1;
+        var on = marcada && (k.c.compartilhado || []).indexOf(u.id) !== -1; // marcação antiga: ainda não compartilha
         return '<li data-nome="' + esc(u.nome.toLowerCase()) + '"><button type="button" class="org-pessoa" data-pessoa="' + u.id + '" aria-pressed="' + on + '">'
-          + avatar(u.id, u.nome) + '<span>' + esc(u.nome) + (u.id === eu ? ' (você)' : '') + '</span>' + (on ? icone('check', 'marcado') : '') + '</button></li>';
+          + avatar(u.id, u.nome) + '<span>' + esc(u.nome) + (u.id === eu ? ' (você)' : '') + (marcada && !on ? '<small>Marcada antes, sem ver o cartão. Clique para compartilhar.</small>' : '') + '</span>' + (on ? icone('check', 'marcado') : '') + '</button></li>';
       }).join('') + '</ul>', function (p) {
       p.querySelector('[data-filtro]').addEventListener('input', function (e) {
         var t = e.target.value.trim().toLowerCase();
@@ -581,7 +592,7 @@
 
   function abrirAdicionar(ancora) {
     var itens = [['etiquetas', 'sell', 'Etiquetas', 'Organize, categorize e priorize'], ['datas', 'schedule', 'Datas', 'Início e data de entrega'],
-      ['checklist', 'check_box', 'Checklist', 'Adicione subtarefas'], ['membros', 'person_add', 'Membros', 'Marque pessoas'], ['cor', 'palette', 'Cor do cartão', 'Qualquer cor ou hexadecimal']];
+      ['checklist', 'check_box', 'Checklist', 'Adicione subtarefas'], ['membros', 'person_add', 'Membros', 'Compartilhe o cartão'], ['cor', 'palette', 'Cor do cartão', 'Qualquer cor ou hexadecimal']];
     abrirPop(ancora, 'Adicionar ao cartão', '<div class="org-pop-menu">' + itens.map(function (i) {
       return '<button type="button" data-ir="' + i[0] + '">' + icone(i[1]) + '<span><strong>' + i[2] + '</strong><small>' + i[3] + '</small></span></button>';
     }).join('') + '</div>', function (p) {
@@ -619,6 +630,7 @@
   function desenharModal() {
     var k = acharCartao(aberto);
     if (!k) return;
+    if (k.comp) { desenharCompartilhado(k.c); return; }
     var c = k.c;
     // O que está sendo digitado só é mantido ao redesenhar o MESMO cartão. Antes, ao abrir outro cartão, o texto do
     // anterior (que ficava escondido no modal) voltava para o novo: a descrição do primeiro aparecia no segundo.
@@ -673,14 +685,48 @@
         + '<form class="org-check-novo" data-m-form="check"><input id="org-m-check-novo" data-guardar maxlength="' + LIM.item + '" placeholder="Adicionar um item…" aria-label="Novo item da checklist">'
         + '<button class="botao pequeno">Adicionar</button></form></section>';
     }
-    h += '</div><aside class="org-m-lateral"><div class="org-m-lat-topo"><h3>' + icone('forum') + 'Comentários e atividade</h3>'
-      + '<button type="button" class="org-chip-botao" data-m="detalhes" aria-pressed="' + verDetalhes + '">' + (verDetalhes ? 'Ocultar detalhes' : 'Mostrar detalhes') + '</button></div>'
-      + '<form class="org-comentar" data-m-form="comentario"><textarea id="org-m-coment" data-guardar rows="2" maxlength="' + LIM.comentario + '" placeholder="Escrever um comentário…" aria-label="Escrever um comentário"></textarea>'
-      + '<div class="org-salvar-linha" data-coment-acoes hidden><button class="botao pequeno">Salvar</button></div></form>'
-      + '<ol class="org-atividades" id="org-m-atividades"></ol></aside></div></div>';
+    h += '</div>' + htmlLateral() + '</div></div>';
     modal.innerHTML = h;
     modal.dataset.cartao = String(c.id);
     ajustarTitulo();
+    desenharAtividades();
+    devolver(modal, g);
+  }
+
+  // Comentários e atividade: iguais no cartão próprio e no compartilhado
+  function htmlLateral() {
+    return '<aside class="org-m-lateral"><div class="org-m-lat-topo"><h3>' + icone('forum') + 'Comentários e atividade</h3>'
+      + '<button type="button" class="org-chip-botao" data-m="detalhes" aria-pressed="' + verDetalhes + '">' + (verDetalhes ? 'Ocultar detalhes' : 'Mostrar detalhes') + '</button></div>'
+      + '<form class="org-comentar" data-m-form="comentario"><textarea id="org-m-coment" data-guardar rows="2" maxlength="' + LIM.comentario + '" placeholder="Escrever um comentário…" aria-label="Escrever um comentário"></textarea>'
+      + '<div class="org-salvar-linha" data-coment-acoes hidden><button class="botao pequeno">Salvar</button></div></form>'
+      + '<ol class="org-atividades" id="org-m-atividades"></ol></aside>';
+  }
+
+  // Cartão de outra pessoa: título, descrição, etiquetas e datas só para ver
+  function desenharCompartilhado(c) {
+    var g = modal.dataset.cartao === String(c.id) ? guardar(modal) : { valores: {}, foco: null };
+    var sit = situacaoPrazo(c);
+    var feitos = c.checklist.filter(function (i) { return i.feito; }).length;
+    var rot = c.concluido ? 'Marcar como não concluído' : 'Marcar como concluído';
+    var h = '<div class="org-m">' + (c.cor ? '<div class="org-m-capa" style="background:' + c.cor + '" aria-hidden="true"></div>' : '')
+      + '<header class="org-m-topo"><span class="org-m-dono">' + icone('group') + 'Compartilhado por ' + esc(c.dono_nome) + '</span><span class="org-m-acoes">'
+      + '<button type="button" class="botao-texto" data-m="sair">' + icone('logout') + 'Sair do cartão</button>'
+      + '<button type="button" class="icone-botao escuro" data-m="fechar" aria-label="Fechar" title="Fechar">' + icone('close') + '</button></span></header>'
+      + '<div class="org-m-corpo"><div class="org-m-principal"><div class="org-m-titulo-linha">'
+      + '<button type="button" class="ocard-check grande" data-m="concluir" aria-pressed="' + c.concluido + '" title="' + rot + '" aria-label="' + rot + '">'
+      + icone(c.concluido ? 'check_circle' : 'radio_button_unchecked', c.concluido ? 'preenchido' : '') + '</button><h2 class="org-m-titulo-fixo">' + esc(c.titulo) + '</h2></div>'
+      + '<div class="org-m-info"><div><h3>Participam</h3><div class="org-avatares grandes">' + avatar(c.dono_id, c.dono_nome) + c.membros.map(function (id) { return avatar(id, pessoa(id).nome); }).join('') + '</div></div>'
+      + (c.etqs.length ? '<div><h3>Etiquetas</h3><div class="org-etqs-linha">' + c.etqs.map(function (e) { return chipEtiqueta(e, ' larga'); }).join('') + '</div></div>' : '')
+      + (c.inicio || c.prazo ? '<div><h3>Datas</h3><p class="org-m-datas">' + esc((c.inicio ? br(c.inicio) : '') + (c.inicio && c.prazo ? ' – ' : '') + (c.prazo ? br(c.prazo) : ''))
+        + (sit ? ' <span class="prazo-tag ' + sit.classe + '">' + icone(sit.icone) + esc(sit.nome) + '</span>' : '') + '</p></div>' : '') + '</div>'
+      + (c.descricao ? '<section class="org-m-secao"><h3>' + icone('notes') + 'Descrição</h3><p class="texto-livre">' + esc(c.descricao) + '</p></section>' : '')
+      + (c.checklist.length ? '<section class="org-m-secao"><h3>' + icone('check_box') + 'Checklist <small class="contagem">(' + feitos + ' de ' + c.checklist.length + ')</small></h3><ul class="org-checklist">'
+        + c.checklist.map(function (i) {
+          return '<li data-item="' + i.id + '"><label class="check"><input type="checkbox" data-m="check-marcar"' + (i.feito ? ' checked' : '') + '><span class="' + (i.feito ? 'feito' : '') + '">' + esc(i.texto) + '</span></label></li>';
+        }).join('') + '</ul></section>' : '')
+      + '</div>' + htmlLateral() + '</div></div>';
+    modal.innerHTML = h;
+    modal.dataset.cartao = String(c.id);
     desenharAtividades();
     devolver(modal, g);
   }
@@ -717,6 +763,11 @@
     var id = k.c.id;
     if (a === 'fechar') fecharModal();
     else if (a === 'concluir') silencioso(enviar('cartao-concluir', { id: id, concluido: k.c.concluido ? '0' : '1' }));
+    else if (a === 'sair') {
+      if (window.confirm('Sair do cartão "' + k.c.titulo + '"? Ele some dos seus compartilhados; só quem criou pode marcar você de novo.')) {
+        silencioso(enviar('cartao-sair', { id: id }).then(function () { aviso('Você saiu do cartão.', 'ok'); }));
+      }
+    }
     else if (a === 'cor') abrirCor(ancoraModal('cor'), k.c.cor, 'Cor do cartão', function (cor) { return enviar('cartao-cor', { id: id, cor: cor || '' }); });
     else if (a === 'adicionar') abrirAdicionar(alvo);
     else if (a === 'etiquetas') abrirEtiquetas(alvo, k);
@@ -857,4 +908,9 @@
   });
 
   desenhar();
+  // Link das notificações: abre o cartão (ou avisa, se não está mais disponível)
+  if (D.abrir) {
+    if (acharCartao(D.abrir)) abrirModal(D.abrir);
+    else window.addEventListener('load', function () { aviso('Este cartão não está mais no seu quadro nem compartilhado com você.', 'alerta'); });
+  }
 })();

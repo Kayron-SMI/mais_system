@@ -1,7 +1,7 @@
 <%- include('partials/header') %>
 <div class="org-cabecalho">
   <h1><span class="material-symbols-outlined">dashboard_customize</span> <%= titulo %></h1>
-  <span class="dica org-privado"><span class="material-symbols-outlined">lock</span>Só você vê este quadro.</span>
+  <span class="dica org-privado"><span class="material-symbols-outlined">lock</span>Só você vê este quadro. Quem você marca num cartão vê só aquele cartão.</span>
   <button type="button" class="botao-texto org-arq-botao" id="org-abrir-arquivados" title="Listas e cartões arquivados">
     <span class="material-symbols-outlined">inventory_2</span>Arquivados<span class="org-arq-qtd" id="org-qtd-arq"></span>
   </button>
@@ -25,6 +25,6 @@
   </div>
 </dialog>
 
-<script type="application/json" id="org-dados"><%- JSON.stringify({ estado, pessoas, limites }).replace(/</g, '\\u003c') %></script>
+<script type="application/json" id="org-dados"><%- JSON.stringify({ estado, pessoas, limites, abrir: locals.abrir || null }).replace(/</g, '\\u003c') %></script>
 <script src="/js/organizacao.js"></script>
 <%- include('partials/footer') %>

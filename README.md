@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **28/12/2026** · Versão **1.67.0**
+> Última atualização: **28/12/2026** · Versão **1.68.0**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -255,7 +255,7 @@ Endereço: `/painel/dashboards` (menu *Dashboards*). Só as demandas **das equip
 - Cores validadas para daltonismo (azul/laranja nas séries; verde/vermelho/cinza na situação do prazo, sempre com legenda). Funcionam no tema claro e no escuro.
 
 ### 3.5 Organização pessoal
-Endereço: `/organizacao` (menu *Organização pessoal*), para **todos os perfis**. É um quadro estilo Trello **só do usuário**: ninguém mais vê ou mexe, nem o administrador. Não tem ligação com as demandas nem com a Voalle. Código: [src/services/organizacao.js](src/services/organizacao.js), [src/routes/organizacao.js](src/routes/organizacao.js) e [public/js/organizacao.js](public/js/organizacao.js).
+Endereço: `/organizacao` (menu *Organização pessoal*), para **todos os perfis**. É um quadro estilo Trello **só do usuário**: ninguém mais vê ou mexe, nem o administrador. A única exceção são os cartões em que o dono marcou alguém (*Membros*). Não tem ligação com as demandas nem com a Voalle. Código: [src/services/organizacao.js](src/services/organizacao.js), [src/routes/organizacao.js](src/routes/organizacao.js) e [public/js/organizacao.js](public/js/organizacao.js).
 
 - **Primeiro acesso:** o quadro já vem com as listas *A fazer*, *Em andamento* e *Concluído* e 6 etiquetas coloridas sem nome. Tudo pode ser renomeado, recolorido ou apagado.
 - **Listas** (menu **⋯** no topo de cada lista): adicionar cartão, **renomear** (ou clicar no título), **cor da lista**, mover para a esquerda/direita, **arquivar** e **excluir** (apaga a lista e os cartões dela; pede confirmação). **Adicionar outra lista** fica no fim do quadro.
@@ -268,9 +268,12 @@ Endereço: `/organizacao` (menu *Organização pessoal*), para **todos os perfis
   - **Etiquetas:** marcar/desmarcar, buscar, **criar** e **editar** (nome opcional + qualquer cor) e excluir (sai de todos os cartões);
   - **Datas:** início e entrega (a entrega não pode ser antes do início);
   - **Checklist:** itens com marcação, barra de progresso, editar e excluir item;
-  - **Membros:** marcar pessoas do sistema no cartão. É só uma marcação para a organização: **o cartão continua visível só para o dono**;
+  - **Membros:** marcar uma pessoa **compartilha o cartão** com ela (só quem tem a função *Organização pessoal*). Detalhes abaixo;
   - **Descrição:** texto livre (Salvar/Cancelar aparecem ao alterar). **Salvar** mostra o aviso *Descrição salva.* e fecha o cartão (com erro, o aviso de erro aparece e o cartão continua aberto com o texto). Cada cartão abre sempre com a própria descrição;
   - **Comentários e atividade:** escrever comentários (o autor pode excluir) e, em **Mostrar detalhes**, ver a atividade automática (*adicionou este cartão a…*, *moveu de… para…*, *marcou como concluído*, data de entrega, checklist, membros, arquivou/restaurou). A escolha de mostrar ou ocultar fica guardada no navegador.
+- **Compartilhados comigo:** quem foi marcado vê o cartão numa coluna no começo do próprio quadro (só aparece quando há algum), com o nome de quem compartilhou. Vê o cartão **inteiro** (descrição, datas, etiquetas, checklist, comentários), e pode **comentar, marcar a checklist, concluir e sair do cartão**. Não edita, não move e não vê as listas nem os outros cartões do dono. Desmarcar a pessoa, arquivar ou excluir o cartão (ou a lista) tira o acesso.
+  - **Avisos no sino:** ao ser marcado; para os outros participantes quando alguém comenta, conclui ou reabre; e, para quem foi marcado, quando a **entrega é hoje** ou **venceu** (até 7 dias), uma vez por data. *Abrir* leva direto ao cartão. Não envia e-mail.
+  - **Marcações anteriores à v1.68.0** não compartilham nada (na época, a tela dizia que o cartão era visível só para o dono). Em *Membros*, elas aparecem como *Marcada antes, sem ver o cartão*; clicar passa a compartilhar.
 - **Cores:** o cartão e a lista aceitam **qualquer cor**: paleta pronta, seletor de cor do sistema ou **código hexadecimal** (#RRGGBB), com prévia. O texto do cartão fica preto ou branco automaticamente, o que tiver mais contraste com a cor.
 - **Arquivados:** botão discreto **Arquivados (n)** no canto do topo. Abre uma gaveta com os cartões e as listas arquivados, com **Restaurar** e **Excluir** (de vez). Um cartão de lista arquivada só volta junto com a lista.
 - Cada alteração é salva na hora (sem botão de salvar) e o quadro é atualizado com o que está no banco. Em caso de erro, aparece um aviso no rodapé e o quadro volta ao estado salvo.
@@ -691,6 +694,7 @@ Quem recebe (o **autor da ação nunca é notificado**, e eventos internos só c
 | Envio à Voalle | "Demanda #N registrada na Voalle (protocolo X)" | Solicitante e responsável |
 | Falha na Voalle | "Falha na integração com a Voalle em #N" | Responsável (ou a equipe) |
 | Alerta do servidor (disco, previsão, memória) | "Disco do servidor em 82%", "... CRÍTICO ...", "... chega a 90% em cerca de N dias", "Memória do servidor em 93%" (seção 3.7); o botão **Abrir** leva à tela *Servidor* | Administradores ativos (sino + e-mail) |
+| Organização pessoal (cartão compartilhado) | "Fulano marcou você no cartão: título", "Fulano comentou/concluiu/reabriu...", "Entrega hoje: título" (seção 3.5) | Quem foi marcado; nos comentários e conclusões, também o dono |
 | Agenda (convite, mudança, retirada, cancelamento, saída) | "Fulano convidou você: título", "Compromisso alterado: título"... O botão **Abrir** leva ao compromisso (seção 3.11) | Convidados; na saída, quem criou |
 | Prazo perto do vencimento, hoje ou vencido | "Prazo de #N vence amanhã / vence hoje / venceu em..." (seção 4.7) | Responsável (ou a equipe) |
 
@@ -1101,7 +1105,8 @@ O seed pode rodar várias vezes (ele roda a cada início do Docker): não duplic
 | `org_listas` | Listas da Organização pessoal (privadas) | `usuario_id`, `titulo`, `cor`, `posicao`, `arquivada_em` |
 | `org_cartoes` | Cartões da Organização pessoal | `usuario_id`, `lista_id`, `titulo`, `descricao`, `cor`, `posicao`, `concluido`, `inicio`, `prazo`, `arquivado_em` |
 | `org_etiquetas` / `org_cartao_etiquetas` | Etiquetas do quadro (nome opcional + cor) e as marcadas em cada cartão | `usuario_id`, `nome`, `cor` / `cartao_id`, `etiqueta_id` |
-| `org_cartao_membros` | Pessoas marcadas no cartão (só informativo) | `cartao_id`, `usuario_id` |
+| `org_cartao_membros` | Pessoas marcadas no cartão | `cartao_id`, `usuario_id`, `compartilhado_em` (vazio = marcação antiga, só informativa) |
+| `org_avisos_prazo` | Avisos de entrega já enviados a quem foi marcado | `cartao_id`, `usuario_id`, `prazo`, `tipo` (`hoje`/`vencido`) |
 | `org_checklist` | Itens da checklist do cartão | `cartao_id`, `texto`, `feito`, `posicao` |
 | `org_atividades` | Comentários e atividade automática do cartão | `cartao_id`, `usuario_id`, `tipo` (`comentario`/`atividade`), `texto` |
 | `formularios` | Formulários (seção 3.10) | `dono_id`, `titulo`, `descricao`, `token` (código do link público, único), `campos` (JSON com as perguntas: `id`, `tipo`, `titulo`, `descricao`, `obrigatorio`, `opcoes`, `min`/`max`/`rotuloMin`/`rotuloMax`, `imagemId`), `exige_login`, `uma_resposta`, `aceitando`, `mensagem_final`, `banner_id`, `pesquisa_atual` (número da pesquisa em andamento ou concluída), `pesquisa_iniciada_em`, `concluido_em` (preenchido = pesquisa atual concluída) |
@@ -1464,7 +1469,7 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | GET | `/agenda` | função *Agenda* | Calendário (`?dia=AAAA-MM-DD` escolhe o mês e o dia; `?evento=<id>` abre um compromisso) |
 | POST | `/agenda` · `/agenda/:id` · `/agenda/:id/excluir` | função *Agenda* (alterar e excluir: só quem criou) | Cria / edita (`titulo`, `dia_inteiro=on`, `data_inicio`, `hora_inicio`, `data_fim`, `hora_fim`, `local`, `descricao`, `avisos` e `convidados` repetidos) / exclui |
 | POST | `/agenda/:id/sair` | convidado | Sai do compromisso |
-| GET | `/organizacao` | função *Organização pessoal* | Organização pessoal (cria as listas iniciais no primeiro acesso) |
+| GET | `/organizacao` | função *Organização pessoal* | Organização pessoal (cria as listas iniciais no primeiro acesso). `?cartao=<id>` abre o cartão |
 | GET · POST | `/formularios` | função *Formulários* | Lista / cria um formulário novo |
 | GET | `/formularios/:id` · `/respostas` · `/resumo` · `/evolucao` · `/configuracoes` | função + dono ou compartilhado | Abas do formulário (`/respostas?pagina=N`; `?pesquisa=N` em Respostas e Resumo mostra uma pesquisa anterior; `/resumo?separar=equipe` ou `?separar=<id da pergunta>` separa os indicadores por tópico; `/evolucao?ver=geral|t:<tópico>|p:<id da pergunta>&a=N&b=M`) |
 | GET | `/formularios/:id/respostas.csv` | função + dono ou compartilhado | Planilha das respostas da pesquisa atual ou de `?pesquisa=N` (CSV com `;` e BOM) |
@@ -1475,8 +1480,8 @@ Modelo completo: [.env.example](.env.example). **Nunca** coloque credenciais no 
 | POST | `/formularios/:id/compartilhar` · `/compartilhar/:uid/remover` · `/novo-link` · `/respostas/excluir-todas` · `/excluir` | só o dono | Compartilhamento, link novo, excluir respostas e excluir o formulário |
 | GET · POST | `/f/:token` | público (ou logado, se exigir login) | Formulário para responder / envio da resposta |
 | GET | `/f/:token/enviado` · `/f/:token/img/:id` | público | Confirmação depois de enviar / imagens do formulário |
-| GET | `/organizacao/estado` · `/organizacao/arquivados` · `/organizacao/cartoes/:id` | função *Organização pessoal* (só os próprios itens) | JSON: quadro, itens arquivados e comentários/atividade de um cartão |
-| POST | `/organizacao/:acao` | função *Organização pessoal* (só os próprios itens) | Alterações em JSON, com CSRF no cabeçalho `x-csrf-token`. Ações: `lista-criar`, `lista-renomear`, `lista-cor`, `lista-ordem`, `lista-arquivar`, `lista-restaurar`, `lista-excluir`, `cartao-criar`, `cartao-titulo`, `cartao-descricao`, `cartao-cor`, `cartao-datas`, `cartao-concluir`, `cartao-mover`, `cartao-arquivar`, `cartao-restaurar`, `cartao-excluir`, `cartao-etiqueta`, `cartao-membro`, `check-criar`, `check-marcar`, `check-editar`, `check-excluir`, `comentario-criar`, `comentario-excluir`, `etiqueta-criar`, `etiqueta-editar`, `etiqueta-excluir`. Devolve o quadro atualizado; item de outra pessoa = 404 |
+| GET | `/organizacao/estado` · `/organizacao/arquivados` · `/organizacao/cartoes/:id` | função *Organização pessoal* (só os próprios itens; nos cartões compartilhados: `cartao-concluir`, `check-marcar`, `comentario-criar`, `comentario-excluir` e `cartao-sair`) | JSON: quadro, itens arquivados e comentários/atividade de um cartão |
+| POST | `/organizacao/:acao` | função *Organização pessoal* (só os próprios itens; nos cartões compartilhados: `cartao-concluir`, `check-marcar`, `comentario-criar`, `comentario-excluir` e `cartao-sair`) | Alterações em JSON, com CSRF no cabeçalho `x-csrf-token`. Ações: `lista-criar`, `lista-renomear`, `lista-cor`, `lista-ordem`, `lista-arquivar`, `lista-restaurar`, `lista-excluir`, `cartao-criar`, `cartao-titulo`, `cartao-descricao`, `cartao-cor`, `cartao-datas`, `cartao-concluir`, `cartao-mover`, `cartao-arquivar`, `cartao-restaurar`, `cartao-excluir`, `cartao-etiqueta`, `cartao-membro`, `check-criar`, `check-marcar`, `check-editar`, `check-excluir`, `comentario-criar`, `comentario-excluir`, `etiqueta-criar`, `etiqueta-editar`, `etiqueta-excluir`. Devolve o quadro atualizado; item de outra pessoa = 404 |
 | POST | `/painel/excluidas/:id/restaurar` · `/painel/excluidas/:id/apagar` | função *Excluir demandas*, equipe | Restaurar / excluir definitivamente |
 | POST | `/painel/excluidas/registro/:id/remover` | função *Excluir demandas*, equipe | Remove registro de exclusão definitiva |
 | POST | `/admin/usuarios/:id/restaurar` · `/admin/usuarios/:id/apagar` | função *Usuários* | Restaurar da lixeira / excluir do histórico |
@@ -1633,6 +1638,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 28/12/2026 | 1.68.0 | **Organização pessoal: Membros compartilha o cartão.** Marcar uma pessoa mostra o cartão na Organização pessoal dela, na coluna **Compartilhados comigo**: ela vê o cartão inteiro, comenta, marca a checklist, conclui e pode sair; não edita nem vê o resto do quadro. Avisos no sino ao ser marcada, em comentários e conclusões, e quando a entrega é hoje ou venceu. **As marcações antigas continuam só informativas** até serem clicadas de novo. |
 | 28/12/2026 | 1.67.0 | **Checklist nas demandas (opcional).** Botão **Checklist** no cartão *Ações*: itens para marcar, editar e excluir, com progresso, sem recarregar a página. É interna da equipe (o solicitante não vê); quem vê os apontamentos consulta. O histórico interno registra as mudanças, o modal de andamento avisa quantos itens estão em aberto e o Kanban mostra *feitos/total*. Tabela nova `demanda_checklist`. |
 | 28/12/2026 | 1.66.0 | **Agenda.** Tela nova `/agenda` (função *Agenda*, incluída nos perfis que já tinham *Organização pessoal*): calendário do mês, compromissos com hora ou de dia inteiro, local, descrição, **convidados** e **vários avisos** por compromisso (na hora, 15 minutos, 1 dia, 1 semana...). O aviso abre no meio da tela em qualquer página, **assim que a pessoa entra** no sistema, para quem criou e para os convidados. Convite, mudança e cancelamento chegam pelo sino. Tabelas `agenda_*` e coluna `notificacoes.link`. |
 | 28/12/2026 | 1.65.0 | **Lembretes nas demandas.** Botão **Lembretes** nos cartões *Ações* e *Acompanhamento*: a pessoa escreve a mensagem e escolhe o tempo (minutos, horas ou dias), repetindo ou só uma vez. Na hora, um **modal no meio da tela** aparece em qualquer página, com *Entendi*, *Abrir a demanda* e *Desativar lembrete*. Só vale com a demanda aberta, é pessoal, e dá para desativar, ativar de novo e excluir. Tabela nova `demanda_lembretes`; rotas `/avisos`. |

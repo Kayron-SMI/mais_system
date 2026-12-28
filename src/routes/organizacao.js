@@ -1,6 +1,8 @@
-// Organização pessoal: quadro estilo Trello de cada usuário (todos os perfis). Privado: só o dono vê e mexe.
+// Organização pessoal: quadro estilo Trello de cada usuário. Privado: só o dono vê e mexe, menos nos cartões em que
+// marcou alguém (a pessoa marcada vê o cartão, comenta, marca a checklist e conclui).
 const express = require('express');
 const org = require('../services/organizacao');
+const { inteiro } = require('../helpers');
 
 const router = express.Router();
 
@@ -19,7 +21,7 @@ function tratar(fn) {
 router.get('/', async (req, res) => {
   await org.iniciar(req.usuario.id);
   const [estado, pessoas] = await Promise.all([org.estado(req.usuario.id), org.pessoas()]);
-  res.render('organizacao', { titulo: 'Organização pessoal', estado, pessoas, limites: org.LIMITES });
+  res.render('organizacao', { titulo: 'Organização pessoal', estado, pessoas, limites: org.LIMITES, abrir: inteiro(req.query.cartao) }); // ?cartao=<id>: abre o cartão (link das notificações)
 });
 
 router.get('/estado', tratar(async (req, res) => res.json({ ok: true, estado: await org.estado(req.usuario.id) })));

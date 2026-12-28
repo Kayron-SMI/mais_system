@@ -763,6 +763,16 @@ kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--divisor); b
 .org-quadro { display: flex; align-items: flex-start; gap: var(--s-3); overflow-x: auto; padding-bottom: var(--s-4); min-height: max(360px, calc(100vh - var(--topo-h) - 170px)); transition: opacity var(--m-out) var(--ease); }
 .org-quadro.salvando, .org-modal.salvando .org-m { cursor: progress; }
 .org-lista { flex: 0 0 272px; display: flex; flex-direction: column; max-height: calc(100vh - var(--topo-h) - 190px); min-height: 0; background: var(--superficie-2); border: 1px solid var(--divisor); border-top: 4px solid var(--cor-lista, var(--divisor)); border-radius: var(--raio); }
+.org-compartilhados { flex: 0 0 272px; display: flex; flex-direction: column; max-height: calc(100vh - var(--topo-h) - 190px); min-height: 0; background: var(--interno-fundo); border: 1px solid var(--divisor); border-top: 4px solid var(--interno); border-radius: var(--raio); }
+.org-compartilhados .org-lista-topo { cursor: default; min-height: 40px; }
+.org-compartilhados .org-lista-topo h2 { display: flex; align-items: center; gap: var(--s-2); }
+.org-compartilhados .org-lista-topo .material-symbols-outlined { font-size: 18px; }
+.ocard-dono { display: flex; align-items: center; gap: var(--s-1); margin-top: var(--s-1); font-size: .76rem; opacity: .8; }
+.ocard-dono .material-symbols-outlined { font-size: 14px; }
+.org-m-dono { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--suave); font-size: .88rem; }
+.org-m-titulo-fixo { flex: 1; min-width: 0; margin: 0; padding: var(--s-1) 0; font-size: 1.25rem; overflow-wrap: anywhere; }
+.org-m-datas { margin: 0; }
+.org-pessoa small { display: block; color: var(--suave); white-space: normal; }
 .org-lista.arrastando { opacity: .4; }
 .org-lista-topo { display: flex; align-items: center; gap: var(--s-1); padding: var(--s-1) var(--s-1) var(--s-1) var(--s-2); cursor: grab; border-radius: 4px 4px 0 0; }
 .org-lista-topo:active { cursor: grabbing; }
@@ -941,7 +951,7 @@ textarea.org-m-titulo:hover { border-color: var(--divisor); }
   .org-m-botoes, .org-m-info { padding-left: 0; }
   dialog.org-modal { width: 100vw; max-height: 100vh; margin: 0; border-radius: 0; }
   .org-m { max-height: 100vh; }
-  .org-lista, .org-nova-lista { flex-basis: min(272px, 85vw); }
+  .org-lista, .org-compartilhados, .org-nova-lista { flex-basis: min(272px, 85vw); }
 }
 
 @media (max-width: 1100px) {
