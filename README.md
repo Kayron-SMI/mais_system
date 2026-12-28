@@ -2,7 +2,7 @@
 
 > **Documento vivo.** Este README descreve o funcionamento atual do sistema e **deve ser atualizado a cada alteração** (veja [Como manter este README](#como-manter-este-readme) e o [Histórico de alterações](#histórico-de-alterações)).
 >
-> Última atualização: **18/12/2026** · Versão **1.63.1**
+> Última atualização: **28/12/2026** · Versão **1.63.2**
 
 Sistema interno para receber, organizar e acompanhar pedidos feitos às **equipes de atendimento** da Mais Internet. Hoje são duas: **Sistemas (T.I)** e **Marketing**, e o administrador pode criar outras. Funciona assim:
 
@@ -266,7 +266,7 @@ Endereço: `/organizacao` (menu *Organização pessoal*), para **todos os perfis
   - **Datas:** início e entrega (a entrega não pode ser antes do início);
   - **Checklist:** itens com marcação, barra de progresso, editar e excluir item;
   - **Membros:** marcar pessoas do sistema no cartão. É só uma marcação para a organização: **o cartão continua visível só para o dono**;
-  - **Descrição:** texto livre (Salvar/Cancelar aparecem ao alterar);
+  - **Descrição:** texto livre (Salvar/Cancelar aparecem ao alterar). **Salvar** mostra o aviso *Descrição salva.* e fecha o cartão (com erro, o aviso de erro aparece e o cartão continua aberto com o texto). Cada cartão abre sempre com a própria descrição;
   - **Comentários e atividade:** escrever comentários (o autor pode excluir) e, em **Mostrar detalhes**, ver a atividade automática (*adicionou este cartão a…*, *moveu de… para…*, *marcou como concluído*, data de entrega, checklist, membros, arquivou/restaurou). A escolha de mostrar ou ocultar fica guardada no navegador.
 - **Cores:** o cartão e a lista aceitam **qualquer cor**: paleta pronta, seletor de cor do sistema ou **código hexadecimal** (#RRGGBB), com prévia. O texto do cartão fica preto ou branco automaticamente, o que tiver mais contraste com a cor.
 - **Arquivados:** botão discreto **Arquivados (n)** no canto do topo. Abre uma gaveta com os cartões e as listas arquivados, com **Restaurar** e **Excluir** (de vez). Um cartão de lista arquivada só volta junto com a lista.
@@ -628,7 +628,7 @@ Segurança:
 ### 5.3 Central de notificações
 Código: [src/services/notificacoes.js](src/services/notificacoes.js) e [src/routes/notificacoes.js](src/routes/notificacoes.js).
 
-No topo de todas as telas há o **sino** com a **quantidade de notificações não lidas**. O número também aparece no título da aba do navegador. **Notificações novas chegam sem recarregar a página:** a cada 15 s (e ao voltar para a aba) o navegador consulta o servidor; cada notificação nova aparece como um **aviso no canto inferior direito** (título, início do texto e **Abrir**, que leva à demanda e marca como lida; some sozinho em 10 s) e o contador, o título da aba e o menu do sino são atualizados. Nada mais na página muda: o que está sendo digitado continua como está (com o menu do sino aberto, ele é atualizado ao fechar). Ao clicar no sino:
+No topo de todas as telas há o **sino** com a **quantidade de notificações não lidas**. O número também aparece no título da aba do navegador. **Notificações novas chegam sem recarregar a página:** a cada 15 s (e ao voltar para a aba) o navegador consulta o servidor (uma consulta por vez; cada notificação vira aviso **uma única vez**, mesmo que chegue em duas respostas); cada notificação nova aparece como um **aviso no canto inferior direito** (título, início do texto e **Abrir**, que leva à demanda e marca como lida; some sozinho em 10 s) e o contador, o título da aba e o menu do sino são atualizados. Nada mais na página muda: o que está sendo digitado continua como está (com o menu do sino aberto, ele é atualizado ao fechar). Ao clicar no sino:
 - abre um menu com as notificações não lidas mais recentes, cada uma com o botão **Ir**;
 - tem a opção **Marcar todas como lidas** e o link **Ver todas as notificações**.
 
@@ -1585,6 +1585,7 @@ A regra também está registrada em [CLAUDE.md](CLAUDE.md), para que o assistent
 
 | Data | Versão | Alteração |
 |---|---|---|
+| 28/12/2026 | 1.63.2 | **Correções.** (1) **Avisos de notificação duplicados:** ao voltar para a aba, a consulta do sino rodava duas vezes ao mesmo tempo (a de "voltou para a aba" e a de 15 s), com o mesmo ponto de partida, e cada uma mostrava o mesmo lote (ex.: *Prazo de #328 vence hoje* duas vezes). Agora é uma consulta por vez e cada notificação só vira aviso uma vez ([public/js/app.js](public/js/app.js)). (2) **Organização pessoal:** ao abrir um cartão, fechar e abrir outro, a descrição do primeiro aparecia no segundo (e o Salvar gravaria o texto errado): o texto em edição só é mantido ao redesenhar o mesmo cartão e o modal é esvaziado ao fechar. **Salvar** a descrição agora avisa *Descrição salva.* e fecha o cartão. |
 | 18/12/2026 | 1.63.1 | **Itens por página:** *Demandas da equipe* e *Meus chamados* passam a oferecer **5, 10, 20, 25, 50 e 100** por página (antes 30, 50 e 100); o padrão passou a ser o menor, **5**, e quem tinha guardado 30 volta ao padrão (`POR_PAGINA` em [src/services/preferencias.js](src/services/preferencias.js)). **Correção:** trocar a quantidade não atualizava a lista (o seletor fica dentro da lista, e a troca sem recarregar pulava a parte com o campo em uso); agora a lista é trocada na hora e o foco volta ao seletor ([public/js/app.js](public/js/app.js)). |
 | 18/12/2026 | 1.63.0 | **Listas paginadas: Demandas da equipe e Meus chamados.** Mostram **30 por página**; no rodapé, **Mostrar 30 / 50 / 100 por página** (guardado para cada pessoa e cada tela, em `usuarios.preferencias.listas`), *1–30 de N* e os botões de página, tudo sem recarregar a página (mudar um filtro volta à página 1). A lista não para mais nas 500 primeiras: o total vem de uma contagem (`contarDemandas()`/`paginacao()` em [src/services/demandas.js](src/services/demandas.js); rodapé em [views/partials/paginacao-lista.ejs](views/partials/paginacao-lista.ejs)). |
 | 18/12/2026 | 1.62.2 | **Cabeçalho do formulário mais limpo:** título e ações na mesma linha (Copiar link, ícone Abrir e um só botão principal, Concluir ou Reabrir); a situação deixou de ser uma fileira de selos e virou uma linha de texto discreta abaixo do título (ícone colorido + texto), com *Compartilhado por* junto; mais espaço antes do conteúdo; no editor, "Todas as alterações salvas" e a dica de arrastar numa linha só. |

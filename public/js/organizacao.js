@@ -611,7 +611,8 @@
     var c = id && raiz.querySelector('.ocard[data-cartao="' + id + '"]');
     if (c) c.focus();
   }
-  modal.addEventListener('close', function () { fecharPop(); aberto = null; });
+  // Fechado, o modal fica vazio: nada do cartão anterior sobra para o próximo
+  modal.addEventListener('close', function () { fecharPop(); aberto = null; modal.innerHTML = ''; delete modal.dataset.cartao; });
   modal.addEventListener('cancel', function (e) { if (pop) { e.preventDefault(); fecharPop(); } });
   modal.addEventListener('click', function (e) { if (e.target === modal) fecharModal(); });
 
@@ -619,7 +620,9 @@
     var k = acharCartao(aberto);
     if (!k) return;
     var c = k.c;
-    var g = guardar(modal);
+    // O que está sendo digitado só é mantido ao redesenhar o MESMO cartão. Antes, ao abrir outro cartão, o texto do
+    // anterior (que ficava escondido no modal) voltava para o novo: a descrição do primeiro aparecia no segundo.
+    var g = modal.dataset.cartao === String(c.id) ? guardar(modal) : { valores: {}, foco: null };
     var sit = situacaoPrazo(c);
     var feitos = c.checklist.filter(function (i) { return i.feito; }).length;
     var pct = c.checklist.length ? Math.round(feitos / c.checklist.length * 100) : 0;
@@ -676,6 +679,7 @@
       + '<div class="org-salvar-linha" data-coment-acoes hidden><button class="botao pequeno">Salvar</button></div></form>'
       + '<ol class="org-atividades" id="org-m-atividades"></ol></aside></div></div>';
     modal.innerHTML = h;
+    modal.dataset.cartao = String(c.id);
     ajustarTitulo();
     desenharAtividades();
     devolver(modal, g);
@@ -734,7 +738,13 @@
       alvo.setAttribute('aria-pressed', String(verDetalhes));
       alvo.textContent = verDetalhes ? 'Ocultar detalhes' : 'Mostrar detalhes';
       desenharAtividades();
-    } else if (a === 'salvar-desc') silencioso(enviar('cartao-descricao', { id: id, descricao: document.getElementById('org-m-desc').value }));
+    } else if (a === 'salvar-desc') {
+      // Salvou: avisa e fecha o cartão (em erro, o aviso de erro aparece e o cartão continua aberto com o texto)
+      silencioso(enviar('cartao-descricao', { id: id, descricao: document.getElementById('org-m-desc').value }).then(function () {
+        fecharModal();
+        aviso('Descrição salva.', 'ok');
+      }));
+    }
     else if (a === 'cancelar-desc') {
       var d = document.getElementById('org-m-desc');
       d.value = k.c.descricao || '';

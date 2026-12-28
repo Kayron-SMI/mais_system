@@ -34,8 +34,14 @@
       })
       .catch(function () {});
   }
+  // Uma consulta por vez: ao voltar para a aba, o "visibilitychange" e o relógio de 15 s disparavam duas consultas
+  // juntas, com o mesmo "desde", e cada uma mostrava o mesmo lote de avisos (cartões duplicados). Além disso, cada
+  // notificação só vira aviso uma vez (ids já mostrados), mesmo que chegue em duas respostas.
+  var consultandoNotif = false;
+  var notifMostradas = {};
   function consultarNotif() {
-    if (!badge || document.hidden) return;
+    if (!badge || document.hidden || consultandoNotif) return;
+    consultandoNotif = true;
     fetch('/notificacoes/contagem?desde=' + ultimaNotif, { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
@@ -44,13 +50,16 @@
         qtdNotif = d.naoLidas;
         atualizar(d.naoLidas);
         (d.novas || []).slice().reverse().forEach(function (n) {
-          ultimaNotif = Math.max(ultimaNotif, n.id);
+          if (n.id <= ultimaNotif || notifMostradas[n.id]) return;
+          notifMostradas[n.id] = true;
           if (window.mostrarAviso) window.mostrarAviso(n.titulo, 'notif', { notificacaoId: n.id, detalhe: n.texto });
         });
+        (d.novas || []).forEach(function (n) { ultimaNotif = Math.max(ultimaNotif, n.id); });
         if (d.ultima) ultimaNotif = Math.max(ultimaNotif, d.ultima);
         if (mudou || (d.novas && d.novas.length)) trocarMenuNotif();
       })
-      .catch(function () {});
+      .catch(function () {})
+      .then(function () { consultandoNotif = false; });
   }
   if (badge) {
     setInterval(consultarNotif, 15000);
