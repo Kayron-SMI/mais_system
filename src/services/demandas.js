@@ -1,6 +1,6 @@
 // Consultas de demandas e cadastros auxiliares usados em várias telas
 const db = require('../db');
-const { sqlTemFuncao, temFuncao, equipesDoPainel, inteiro } = require('../helpers');
+const { sqlTemFuncao, temFuncao, equipesDoPainel, inteiro, grupoKanban } = require('../helpers');
 
 const SELECT_DEMANDA = `
   SELECT d.*,
@@ -75,6 +75,14 @@ function sqlPeriodo(periodo, p) {
 // todas: true = de todas as equipes (só para quem tem a função "Ver todas as demandas"; equipeId vira filtro opcional)
 // escopo: { atende: [ids], supervisiona: [ids] } (helpers.escopoPainel, tela Demandas): as demandas que as equipes em que
 // a pessoa atende recebem + as que as equipes que ela supervisiona recebem ou os membros delas abriram (helpers.supervisiona)
+// Filtros extras da lista, também usados nas métricas (dashboards.js). p(valor) devolve o parâmetro ($n)
+function sqlFiltrosExtras({ tipo = null, categoria = null, solicitante = null } = {}, p) {
+  const w = [];
+  if (/^\d+$/.test(String(tipo || ''))) w.push(`d.categoria_id = ${p(Number(tipo))}`);
+  if (/^\d+$/.test(String(categoria || ''))) w.push(`d.subcategoria_id = ${p(Number(categoria))}`);
+  if (/^\d+$/.test(String(solicitante || ''))) w.push(`d.solicitante_id = ${p(Number(solicitante))} AND NOT d.sem_solicitante AND d.solicitante_externo IS NULL`);
+  return w;
+}
 // Filtro (WHERE) das listas de demandas; null quando o recorte não tem nenhuma equipe (lista vazia)
 // Filtros extras da lista Demandas da equipe: tipo (categoria principal), categoria (subcategoria), solicitante (usuário).
 // status também aceita 'a_vencer' (abertas com prazo de hoje até DIAS_A_VENCER dias) e 'entregues_atraso'
@@ -112,9 +120,7 @@ function filtroDemandas({ equipeId = null, solicitanteId = null, todas = false, 
     if (/^\d+$/.test(num)) conds.push(`d.id = ${p(Number(num))}`);
     where.push(`(${conds.join(' OR ')})`);
   }
-  if (/^\d+$/.test(String(tipo || ''))) where.push(`d.categoria_id = ${p(Number(tipo))}`);
-  if (/^\d+$/.test(String(categoria || ''))) where.push(`d.subcategoria_id = ${p(Number(categoria))}`);
-  if (/^\d+$/.test(String(solicitante || ''))) where.push(`d.solicitante_id = ${p(Number(solicitante))} AND NOT d.sem_solicitante AND d.solicitante_externo IS NULL`);
+  where.push(...sqlFiltrosExtras({ tipo, categoria, solicitante }, p));
   where.push(...sqlPeriodo(periodo, p));
   return { where, params, p };
 }
@@ -218,6 +224,19 @@ async function salvarOrdemKanban(equipeIds, usuarioId, ids) {
   return rowCount;
 }
 
+// Grava a posição dos cards de um grupo (ordem = prazo, prioridade ou recentes), com as mesmas travas. O grupo sai da
+// própria demanda: mesmo com ids de grupos diferentes, nenhum card passa para fora do seu
+async function salvarOrdemGrupo(equipeIds, usuarioId, ordem, ids) {
+  const { rows } = await db.query(
+    `SELECT id, prazo, peso, criada_em FROM demandas
+      WHERE id = ANY($2::int[]) AND equipe_id = ANY($1::int[]) AND responsavel_id = $3 AND excluida_em IS NULL`, [equipeIds, ids, usuarioId]);
+  const posicoes = rows.map((d) => ({ id: d.id, v: { [ordem]: { g: grupoKanban(ordem, d).grupo, p: ids.indexOf(d.id) + 1 } } }));
+  await db.query(
+    `UPDATE demandas d SET kanban_grupos = COALESCE(d.kanban_grupos, '{}'::jsonb) || x.v
+       FROM jsonb_to_recordset($1::jsonb) AS x(id int, v jsonb) WHERE d.id = x.id`, [JSON.stringify(posicoes)]);
+  return rows.length;
+}
+
 // Membros (ativos, com a função Atender demandas) de uma equipe ou de uma lista de equipes
 async function listarEquipe(equipe) {
   const ids = Array.isArray(equipe) ? equipe : [equipe];
@@ -284,5 +303,5 @@ async function statusInicial(executor = db) {
 }
 
 module.exports = {
-  buscarDemanda, listarDemandas, contarDemandas, paginacao, opcoesFiltrosLista, ORDENS_LISTA, DIAS_A_VENCER, listarKanban, lerPeriodo, ROTULOS_PERIODO, salvarOrdemKanban, DIAS_FINALIZADAS, listarEquipe, listarEquipesAtivas, equipesDaLista, equipeEscolhida, sqlEscopo, listarTiposAndamento, arvoreCategorias, statusInicial,
+  buscarDemanda, listarDemandas, contarDemandas, paginacao, opcoesFiltrosLista, ORDENS_LISTA, DIAS_A_VENCER, listarKanban, lerPeriodo, ROTULOS_PERIODO, salvarOrdemKanban, salvarOrdemGrupo, DIAS_FINALIZADAS, listarEquipe, listarEquipesAtivas, equipesDaLista, equipeEscolhida, sqlEscopo, sqlFiltrosExtras, listarTiposAndamento, arvoreCategorias, statusInicial,
 };

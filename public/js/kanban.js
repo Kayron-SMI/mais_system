@@ -1,5 +1,6 @@
 // Kanban individual (só as demandas do responsável logado): arrastar e soltar SÓ dentro da mesma coluna (a coluna depende do status),
-// ordenação por coluna no menu de 3 pontinhos, busca rápida e resumo ao clicar.
+// ordenação por coluna no menu de 3 pontinhos (nas automáticas, o card só troca de lugar com os do mesmo grupo: mesmo prazo,
+// mesma prioridade ou aberto no mesmo dia), busca rápida e resumo ao clicar.
 // A ordenação de cada coluna e a busca ficam guardadas no servidor (preferência do usuário): continuam valendo
 // em qualquer navegador até a pessoa mudar.
 (function () {
@@ -13,6 +14,12 @@
     prioridade: 'Ordenado por prioridade.',
     prazo: 'Ordenado por prazo.',
     recentes: 'Ordenado pelas mais recentes.',
+  };
+  var ROTULOS_MOVER = {
+    manual: ['Levar ao topo', 'Levar para o último'],
+    prioridade: ['Primeiro desta prioridade', 'Último desta prioridade'],
+    prazo: ['Primeiro deste prazo', 'Último deste prazo'],
+    recentes: ['Primeiro deste dia', 'Último deste dia'],
   };
 
   // Guarda uma preferência no servidor (falha silenciosa: a tela continua funcionando)
@@ -40,10 +47,30 @@
   }
 
   // ---------- Ordenação ----------
+  function attr(card, nome, modo) { return card.getAttribute('data-' + nome + '-' + modo); }
+  function ordemDe(card) { return lerOrdem(card.closest('.kanban-coluna').dataset.coluna); }
+  // Cards que podem trocar de lugar com este: a coluna toda na Minha ordem; nas outras, só os do mesmo grupo
+  function doGrupo(card) {
+    var modo = ordemDe(card);
+    return Array.prototype.filter.call(card.parentElement.children, function (c) { return modo === 'manual' || attr(c, 'grupo', modo) === attr(card, 'grupo', modo); });
+  }
+  // Dentro do grupo: primeiro os que a pessoa já arrumou, na ordem dela; depois os outros, pelo critério de desempate
   function comparador(modo) {
-    if (modo === 'prioridade') return function (a, b) { return (b.dataset.peso - a.dataset.peso) || a.dataset.prazo.localeCompare(b.dataset.prazo); };
-    if (modo === 'prazo') return function (a, b) { return a.dataset.prazo.localeCompare(b.dataset.prazo) || (b.dataset.peso - a.dataset.peso); };
-    if (modo === 'recentes') return function (a, b) { return b.dataset.criada.localeCompare(a.dataset.criada); };
+    function noGrupo(desempate) {
+      return function (a, b) {
+        var pa = Number(attr(a, 'pos', modo)) || Infinity;
+        var pb = Number(attr(b, 'pos', modo)) || Infinity;
+        return pa === pb ? desempate(a, b) || a.dataset.id - b.dataset.id : pa < pb ? -1 : 1;
+      };
+    }
+    var porPeso = function (a, b) { return b.dataset.peso - a.dataset.peso; };
+    var porPrazo = function (a, b) { return a.dataset.prazo.localeCompare(b.dataset.prazo); };
+    if (modo === 'prioridade') { var d1 = noGrupo(porPrazo); return function (a, b) { return porPeso(a, b) || d1(a, b); }; }
+    if (modo === 'prazo') { var d2 = noGrupo(porPeso); return function (a, b) { return porPrazo(a, b) || d2(a, b); }; }
+    if (modo === 'recentes') {
+      var d3 = noGrupo(function (a, b) { return b.dataset.criada.localeCompare(a.dataset.criada); });
+      return function (a, b) { return attr(b, 'grupo', modo).localeCompare(attr(a, 'grupo', modo)) || d3(a, b); };
+    }
     return function (a, b) { return a.dataset.posOriginal - b.dataset.posOriginal; };
   }
 
@@ -52,11 +79,14 @@
     var cards = Array.prototype.slice.call(lista.children);
     cards.sort(comparador(modo)).forEach(function (c) { lista.appendChild(c); });
     var manual = modo === 'manual';
-    cards.forEach(function (c) { c.draggable = manual; });
-    secao.classList.toggle('ordem-automatica', !manual);
+    cards.forEach(function (c) {
+      var sozinho = !manual && doGrupo(c).length < 2; // não há com quem trocar de lugar
+      c.draggable = !sozinho;
+      c.querySelectorAll('[data-mover]').forEach(function (b, i) { b.disabled = sozinho; b.querySelector('[data-rotulo]').textContent = ROTULOS_MOVER[modo][i]; });
+    });
     var aviso = secao.querySelector('.kanban-modo');
     aviso.hidden = manual;
-    aviso.textContent = manual ? '' : NOMES_ORDEM[modo] + ' Para arrastar, volte para "Minha ordem".';
+    aviso.textContent = manual ? '' : NOMES_ORDEM[modo];
     secao.querySelectorAll('[data-ordem]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.ordem === modo)); });
   }
 
@@ -93,10 +123,12 @@
   });
 
   // ---------- Salvar a ordem da coluna ----------
-  function salvar(lista) {
-    var ids = Array.prototype.map.call(lista.children, function (c) { return c.dataset.id; });
-    ids.forEach(function (id, i) { lista.children[i].dataset.posOriginal = i; });
-    var corpo = new URLSearchParams({ _csrf: csrf, ids: ids.join(',') });
+  function salvar(card) {
+    var lista = card.parentElement;
+    var modo = ordemDe(card);
+    var cards = doGrupo(card);
+    cards.forEach(function (c, i) { if (modo === 'manual') c.dataset.posOriginal = i; else c.setAttribute('data-pos-' + modo, i + 1); });
+    var corpo = new URLSearchParams({ _csrf: csrf, ordem: modo, ids: cards.map(function (c) { return c.dataset.id; }).join(',') });
     lista.classList.add('salvando');
     fetch('/painel/kanban/ordem', { method: 'POST', credentials: 'same-origin', headers: { 'x-csrf-token': csrf }, body: corpo })
       .then(function (r) { if (!r.ok) throw new Error(); })
@@ -104,24 +136,19 @@
       .finally(function () { lista.classList.remove('salvando'); });
   }
 
-  // ---------- Menu do card: levar ao topo / para o último da coluna ----------
-  // Se a coluna está ordenada automaticamente, muda para "Minha ordem" antes (senão a posição não teria efeito).
+  // ---------- Menu do card: primeiro / último da coluna (ou do grupo, nas ordenações automáticas) ----------
   function moverCard(card, destino) {
-    var secao = card.closest('.kanban-coluna');
-    var lista = card.parentElement;
-    if (lerOrdem(secao.dataset.coluna) !== 'manual') {
-      gravarOrdem(secao.dataset.coluna, 'manual');
-      aplicarOrdem(secao, 'manual');
-    }
-    if (destino === 'topo') lista.insertBefore(card, lista.firstElementChild);
-    else lista.appendChild(card);
+    var cards = doGrupo(card);
+    if (destino === 'topo') card.parentElement.insertBefore(card, cards[0]);
+    else card.parentElement.insertBefore(card, cards[cards.length - 1].nextElementSibling);
     var menu = card.querySelector('details'); if (menu) menu.open = false;
-    salvar(lista);
+    salvar(card);
     card.focus();
   }
 
-  // ---------- Arrastar e soltar (só na mesma lista) ----------
+  // ---------- Arrastar e soltar (só na mesma lista e no mesmo grupo) ----------
   var arrastando = null;
+  var grupoOrigem = []; // os cards do grupo, na ordem em que estavam
   var listaOrigem = null;
 
   quadro.addEventListener('dragstart', function (e) {
@@ -129,10 +156,12 @@
     if (!card || !card.draggable) return;
     arrastando = card;
     listaOrigem = card.parentElement;
+    grupoOrigem = doGrupo(card);
     e.dataTransfer.effectAllowed = 'move';
     try { e.dataTransfer.setData('text/plain', card.dataset.id); } catch (err) { /* IE */ }
     setTimeout(function () { card.classList.add('arrastando'); }, 0);
     quadro.querySelectorAll('.kanban-lista').forEach(function (l) { if (l !== listaOrigem) l.classList.add('bloqueada'); });
+    Array.prototype.forEach.call(listaOrigem.children, function (c) { if (grupoOrigem.indexOf(c) < 0) c.classList.add('fora-grupo'); });
   });
 
   quadro.addEventListener('dragover', function (e) {
@@ -141,13 +170,12 @@
     if (lista !== listaOrigem) { e.dataTransfer.dropEffect = 'none'; return; } // outra coluna: não deixa soltar
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-    var depois = null;
-    var cards = lista.querySelectorAll('.kcard:not(.arrastando)');
-    for (var i = 0; i < cards.length; i++) {
-      var r = cards[i].getBoundingClientRect();
-      if (e.clientY < r.top + r.height / 2) { depois = cards[i]; break; }
-    }
-    if (depois) lista.insertBefore(arrastando, depois); else lista.appendChild(arrastando);
+    // Acima do grupo, fica em primeiro dele; abaixo, em último
+    var cards = doGrupo(arrastando).filter(function (c) { return c !== arrastando && !c.hidden; });
+    if (!cards.length) return;
+    var antes = cards.filter(function (c) { var r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; })[0];
+    var alvo = antes || cards[cards.length - 1].nextElementSibling;
+    if (alvo !== arrastando) lista.insertBefore(arrastando, alvo);
   });
 
   quadro.addEventListener('drop', function (e) {
@@ -156,10 +184,11 @@
 
   quadro.addEventListener('dragend', function () {
     if (!arrastando) return;
-    var mudou = Array.prototype.some.call(listaOrigem.children, function (c, i) { return Number(c.dataset.posOriginal) !== i; });
+    var mudou = doGrupo(arrastando).some(function (c, i) { return c !== grupoOrigem[i]; });
     arrastando.classList.remove('arrastando');
     quadro.querySelectorAll('.kanban-lista.bloqueada').forEach(function (l) { l.classList.remove('bloqueada'); });
-    if (mudou) salvar(listaOrigem);
+    quadro.querySelectorAll('.kcard.fora-grupo').forEach(function (c) { c.classList.remove('fora-grupo'); });
+    if (mudou) salvar(arrastando);
     arrastando = null;
     listaOrigem = null;
   });
@@ -172,11 +201,13 @@
     if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !card.draggable) return;
     e.preventDefault();
     var lista = card.parentElement;
-    if (e.key === 'ArrowUp' && card.previousElementSibling) lista.insertBefore(card, card.previousElementSibling);
-    else if (e.key === 'ArrowDown' && card.nextElementSibling) lista.insertBefore(card.nextElementSibling, card);
+    var cards = doGrupo(card).filter(function (c) { return !c.hidden; }); // com a busca, pula os escondidos
+    var i = cards.indexOf(card);
+    if (e.key === 'ArrowUp' && i > 0) lista.insertBefore(card, cards[i - 1]);
+    else if (e.key === 'ArrowDown' && i < cards.length - 1) lista.insertBefore(card, cards[i + 1].nextElementSibling);
     else return;
     card.focus();
-    salvar(lista);
+    salvar(card);
   });
 
   // ---------- Busca rápida ----------

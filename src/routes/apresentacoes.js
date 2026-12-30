@@ -12,6 +12,7 @@ router.use((req, res, next) => (vePainel(req.usuario) ? next() : negar(res)));
 
 const STATUS = { todas: 'Todas', abertas: 'Em aberto', encerradas: 'Encerradas', vencidas: 'Prazo vencido', a_vencer: `A vencer (próximos ${DIAS_A_VENCER} dias)`, entregues_atraso: 'Entregues em atraso' };
 const BASES = { abertura: 'Abertas no período', conclusao: 'Encerradas no período', prazo: 'Com prazo no período' };
+const CONTAGEM = { abertura: 'Demandas abertas', conclusao: 'Demandas encerradas', prazo: 'Demandas com prazo' };
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 // Opções de período: os últimos 13 meses, os dois últimos anos, tudo ou datas escolhidas
@@ -71,16 +72,22 @@ async function preparar(req) {
     tipo: tipo ? String(tipo.id) : '', categoria: categoria ? String(categoria.id) : '', solicitante: solicitante ? String(solicitante.id) : '',
     modelo: modelo.id, titulo: texto(q.titulo).slice(0, 120), agrupar: Object.prototype.hasOwnProperty.call(A.AGRUPAR, texto(q.agrupar)) ? texto(q.agrupar) : 'situacao',
     resumo: marcado('resumo', true), graficos: marcado('graficos', true), lista: marcado('lista', true), fichas: marcado('fichas', false),
+    proximos: marcado('proximos', true), passos: typeof q.passos === 'string' ? q.passos.slice(0, 800) : '',
   };
   const contexto = {
-    titulo: filtros.titulo || `Demandas – ${resp ? resp.nome : equipe}`, periodo: periodo.nome, equipe, atendente: resp ? resp.nome : 'Todos', autor: req.usuario.nome,
+    titulo: filtros.titulo || `${modelo.padrao && ['todas', 'encerradas', 'entregues_atraso'].includes(status) ? 'Entregas' : 'Demandas'} – ${resp ? resp.nome : equipe}`, periodo: periodo.nome, contagem: CONTAGEM[base], equipe, atendente: resp ? resp.nome : 'Todos', autor: req.usuario.nome,
     filtros: [`${BASES[base]}: ${periodo.nome}`, `Equipe: ${equipe}`, resp && `Atendente: ${resp.nome}`, status !== 'todas' && `Situação: ${andamento ? andamento.nome : STATUS[status]}`,
       tipo && `Tipo: ${tipo.nome}`, categoria && `Categoria: ${categoria.nome}`, solicitante && `Solicitante: ${solicitante.nome}`].filter(Boolean).join(' · '),
   };
-  const d = await A.dados({
-    ...recorte, status, responsavel: resp ? String(resp.id) : 'todos', tipo: filtros.tipo, categoria: filtros.categoria, solicitante: filtros.solicitante, ordem: 'prazo',
-    periodo: lerPeriodo({ [`${base}_de`]: periodo.de, [`${base}_ate`]: periodo.ate }),
-  }, contexto);
+  const daLinha = { ...recorte, status, responsavel: resp ? String(resp.id) : 'todos', tipo: filtros.tipo, categoria: filtros.categoria, solicitante: filtros.solicitante };
+  // Pendentes: todas as em aberto agora, com os mesmos filtros, sem o período (como "Em aberto agora" dos Dashboards)
+  const semAbertas = ['encerradas', 'entregues_atraso'].includes(status);
+  const [d, pendentes, painel] = await Promise.all([
+    A.dados({ ...daLinha, ordem: 'prazo', periodo: lerPeriodo({ [`${base}_de`]: periodo.de, [`${base}_ate`]: periodo.ate }) }, contexto),
+    semAbertas ? A.preparar([], contexto) : A.dados({ ...daLinha, status: status === 'todas' ? 'abertas' : status, ordem: 'prazo' }, contexto),
+    A.painel(recorte, daLinha, periodo, dataHoje),
+  ]);
+  Object.assign(d, { pendentes, painel });
   const plano = d.linhas.length ? A.planejar(modelo.analise, modelo.config, d, filtros) : { slides: [], avisos: [] };
   return { d, plano, modelo, modelos, filtros, equipes, todas, atendentes, tipos, opcoes, contexto, dataHoje };
 }
@@ -88,7 +95,7 @@ async function preparar(req) {
 router.get('/', async (req, res) => {
   const p = await preparar(req);
   res.render('apresentacoes', {
-    titulo: 'Apresentações', ...p, d: undefined, resumo: p.d.resumo, periodos: periodos(p.dataHoje), statusLista: STATUS, basesPeriodo: BASES, agrupamentos: A.AGRUPAR, maxMb: A.MAX_MB,
+    titulo: 'Apresentações', ...p, d: undefined, resumo: p.d.resumo, periodos: periodos(p.dataHoje), statusLista: STATUS, basesPeriodo: BASES, agrupamentos: A.AGRUPAR, rodapes: A.RODAPES, maxMb: A.MAX_MB,
     marcas: { gerais: A.MARCAS_GERAIS, blocos: A.MARCAS_BLOCO, demanda: A.MARCAS_DEMANDA }, consulta: new URLSearchParams(Object.entries(req.query).filter(([, v]) => typeof v === 'string' && v)).toString(),
   });
 });
@@ -136,7 +143,7 @@ router.post('/modelos', (req, res, next) => {
 });
 
 router.post('/modelos/:id', async (req, res) => {
-  const r = await A.salvarModelo(req.usuario, inteiro(req.params.id), { nome: texto(req.body.nome), paraTodos: req.body.para_todos === '1', capa: texto(req.body.capa), conteudo: texto(req.body.conteudo), fim: texto(req.body.fim) });
+  const r = await A.salvarModelo(req.usuario, inteiro(req.params.id), { nome: texto(req.body.nome), paraTodos: req.body.para_todos === '1', capa: texto(req.body.capa), conteudo: texto(req.body.conteudo), fim: texto(req.body.fim), fixos: [].concat(req.body.fixos || []), rodape: texto(req.body.rodape) });
   if (!r) return res.status(404).json({ ok: false, erro: 'Modelo não encontrado, ou só quem importou pode mudar.' });
   req.session.flash = { tipo: 'ok', msg: `Modelo "${r.nome}" salvo.` };
   res.json({ ok: true });

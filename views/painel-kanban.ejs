@@ -37,11 +37,6 @@
   </form>
 </div>
 <%- include('partials/resumo-periodo') %>
-<p class="dica kanban-ajuda">
-  <span class="material-symbols-outlined">drag_indicator</span>
-  <span>Este quadro é <strong>só seu</strong>: mostra apenas as demandas em que você é o <strong>responsável</strong> (as sem responsável ficam na lista, no menu Demandas). Arraste os cards para organizar a ordem <strong>dentro da coluna</strong> (ou use Alt + ↑/↓ no teclado). A coluna muda sozinha conforme o <strong>status</strong> da demanda.
-  <% if (periodo.ativos.length) { %>Com o filtro de período, as colunas mostram só as demandas do período.<% } else { %>Finalizadas mostra os últimos <%= diasFinalizadas %> dias.<% } %> Clique num card para ver o resumo.</span>
-</p>
 
 <div class="kanban tela-corpo" id="kanban" data-csrf="<%= csrfToken %>">
 <% COLUNAS.forEach(function (col) { const lista = colunas[col.chave]; %>
@@ -54,7 +49,7 @@
         <summary class="icone-botao escuro" aria-label="Ordenar a coluna <%= col.nome %>" title="Ordenar"><span class="material-symbols-outlined">more_vert</span></summary>
         <div class="menu-pontos-lista" role="menu">
           <span class="menu-pontos-titulo">Ordenar por</span>
-          <button type="button" role="menuitemradio" data-ordem="manual"><span class="material-symbols-outlined">drag_indicator</span>Minha ordem (arrastar)</button>
+          <button type="button" role="menuitemradio" data-ordem="manual"><span class="material-symbols-outlined">drag_indicator</span>Minha ordem</button>
           <button type="button" role="menuitemradio" data-ordem="prioridade"><span class="material-symbols-outlined">priority_high</span>Prioridade (maior primeiro)</button>
           <button type="button" role="menuitemradio" data-ordem="prazo"><span class="material-symbols-outlined">event</span>Prazo (mais próximo)</button>
           <button type="button" role="menuitemradio" data-ordem="recentes"><span class="material-symbols-outlined">schedule</span>Mais recentes</button>
@@ -80,6 +75,7 @@
     %>
       <li class="kcard <%= p.classe %>" tabindex="0" draggable="true" data-id="<%= d.id %>" data-peso="<%= d.peso || 0 %>"
           data-prazo="<%= d.prazo || '9999-12-31' %>" data-criada="<%= new Date(d.criada_em).toISOString() %>"
+          <% Object.keys(GRUPOS_KANBAN).forEach(function (o) { const g = grupoKanban(o, d); %>data-grupo-<%= o %>="<%= g.grupo %>" data-pos-<%= o %>="<%= g.posicao === null ? '' : g.posicao %>" <% }) %>
           data-busca="<%= ('#' + d.id + ' ' + d.titulo + ' ' + d.solicitante_nome + ' ' + (d.responsavel_nome || '') + ' ' + (d.voalle_protocolo || '') + ' ' + equipeCard).toLowerCase() %>"
           aria-label="Demanda #<%= d.id %>: <%= d.titulo %>. Prioridade <%= p.nome %>. <%= tag.texto %>.">
         <div class="kcard-topo">
@@ -88,8 +84,8 @@
           <details class="menu-pontos kcard-menu">
             <summary class="icone-botao escuro" aria-label="Mover o card #<%= d.id %>" title="Mover o card"><span class="material-symbols-outlined">more_vert</span></summary>
             <div class="menu-pontos-lista" role="menu">
-              <button type="button" role="menuitem" data-mover="topo"><span class="material-symbols-outlined">vertical_align_top</span>Levar ao topo</button>
-              <button type="button" role="menuitem" data-mover="fim"><span class="material-symbols-outlined">vertical_align_bottom</span>Levar para o último</button>
+              <button type="button" role="menuitem" data-mover="topo"><span class="material-symbols-outlined">vertical_align_top</span><span data-rotulo>Levar ao topo</span></button>
+              <button type="button" role="menuitem" data-mover="fim"><span class="material-symbols-outlined">vertical_align_bottom</span><span data-rotulo>Levar para o último</span></button>
             </div>
           </details>
         </div>

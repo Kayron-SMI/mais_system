@@ -158,7 +158,7 @@ const casos = {
   'admin/andamentos': { titulo: 'A', tipos },
   'painel-kanban': { titulo: 'Meu Kanban', variasEquipes: true, aba: 'kanban', diasFinalizadas: 30, prefKanban: { ordem: { finalizada: 'prioridade' }, busca: 'teste', periodo: {} }, periodo: { ativos: [], abertura_de: '', abertura_ate: '', conclusao_de: '', conclusao_ate: '', prazo_de: '', prazo_ate: '' }, rotulosPeriodo: { abertura: 'Abertura', conclusao: 'Conclusão', prazo: 'Prazo' }, limparPeriodo: '/painel/kanban', colunas: {
     nao_iniciada: [{ ...demanda, prazo: null, peso: null }],
-    andamento: [{ ...demanda, id: 9, peso: 5, prazo: helpers.hoje(), responsavel_nome: 'Jeff', descricao: '</script><b>x</b>' }],
+    andamento: [{ ...demanda, id: 9, peso: 5, kanban_grupos: { prazo: { g: helpers.hoje(), p: 2 } }, prazo: helpers.hoje(), responsavel_nome: 'Jeff', descricao: '</script><b>x</b>' }],
     finalizada: [{ ...demanda, id: 10, encerrada: true, concluida_em: new Date(), prazo: '2099-01-01' }, { ...demanda, id: 11, encerrada: true, concluida_em: new Date(), prazo: null }],
   } },
   'painel-dashboards': (() => {
@@ -248,27 +248,43 @@ casos['agenda-vazia'] = { ...casos.agenda, view: 'agenda', eventos: [], proximos
 
 // Apresentações: tela (modelo padrão, modelo com marcadores e filtro vazio) e geração de verdade com os dois modelos do sistema
 const apres = require('../src/services/apresentacoes');
+const pptx = require('../src/services/pptx');
 const dadosApres = apres.preparar(Array.from({ length: 30 }, (_, i) => ({ ...demanda, id: 100 + i, titulo: 'Título </script> & "x" '.repeat(1 + (i % 4)), encerrada: i % 2 === 0, concluida_em: i % 2 ? null : new Date(), status_nome: i % 2 ? 'Recebida' : 'Concluída', responsavel_nome: i % 3 ? 'Vann' : null })),
   { titulo: 'Demandas', periodo: 'dezembro de 2026', equipe: 'Sistemas', atendente: 'Todos', filtros: 'x', autor: 'Admin' });
-const tudoApres = { agrupar: 'situacao', resumo: true, graficos: true, lista: true, fichas: true };
+Object.assign(dadosApres, { contagem: 'Demandas abertas', pendentes: dadosApres });
+const pontosApres = ['2026-09-01', '2026-10-01', '2026-11-01', '2026-12-01'].map((ini, i) => ({ ini, rotulo: 'x', abertas: i * 7, no_prazo: i * 3, atrasadas: i, sem_prazo: i % 2, entregues: i * 4 + (i % 2) }));
+const linhasApres = [{ nome: 'Comercial <b> & "x"', no_prazo: 12, atrasadas: 3, sem_prazo: 1, total: 16 }, { nome: 'Sem equipe', no_prazo: 0, atrasadas: 1, sem_prazo: 0, total: 1 }];
+dadosApres.painel = { indicadores: { abertas: 30, entregues: 17, no_prazo: 12, atrasadas: 4, pct_no_prazo: 75, tempo_medio: 2.4 }, serie: apres.montarSerie(pontosApres, { nome: '2026', unidade: 'mes', dataHoje: '2026-12-28' }),
+  quebras: ['solicitante', 'pessoa', 'subcategoria'].map((chave) => ({ chave, titulo: 'Por ' + chave, linhas: linhasApres })) };
+const tudoApres = { agrupar: 'situacao', resumo: true, graficos: true, lista: true, fichas: true, proximos: true, passos: 'Reunião </textarea> "x": detalhe' };
 const padraoApres = apres.modeloDoSistema();
 const analiseEx = apres.analisar(apres.modeloExemplo());
-const importadoApres = { id: 4, nome: 'Empresa <b>"x"', meu: true, administra: true, para_todos: true, criado_em: new Date(), analise: { ...analiseEx, marcados: false, desconhecidas: ['errado'] }, config: apres.lerConfig(analiseEx) };
+const importadoApres = { id: 4, nome: 'Empresa <b>"x"', meu: true, administra: true, para_todos: true, criado_em: new Date(), analise: { ...analiseEx, marcados: false, desconhecidas: ['errado'] }, config: apres.lerConfig({ ...analiseEx, marcados: false }) };
 casos.apresentacoes = { titulo: 'Apresentações', modelo: padraoApres, modelos: [importadoApres, { ...importadoApres, id: 5, meu: false, administra: false, dono_nome: 'Bruna', analise: analiseEx }, padraoApres], plano: apres.planejar(padraoApres.analise, {}, dadosApres, tudoApres), resumo: dadosApres.resumo,
   filtros: { periodo: 'datas', de: '2026-12-01', ate: '', base: 'abertura', equipe: null, responsavel: '', status: 'todas', tipo: '1', categoria: '', solicitante: '', modelo: 0, titulo: '"><b>', ...tudoApres },
   equipes: [{ id: 1, nome: 'Sistemas (T.I)' }, { id: 2, nome: 'Marketing' }], todas: true, atendentes: equipe, tipos, opcoes: { tipos: [{ id: 1, nome: 'Voalle' }], categorias: [], solicitantes: [{ id: 2, nome: 'Bruna' }] },
-  periodos: { meses: [{ valor: 'mes:2026-12', nome: 'dezembro de 2026' }], anos: [{ valor: 'ano:2026', nome: '2026' }] }, statusLista: { todas: 'Todas' }, basesPeriodo: { abertura: 'Abertas no período' }, agrupamentos: apres.AGRUPAR, maxMb: apres.MAX_MB,
+  periodos: { meses: [{ valor: 'mes:2026-12', nome: 'dezembro de 2026' }], anos: [{ valor: 'ano:2026', nome: '2026' }] }, statusLista: { todas: 'Todas' }, basesPeriodo: { abertura: 'Abertas no período' }, agrupamentos: apres.AGRUPAR, rodapes: apres.RODAPES, maxMb: apres.MAX_MB,
   marcas: { gerais: apres.MARCAS_GERAIS, blocos: apres.MARCAS_BLOCO, demanda: apres.MARCAS_DEMANDA }, consulta: 'f=1' };
 casos['apresentacoes-marcadores'] = { ...casos.apresentacoes, view: 'apresentacoes', modelo: { ...importadoApres, analise: analiseEx }, plano: apres.planejar(analiseEx, {}, dadosApres, tudoApres) };
+casos['apresentacoes-importado'] = { ...casos.apresentacoes, view: 'apresentacoes', modelo: importadoApres, plano: apres.planejar(importadoApres.analise, importadoApres.config, dadosApres, tudoApres) };
 casos['apresentacoes-vazio'] = { ...casos.apresentacoes, view: 'apresentacoes', modelos: [padraoApres], plano: { slides: [], avisos: [] }, equipes: [] };
 
 (async () => {
   let falhas = 0;
-  for (const [nome, buf] of [['padrão', apres.modeloPadrao()], ['com marcadores', apres.modeloExemplo()]]) {
+  // Nada desenhado pode passar do pé da área livre do padrão (logo e selos) nem das margens laterais
+  const conferirArea = (buf) => {
+    const x = new pptx.Pptx(buf);
+    x.slides.forEach((s, i) => pptx.formas(x.xml(s)).filter((f) => f.rect && !f.noGrupo && f.nome !== 'pic').forEach((f) => {
+      if (f.rect.y + f.rect.h > 872 * 6350 || f.rect.x < 120 * 6350 || f.rect.x + f.rect.w > 1800 * 6350) throw new Error(`slide ${i + 1}: uma forma cobre o logo, os selos ou a margem`);
+    }));
+  };
+  const comum = { ...analiseEx, marcados: false };
+  for (const [nome, buf, a] of [['padrão', apres.modeloPadrao(), padraoApres.analise], ['com marcadores', apres.modeloExemplo(), analiseEx], ['importado sem marcadores', apres.modeloExemplo(), comum]]) {
     try {
-      const a = apres.analisar(buf);
       const plano = apres.planejar(a, {}, dadosApres, tudoApres);
-      const saida = apres.analisar(apres.gerar(buf, a, dadosApres, plano)); // o arquivo gerado abre de novo, com os slides do plano
+      const gerado = apres.gerar(buf, a, dadosApres, plano);
+      if (a.mais) conferirArea(gerado);
+      const saida = apres.analisar(gerado); // o arquivo gerado abre de novo, com os slides do plano
       if (saida.slides.length !== plano.slides.length) throw new Error(`${saida.slides.length} slides, plano com ${plano.slides.length}`);
       if (saida.slides.some((s) => s.marcas.length)) throw new Error('sobrou marcador sem trocar');
       console.log(`ok   .pptx ${nome}`);

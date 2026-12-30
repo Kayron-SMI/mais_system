@@ -717,3 +717,7 @@ UPDATE perfis_acesso SET funcoes = array_append(funcoes, 'apresentacoes')
  WHERE (funcoes && ARRAY['dashboards', 'dashboards.todas'] OR chave IN ('atendente', 'admin')) AND NOT 'apresentacoes' = ANY (funcoes)
    AND NOT EXISTS (SELECT 1 FROM configuracoes WHERE chave = 'migracao_apresentacoes');
 INSERT INTO configuracoes (chave, valor) VALUES ('migracao_apresentacoes', 'feita') ON CONFLICT (chave) DO NOTHING;
+
+-- v1.71.0: Kanban, posição dentro do grupo de cada ordenação automática (mesmo prazo, mesma prioridade, mesmo dia):
+-- { "prazo": { "g": "2026-12-30", "p": 2 }, ... }. Só vale enquanto a demanda estiver no grupo "g". kanban_posicao = Minha ordem
+ALTER TABLE demandas ADD COLUMN IF NOT EXISTS kanban_grupos JSONB;

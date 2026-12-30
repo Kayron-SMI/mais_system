@@ -181,6 +181,19 @@ function prioridade(peso) {
   return PRIORIDADES[peso] || { nome: 'Sem prioridade', classe: 'p0' };
 }
 
+// Kanban: grupo da demanda em cada ordenação automática. Os cards só trocam de lugar dentro do mesmo grupo.
+const GRUPOS_KANBAN = {
+  prazo: (d) => (d.prazo ? String(d.prazo).slice(0, 10) : 'sem'),
+  prioridade: (d) => prioridade(d.peso).classe,
+  recentes: (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d.criada_em)),
+};
+// Grupo e posição nele (null = nunca arrastada, ou mudou de grupo depois)
+function grupoKanban(ordem, d) {
+  const grupo = GRUPOS_KANBAN[ordem](d);
+  const salvo = (d.kanban_grupos || {})[ordem];
+  return { grupo, posicao: salvo && salvo.g === grupo ? salvo.p : null };
+}
+
 // Dias de antecedência do aviso de prazo (PRAZO_AVISO_DIAS, padrão 2)
 function diasAvisoPrazo() {
   const n = Number.parseInt(process.env.PRAZO_AVISO_DIAS, 10);
@@ -308,6 +321,6 @@ function sqlTemFuncao(chave, alias = 'usuarios') {
 const VERSAO_SISTEMA = require('../package.json').version;
 
 module.exports = {
-  VERSAO_SISTEMA, GRUPOS_FUNCOES, FUNCOES, temFuncao, normalizarFuncoes, AREAS_ADMIN, areaAdminInicial, telaInicial, perfilLegado, sqlTemFuncao, PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
+  VERSAO_SISTEMA, GRUPOS_FUNCOES, FUNCOES, temFuncao, normalizarFuncoes, AREAS_ADMIN, areaAdminInicial, telaInicial, perfilLegado, sqlTemFuncao, PERFIS, ROTULOS_EVENTO, STATUS_INTEGRACAO, PRIORIDADES, prioridade, GRUPOS_KANBAN, grupoKanban, diasAvisoPrazo, diasParaPrazo, situacaoPrazo,
   ehEquipe, podeAtender, sqlMembroEquipe, podeAcompanhar, ehSupervisor, vePainel, equipesDoPainel, escopoPainel, podeTransferir, editaDados, supervisiona, veInternos, requisitos, cpfValido, fmtCpf, fmtData, fmtDataHora, hoje, prazoVencido, triagemFeita, inteiro, texto,
 };

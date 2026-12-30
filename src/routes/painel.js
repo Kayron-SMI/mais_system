@@ -2,10 +2,10 @@ const express = require('express');
 const db = require('../db');
 const email = require('../services/email');
 const { exigirEquipe, exigirFuncao, negar } = require('../middleware/auth');
-const { listarDemandas, contarDemandas, paginacao, opcoesFiltrosLista, ORDENS_LISTA, DIAS_A_VENCER, listarEquipe, equipesDaLista, equipeEscolhida, listarTiposAndamento, listarKanban, salvarOrdemKanban, DIAS_FINALIZADAS, lerPeriodo, ROTULOS_PERIODO } = require('../services/demandas');
+const { listarDemandas, contarDemandas, paginacao, opcoesFiltrosLista, ORDENS_LISTA, DIAS_A_VENCER, listarEquipe, equipesDaLista, equipeEscolhida, listarTiposAndamento, listarKanban, salvarOrdemKanban, salvarOrdemGrupo, DIAS_FINALIZADAS, lerPeriodo, ROTULOS_PERIODO } = require('../services/demandas');
 const { metricas, graficosDashboard } = require('../services/dashboards');
 const { listarLixeira, restaurar, apagarDefinitivamente } = require('../services/lixeira');
-const { inteiro, texto, ehEquipe, vePainel, temFuncao, equipesDoPainel, escopoPainel, fmtData } = require('../helpers');
+const { inteiro, texto, ehEquipe, vePainel, temFuncao, equipesDoPainel, escopoPainel, fmtData, GRUPOS_KANBAN } = require('../helpers');
 const preferencias = require('../services/preferencias');
 
 const router = express.Router();
@@ -154,11 +154,14 @@ router.post('/kanban/preferencias', exigirEquipe, async (req, res) => {
   res.json({ ok: true });
 });
 
-// Nova ordem de uma coluna (arrastar e soltar). Só reordena as demandas do próprio usuário: não muda status, nem gera evento
+// Nova ordem (arrastar e soltar): sem ordem ou com "manual", a coluna inteira; com prazo, prioridade ou recentes, só os
+// cards de um mesmo grupo (mesmo prazo, mesma prioridade ou mesmo dia). Só reordena as demandas do próprio usuário: não muda status, nem gera evento
 router.post('/kanban/ordem', exigirEquipe, async (req, res) => {
   const ids = String(req.body.ids || '').split(',').map((v) => inteiro(v)).filter((v) => v && v > 0);
   if (!ids.length || ids.length > 1000 || new Set(ids).size !== ids.length) return res.status(400).json({ ok: false, erro: 'Lista inválida.' });
-  const n = await salvarOrdemKanban(req.usuario.equipes_ids, req.usuario.id, ids);
+  const ordem = texto(req.body.ordem) || 'manual';
+  if (ordem !== 'manual' && !Object.prototype.hasOwnProperty.call(GRUPOS_KANBAN, ordem)) return res.status(400).json({ ok: false, erro: 'Ordenação inválida.' });
+  const n = ordem === 'manual' ? await salvarOrdemKanban(req.usuario.equipes_ids, req.usuario.id, ids) : await salvarOrdemGrupo(req.usuario.equipes_ids, req.usuario.id, ordem, ids);
   res.json({ ok: true, atualizadas: n });
 });
 

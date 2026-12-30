@@ -14,7 +14,7 @@
   <h1><span class="material-symbols-outlined">co_present</span> <%= titulo %></h1>
   <button type="button" class="botao secundario" data-abrir-modelos aria-haspopup="dialog" aria-controls="dlg-modelos"><span class="material-symbols-outlined">upload_file</span>Modelos</button>
 </div>
-<p class="dica">Escolha o que entra e baixe a apresentação pronta em PowerPoint (.pptx), no visual do seu modelo. Textos, tabelas e gráficos podem ser editados depois.</p>
+<p class="dica">Escolha o que entra e baixe a apresentação pronta em PowerPoint (.pptx), com as animações, no padrão da Mais Internet ou no visual de um modelo seu. Textos, tabelas e gráficos podem ser editados depois.</p>
 
 <div class="apres">
   <form class="apres-form" method="get" action="/apresentacoes" id="form-apres" data-filtro-auto data-filtro-swap>
@@ -76,14 +76,23 @@
           <p class="dica">Este modelo tem marcadores: os slides dele dizem o que entra, na ordem em que estão no arquivo.</p>
           <% ['resumo', 'graficos', 'lista', 'fichas'].forEach(function (n) { if (filtros[n]) { %><input type="hidden" name="<%= n %>" value="1"><% } }) %>
         <% } else { %>
+          <% if (modelo.padrao) { %><p class="dica">Padrão da Mais Internet: capa, missão e valores, as 4 chaves e a pauta entram sempre.</p><% } %>
           <fieldset class="apres-partes">
-            <legend>O que entra, depois da capa</legend>
-            <label class="check"><input type="checkbox" name="resumo" value="1" <%= filtros.resumo ? 'checked' : '' %>><span>Resumo em números<small class="bloco">Total, encerradas, prazo e tempo médio</small></span></label>
-            <label class="check"><input type="checkbox" name="graficos" value="1" <%= filtros.graficos ? 'checked' : '' %>><span>Gráficos<small class="bloco">Situação, atendente, tipo, equipe e entrega</small></span></label>
+            <legend><%= modelo.padrao ? 'O que entra, depois da pauta' : 'O que entra, depois da capa' %></legend>
+            <label class="check"><input type="checkbox" name="resumo" value="1" <%= filtros.resumo ? 'checked' : '' %>><span>Resumo em números<small class="bloco"><%= modelo.padrao ? 'Pendentes, entregas, prazo e tempo médio' : 'Total, encerradas, prazo e tempo médio' %></small></span></label>
+            <label class="check"><input type="checkbox" name="graficos" value="1" <%= filtros.graficos ? 'checked' : '' %>><span>Gráficos<small class="bloco"><%= modelo.padrao ? 'Os dos Dashboards, mais tipo, equipe, atendente e situação' : 'Situação, atendente, tipo, equipe, entrega e os dos Dashboards' %></small></span></label>
             <label class="check"><input type="checkbox" name="lista" value="1" <%= filtros.lista ? 'checked' : '' %>><span>Lista das demandas<small class="bloco">Em tabelas, separadas como escolhido acima</small></span></label>
             <label class="check"><input type="checkbox" name="fichas" value="1" <%= filtros.fichas ? 'checked' : '' %>><span>Um slide por demanda<small class="bloco">Descrição, dados e último andamento</small></span></label>
+            <% if (modelo.padrao) { %><label class="check"><input type="checkbox" name="proximos" value="1" <%= filtros.proximos ? 'checked' : '' %>><span>Próximos passos<small class="bloco">Até quatro cartões, no fim</small></span></label><% } %>
           </fieldset>
+          <% if (modelo.padrao && filtros.proximos) { %>
+          <label class="apres-passos">Quais são os próximos passos
+            <textarea name="passos" rows="3" maxlength="800" placeholder="Reunião com a Voalle: fechar a geração de contrato no Omni"><%= filtros.passos %></textarea>
+            <small class="bloco">Um por linha, como “Título: detalhe”. Em branco, o sistema sugere pelas demandas vencidas, a vencer e sem atendente.</small>
+          </label>
+          <% } %>
         <% } %>
+        <% if (!modelo.padrao) { // guardados para quando voltar ao padrão %><% if (filtros.proximos) { %><input type="hidden" name="proximos" value="1"><% } %><input type="hidden" name="passos" value="<%= filtros.passos %>"><% } else if (!filtros.proximos) { %><input type="hidden" name="passos" value="<%= filtros.passos %>"><% } %>
       </div>
     </section>
   </form>
@@ -142,8 +151,15 @@
             <label>Capa <select name="capa"><% bases(m, m.config.capa) %></select></label>
             <label>Slides de conteúdo <select name="conteudo"><% bases(m, m.config.conteudo) %></select></label>
             <label>Encerramento <select name="fim"><option value="">Sem encerramento</option><% bases(m, m.config.fim, true) %></select></label>
+            <label>Espaço livre no pé do slide <select name="rodape"><option value="">Automático</option><% rodapes.forEach(function (r) { %><option value="<%= r %>" <%= sel(r, m.config.rodape) %>><%= r %>% da altura</option><% }) %></select><small class="bloco">Aumente se o conteúdo cobrir o logo ou os selos</small></label>
             <% } %>
           </div>
+          <% if (!m.analise.marcados && m.analise.slides.length > 1) { %>
+          <fieldset class="apres-partes">
+            <legend>Slides que entram como estão, depois da capa (missão, valores...)</legend>
+            <% m.analise.slides.slice(1).forEach(function (s) { %><label class="check"><input type="checkbox" name="fixos" value="<%= s.n %>" <%= m.config.fixos.includes(s.n) ? 'checked' : '' %>><span>Slide <%= s.n %><% if (s.titulo) { %><small class="bloco"><%= s.titulo %></small><% } %></span></label><% }) %>
+          </fieldset>
+          <% } %>
           <label class="check"><input type="checkbox" name="para_todos" value="1" <%= m.para_todos ? 'checked' : '' %>><span>Disponível para todos</span></label>
           <button class="botao"><span class="material-symbols-outlined">save</span>Salvar</button>
         </form>

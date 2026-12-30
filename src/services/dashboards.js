@@ -4,6 +4,7 @@
 // - { todas: true } (função "Dashboards de todas as equipes", área Acompanhamento): todas as equipes. Junto com o escopo,
 //   escolher no filtro uma equipe que a pessoa supervisiona traz também as demandas abertas pelos integrantes dela.
 // Com mais de uma equipe no recorte, a equipe vira um filtro opcional (filtrosBrutos.equipe) e aparece a quebra "Por equipe".
+// extra: filtros das Apresentações que a tela não tem ({ responsavel, tipo, categoria, solicitante, aVencer: dias }).
 // "Entregue" = demanda encerrada, contada na data de conclusão (fuso de São Paulo).
 // Situação de entrega de cada demanda:
 //   em dia   = encerrada até o dia do prazo, ou aberta com prazo de hoje em diante;
@@ -12,7 +13,7 @@
 // Filtros: agrupamento (semanal/mensal/anual), período (de/até), status, situação de entrega e atendente (responsável).
 const db = require('../db');
 const { hoje, diasAvisoPrazo, sqlTemFuncao } = require('../helpers');
-const { sqlEscopo } = require('./demandas');
+const { sqlEscopo, sqlFiltrosExtras } = require('./demandas');
 
 const TZ = 'America/Sao_Paulo';
 const AGRUPAMENTOS = {
@@ -102,7 +103,7 @@ function lerFiltros(q = {}, tiposValidos = [], atendentesValidos = [], equipesVa
   return { agrupamento, unidade, de, ate, status, entrega, responsavel, equipe, avisos, personalizado };
 }
 
-async function metricas(filtrosBrutos = {}, { todas = false, escopo = null } = {}) {
+async function metricas(filtrosBrutos = {}, { todas = false, escopo = null, extra = null } = {}) {
   if (!todas && !escopo) throw new Error('metricas exige escopo ou todas: true');
   const { rows: tipos } = await db.query('SELECT id, nome, encerra FROM tipos_andamento WHERE ativo ORDER BY ordem, nome');
   // Equipes do filtro: todas = as que recebem chamados; escopo = as em que atende e as que supervisiona
@@ -141,6 +142,13 @@ async function metricas(filtrosBrutos = {}, { todas = false, escopo = null } = {
   else if (f.status !== 'todos') { params.push(Number(f.status)); conds.push(`d.status_id = $${params.length}`); }
   if (f.responsavel === 'sem') conds.push('d.responsavel_id IS NULL');
   else if (f.responsavel !== 'todos') { params.push(Number(f.responsavel)); conds.push(`d.responsavel_id = $${params.length}`); }
+  if (extra) {
+    const p = (v) => { params.push(v); return `$${params.length}`; };
+    conds.push(...sqlFiltrosExtras(extra, p));
+    if (extra.responsavel === 'sem') conds.push('d.responsavel_id IS NULL');
+    else if (/^\d+$/.test(String(extra.responsavel))) conds.push(`d.responsavel_id = ${p(Number(extra.responsavel))}`);
+    if (extra.aVencer) conds.push(`d.prazo BETWEEN $5::date AND $5::date + ${p(extra.aVencer)}::int`);
+  }
   let condEntrega = 'TRUE';
   if (f.entrega !== 'todas') { params.push(f.entrega); condEntrega = `situacao = $${params.length}`; }
   // A base já traz a situação de entrega, o período (unidade do agrupamento) e se cai na janela:

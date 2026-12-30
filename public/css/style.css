@@ -603,8 +603,6 @@ dialog.dialogo::backdrop { background: rgba(0, 0, 0, .5); }
 }
 
 /* ---------- Kanban (individual: demandas do responsável) ---------- */
-.kanban-ajuda { display: flex; align-items: flex-start; gap: var(--s-2); margin: 0 0 var(--s-4); }
-.kanban-ajuda .material-symbols-outlined { font-size: 18px; }
 .kanban { display: grid; grid-template-columns: repeat(3, minmax(280px, 1fr)); gap: var(--s-4); align-items: start; }
 .kanban-coluna { display: flex; flex-direction: column; min-width: 0; background: var(--superficie-2); border: 1px solid var(--divisor); border-radius: var(--raio); }
 .kanban-topo { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); border-bottom: 1px solid var(--divisor); }
@@ -632,6 +630,7 @@ dialog.dialogo::backdrop { background: rgba(0, 0, 0, .5); }
   .kcard:hover { transform: translateY(-2px); border-top-color: var(--borda-campo); border-right-color: var(--borda-campo); border-bottom-color: var(--borda-campo); box-shadow: 0 8px 24px rgba(0, 0, 0, .1); transition-duration: 180ms; }
 }
 .kcard.arrastando { opacity: .4; transform: none; box-shadow: none; }
+.kcard.fora-grupo { opacity: .45; cursor: not-allowed; } /* ordenado por prazo, prioridade ou dia: só troca com os do mesmo grupo */
 .kcard-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
 .kcard-topo > .prio { margin-left: auto; }
 .kcard-menu { margin-left: 0; }
@@ -654,6 +653,7 @@ details.menu-pontos > summary::-webkit-details-marker { display: none; }
 .menu-pontos-lista button, .menu-pontos-lista a { text-decoration: none; display: flex; align-items: center; gap: var(--s-3); min-height: 40px; padding: 0 var(--s-4); border: 0; background: none; color: var(--texto); font: inherit; font-size: .88rem; text-align: left; cursor: pointer; }
 .menu-pontos-lista button .material-symbols-outlined, .menu-pontos-lista a .material-symbols-outlined { color: var(--suave); }
 .menu-pontos-lista button:hover, .menu-pontos-lista a:hover { background: var(--hover); }
+.menu-pontos-lista button:disabled { opacity: .5; cursor: default; background: none; }
 .menu-pontos-form { display: contents; } /* ação do menu que posta (ex.: reenviar à Voalle) */
 .menu-pontos-lista button[aria-checked="true"] { color: var(--primaria); background: var(--primaria-clara); font-weight: 500; }
 .menu-pontos-lista button[aria-checked="true"] .material-symbols-outlined { color: var(--primaria); }
@@ -1001,7 +1001,6 @@ textarea.org-m-titulo:hover { border-color: var(--divisor); }
   body.tela-cheia .kanban { grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   body.tela-cheia .kanban-coluna { min-height: 0; overflow: hidden; }
   body.tela-cheia .kanban-lista { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  body.tela-cheia .kanban-ajuda { margin-bottom: var(--s-3); }
   body.tela-cheia .filtros { margin-bottom: var(--s-3); padding: var(--s-3) var(--s-4); }
 
   /* Demanda: histórico rola; a lateral rola só se não couber */
@@ -1595,6 +1594,8 @@ dialog.dialogo.seletor { width: min(880px, calc(100vw - 32px)); overflow-x: hidd
 .apres-partes { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--s-3) var(--s-4); margin: var(--s-4) 0 0; padding: 0; border: 0; }
 .apres-partes legend { margin-bottom: var(--s-2); padding: 0; font-size: .85rem; font-weight: 500; color: var(--suave); }
 .apres-partes label.check { margin: 0; }
+.apres-passos { display: block; margin: var(--s-4) 0 0; }
+.apres-passos small { font-weight: 400; }
 #ap-partes > .dica { margin: var(--s-4) 0 0; }
 .apres-previa { position: sticky; top: calc(var(--altura-topo, 56px) + var(--s-4)); display: flex; flex-direction: column; max-height: calc(100vh - 120px); margin: 0; }
 .apres-previa h2 .contador { font-size: .9rem; font-weight: 400; color: var(--suave); }

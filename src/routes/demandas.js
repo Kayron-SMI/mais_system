@@ -568,7 +568,7 @@ async function transferir(req, res) {
   const corpo = partes.join(' · ') + `\n${msg}`;
   await db.transacao(async (client) => {
     await client.query(
-      `UPDATE demandas SET equipe_id = $1, responsavel_id = $2, kanban_posicao = NULL,
+      `UPDATE demandas SET equipe_id = $1, responsavel_id = $2, kanban_posicao = NULL, kanban_grupos = NULL,
               categoria_id = CASE WHEN $3 THEN NULL ELSE categoria_id END,
               subcategoria_id = CASE WHEN $3 THEN NULL ELSE subcategoria_id END,
               item_id = CASE WHEN $3 THEN NULL ELSE item_id END,
@@ -644,6 +644,7 @@ router.post('/:id/andamento', async (req, res) => {
     await client.query(
       `UPDATE demandas SET status_id = $1, encerrada = $2, prazo = COALESCE($3, prazo),
               concluida_em = CASE WHEN $2 THEN now() ELSE concluida_em END,
+              kanban_grupos = CASE WHEN status_id = $1 THEN kanban_grupos END,
               kanban_posicao = CASE WHEN status_id = $1 THEN kanban_posicao END -- mudou de status: vai para o fim da coluna
         WHERE id = $4`,
       [tipo.id, tipo.encerra, novoPrazo || null, demanda.id]
@@ -684,7 +685,7 @@ router.post('/:id/reabrir', async (req, res) => {
 
   await db.transacao(async (client) => {
     await client.query(
-      'UPDATE demandas SET encerrada = FALSE, concluida_em = NULL, status_id = $1, kanban_posicao = NULL WHERE id = $2',
+      'UPDATE demandas SET encerrada = FALSE, concluida_em = NULL, status_id = $1, kanban_posicao = NULL, kanban_grupos = NULL WHERE id = $2',
       [tipo.id, demanda.id]
     );
     await registrarEvento(client, {
