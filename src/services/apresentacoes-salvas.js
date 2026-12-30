@@ -13,6 +13,7 @@ const { pintar } = require('./apresentacao-web');
 const { modeloPadrao } = require('./apresentacao-padrao');
 const { grupos } = require('./apresentacao-texto');
 const { GRAFICOS, graficoDoBloco } = require('./apresentacao-painel');
+const C = require('./apresentacao-comparar');
 const { caminhoArquivo } = require('./anexos');
 
 const MAX_POR_PESSOA = 100;
@@ -262,6 +263,7 @@ function opcoesEditor(a) {
     graficos: nomes(GRAFICOS).map((g) => ({ ...g, tem: !!graficoDoBloco(d, g.id) })), quebras: I.QUEBRAS.map((id) => ({ id, nome: GRAFICOS[`quebra:${id}`].replace('Entregas por', 'Por'), tem: d.painel.quebras.some((q) => q.chave === id) })),
     barras: I.CAMPOS_BARRAS.map((id) => ({ id, nome: GRAFICOS[id].replace('Demandas por', 'Por') })),
     por: I.POR.map((id) => ({ id, nome: { situacao: 'Situação', atendente: 'Atendente', tipo: 'Tipo de solicitação', solicitante: 'Solicitante', equipe: 'Equipe', nenhum: 'Não separar' }[id], grupos: id === 'nenhum' ? [] : grupos(d, id, MAX_LINHAS).map((g) => g.nome) })),
+    comparar: C.opcoes(d),
     demandas: [...d.linhas, ...d.pendentes.linhas].filter((l) => !vistas.has(l.id) && vistas.add(l.id)).map((l) => ({ id: l.id, nome: l.titulo, valores: [l.numero, l.atendente, l.situacao] })),
   };
 }

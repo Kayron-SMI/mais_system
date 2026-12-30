@@ -4,7 +4,9 @@
 // - { todas: true } (função "Dashboards de todas as equipes", área Acompanhamento): todas as equipes. Junto com o escopo,
 //   escolher no filtro uma equipe que a pessoa supervisiona traz também as demandas abertas pelos integrantes dela.
 // Com mais de uma equipe no recorte, a equipe vira um filtro opcional (filtrosBrutos.equipe) e aparece a quebra "Por equipe".
-// extra: filtros das Apresentações que a tela não tem ({ responsavel, tipo, categoria, solicitante, aVencer: dias }).
+// extra: filtros das Apresentações que a tela não tem ({ responsavel, tipo, categoria, solicitante, aVencer: dias,
+//   ateDia: só o que foi aberto ou entregue até esse dia de cada mês, para comparar com um mês em andamento }).
+// soSerie: devolve só { serie } (o histórico das Apresentações não usa os indicadores nem as quebras).
 // "Entregue" = demanda encerrada, contada na data de conclusão (fuso de São Paulo).
 // Situação de entrega de cada demanda:
 //   em dia   = encerrada até o dia do prazo, ou aberta com prazo de hoje em diante;
@@ -103,7 +105,7 @@ function lerFiltros(q = {}, tiposValidos = [], atendentesValidos = [], equipesVa
   return { agrupamento, unidade, de, ate, status, entrega, responsavel, equipe, avisos, personalizado };
 }
 
-async function metricas(filtrosBrutos = {}, { todas = false, escopo = null, extra = null } = {}) {
+async function metricas(filtrosBrutos = {}, { todas = false, escopo = null, extra = null, soSerie = false } = {}) {
   if (!todas && !escopo) throw new Error('metricas exige escopo ou todas: true');
   const { rows: tipos } = await db.query('SELECT id, nome, encerra FROM tipos_andamento WHERE ativo ORDER BY ordem, nome');
   // Equipes do filtro: todas = as que recebem chamados; escopo = as em que atende e as que supervisiona
@@ -149,6 +151,8 @@ async function metricas(filtrosBrutos = {}, { todas = false, escopo = null, extr
     else if (/^\d+$/.test(String(extra.responsavel))) conds.push(`d.responsavel_id = ${p(Number(extra.responsavel))}`);
     if (extra.aVencer) conds.push(`d.prazo BETWEEN $5::date AND $5::date + ${p(extra.aVencer)}::int`);
   }
+  let ateDia = () => '';
+  if (extra && extra.ateDia) { params.push(extra.ateDia); const n = `$${params.length}::int`; ateDia = (col) => ` AND EXTRACT(DAY FROM ${LOCAL(col)}) <= ${n}`; }
   let condEntrega = 'TRUE';
   if (f.entrega !== 'todas') { params.push(f.entrega); condEntrega = `situacao = $${params.length}`; }
   // A base já traz a situação de entrega, o período (unidade do agrupamento) e se cai na janela:
@@ -157,8 +161,8 @@ async function metricas(filtrosBrutos = {}, { todas = false, escopo = null, extr
       SELECT d.*, ${SITUACAO('$5')} AS situacao,
              date_trunc($2, ${LOCAL('d.criada_em')}) AS per_abertura,
              date_trunc($2, ${LOCAL('d.concluida_em')}) AS per_entrega,
-             ${LOCAL('d.criada_em')}::date BETWEEN $3::date AND $4::date AS jan_abertura,
-             COALESCE(${LOCAL('d.concluida_em')}::date BETWEEN $3::date AND $4::date, FALSE) AS jan_entrega
+             (${LOCAL('d.criada_em')}::date BETWEEN $3::date AND $4::date${ateDia('d.criada_em')}) AS jan_abertura,
+             COALESCE(${LOCAL('d.concluida_em')}::date BETWEEN $3::date AND $4::date${ateDia('d.concluida_em')}, FALSE) AS jan_entrega
         FROM demandas d WHERE ${conds.join(' AND ')}) x WHERE ${condEntrega})`;
   const NA_JANELA = (col) => (col === 'd.criada_em' ? 'd.jan_abertura' : 'd.jan_entrega');
 
@@ -179,6 +183,8 @@ async function metricas(filtrosBrutos = {}, { todas = false, escopo = null, extr
     s.rotulo = rotulo(f.unidade, s.ini);
     s.entregues = s.no_prazo + s.atrasadas + s.sem_prazo;
   }
+
+  if (soSerie) return { serie };
 
   // Indicadores do período e da situação atual (com os mesmos filtros de status e entrega)
   params.push(diasAvisoPrazo());

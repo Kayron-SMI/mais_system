@@ -112,7 +112,7 @@ function svgBarras(w, h, { titulo, itens, series, cor: base, pt, letra, semTitul
   return linhas + reta(x0, topo, x0, h - pe, letra, 1.5, 18) + (series ? legenda(series, w, h - tam * 0.8, tam, letra) : '');
 }
 
-function svgColunas(w, h, { tipo, itens, series, cor: base, pt, letra, fundo, compacto, raso }) {
+function svgColunas(w, h, { tipo, itens, series, cor: base, pt, letra, fundo, compacto, raso, agrupado }) {
   const tam = pt * PT;
   const n = itens.length;
   const topo = 28 + tam * 2.6;
@@ -120,13 +120,13 @@ function svgColunas(w, h, { tipo, itens, series, cor: base, pt, letra, fundo, co
   const emLinha = tipo === 'linhas';
   const lista = series || [{ nome: 'Demandas', cor: base }];
   const valores = itens.map((i) => (series ? i.valores : [i.n]));
-  const maior = Math.max(1, ...valores.map((v) => (emLinha ? Math.max(...v) : v.reduce((a, b) => a + b, 0))));
+  const maior = Math.max(1, ...valores.map((v) => (emLinha || agrupado ? Math.max(...v) : v.reduce((a, b) => a + b, 0))));
   const { topo: teto, passo: menor } = escala(maior);
   const passo = menor * (raso ? 2 : 1);
   const comTabela = series && !compacto;
   const x0 = comTabela ? 40 + tam + Math.max(...lista.map((s) => larg(s.nome, tam))) + 24 : 32 + larg(teto, tam) + 16;
   const x1 = w - 32;
-  const base0 = h - (comTabela ? linha * (lista.length + 1) + 20 : series ? tam * 3.9 : tam * 2.2);
+  const base0 = h - (comTabela ? linha * (lista.length + 1) + 20 : series ? tam * 3.9 : itens.some((i) => i.sub) ? tam * 3.7 : tam * 2.2);
   const lugarX = (i) => x0 + ((x1 - x0) * (i + 0.5)) / n;
   const y = (v) => base0 - (v / teto) * (base0 - topo);
   const cada = (x1 - x0) / n;
@@ -134,17 +134,22 @@ function svgColunas(w, h, { tipo, itens, series, cor: base, pt, letra, fundo, co
   if (series) for (let v = 0; v <= teto + 1e-9; v += passo) s += reta(x0, y(v), x1, y(v), letra, 1.5, v ? 14 : 30) + txt(x0 - 12, y(v) + tam * 0.35, Math.round(v * 100) / 100, { tam, c: letra, a: 'end', alfa: 80 });
   else s += reta(x0, base0, x1, base0, letra, 1.5, 30);
   const pula = Math.max(1, Math.ceil((Math.max(...itens.map((i) => larg(i.nome, tam))) + 10) / cada));
-  itens.forEach((it, i) => { if (i % pula === 0) s += txt(lugarX(i), base0 + linha * 0.72, it.nome, { tam, c: letra, a: 'middle', extra: marca(it) }); });
+  itens.forEach((it, i) => { if (i % pula === 0) s += txt(lugarX(i), base0 + linha * 0.72, it.nome, { tam, c: letra, a: 'middle', extra: marca(it) }) + (it.sub ? txt(lugarX(i), base0 + linha * 0.72 + tam * 1.35, it.sub, { tam, c: letra, b: true, a: 'middle' }) : ''); });
   if (emLinha) {
     lista.forEach((g, k) => {
-      const pontos = valores.map((v, i) => [lugarX(i), y(v[k])]);
-      s += `<polyline class="g-traca" style="--i:${k}" pathLength="1" points="${pontos.map((q) => q.map(N).join(',')).join(' ')}" fill="none" stroke="${cor(g.cor, g.alfa)}" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>`
-        + pontos.map((q, i) => `<circle class="g-surge" style="--i:${i}" cx="${N(q[0])}" cy="${N(q[1])}" r="8" fill="${cor(g.cor, g.alfa)}" stroke="${cor(fundo || 'bg1')}" stroke-width="3"><title>${esc(`${itens[i].nome}, ${g.nome.toLowerCase()}: ${valores[i][k]}`)}</title></circle>`).join('');
+      const pontos = valores.map((v, i) => [lugarX(i), y(v[k] || 0), i]).filter(([, , i]) => valores[i][k] !== null);
+      s += `<polyline class="g-traca" style="--i:${k}" pathLength="1" points="${pontos.map((q) => `${N(q[0])},${N(q[1])}`).join(' ')}" fill="none" stroke="${cor(g.cor, g.alfa)}" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>`
+        + pontos.map(([px, py, i]) => `<circle class="g-surge" style="--i:${i}" cx="${N(px)}" cy="${N(py)}" r="8" fill="${cor(g.cor, g.alfa)}" stroke="${cor(fundo || 'bg1')}" stroke-width="3"><title>${esc(`${itens[i].nome}, ${g.nome.toLowerCase()}: ${valores[i][k]}`)}</title></circle>`).join('');
     });
   } else {
     const lar = cada / (n > 5 ? 1.5 : 1.9);
     valores.forEach((v, i) => {
       let soma = 0;
+      if (agrupado) { // lado a lado
+        const cada1 = lar / v.length;
+        s += `<g class="g-sobe" style="--i:${i}">${v.map((q, k) => (q ? ret(lugarX(i) - lar / 2 + cada1 * k + 2, y(q), cada1 - 4, base0 - y(q), lista[k].cor, '', i, `${itens[i].nome}, ${lista[k].nome}: ${q}`, lista[k].alfa) : '')).join('')}</g>`;
+        return;
+      }
       s += `<g class="g-sobe" style="--i:${i}">${v.map((q, k) => { const de = y(soma); soma += q; const ate = y(soma); return q ? ret(lugarX(i) - lar / 2, ate, lar, de - ate - (k ? 3 : 0), series ? lista[k].cor : itens[i].cor || base, '', i, `${itens[i].nome}${series ? `, ${lista[k].nome.toLowerCase()}` : ''}: ${q}`, series ? lista[k].alfa : 0) : ''; }).join('')}</g>`;
       if (!series) s += txt(lugarX(i), y(soma) - 12, soma, { tam, c: letra, b: true, a: 'middle', extra: ` class="g-surge" style="--i:${i}"` });
     });
@@ -155,7 +160,7 @@ function svgColunas(w, h, { tipo, itens, series, cor: base, pt, letra, fundo, co
       const yl = t0 + linha * k;
       const meio = yl + linha * 0.7;
       s += reta(32, yl, x1, yl, letra, 1, 18) + (emLinha ? reta(32, meio - tam * 0.33, 32 + tam, meio - tam * 0.33, g.cor, 5.5, g.alfa) : ret(34, meio - tam * 0.75, tam * 0.8, tam * 0.8, g.cor, '', 0, g.nome, g.alfa)) + txt(32 + tam + 12, meio, g.nome, { tam, c: letra });
-      valores.forEach((v, i) => { s += txt(lugarX(i), meio, v[k], { tam: Math.min(tam, (cada * 1.7) / Math.max(1, String(v[k]).length)), c: letra, a: 'middle' }); });
+      valores.forEach((v, i) => { s += txt(lugarX(i), meio, v[k] === null ? '' : v[k], { tam: Math.min(tam, (cada * 1.7) / Math.max(1, String(v[k]).length)), c: letra, a: 'middle' }); });
     });
   } else if (series) s += legenda(lista, w, h - tam * 0.8, tam, letra, emLinha);
   return s;
@@ -169,7 +174,7 @@ function svgRosca(w, h, { itens }) {
   return arco(100, itens[1].cor, itens[1].alfa, '') + (itens[0].n ? arco((itens[0].n / total) * 100, itens[0].cor, 0, 'g-volta') : '');
 }
 
-const descricao = ({ titulo, itens, series }) => `${titulo}: ${itens.map((i) => `${i.nome} ${series ? `(${series.map((s, k) => `${s.nome.toLowerCase()} ${i.valores[k]}`).join(', ')})` : i.n}`).join(', ')}`;
+const descricao = ({ titulo, itens, series }) => `${titulo}: ${itens.map((i) => `${i.nome} ${series ? `(${series.map((s, k) => `${s.nome.toLowerCase()} ${i.valores[k] === null ? '–' : i.valores[k]}`).join(', ')})` : i.n}${i.sub ? ` (${i.sub})` : ''}`).join(', ')}`;
 function grafico(r, o) {
   const [w, h] = [r.w / PX, r.h / PX];
   const { fundo = 'bg1', letra = 'tx1', pt } = o;

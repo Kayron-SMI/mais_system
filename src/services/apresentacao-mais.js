@@ -13,6 +13,7 @@ const pptx = require('./pptx');
 const { PT, corta, quebrar, caber, paginar, grupos, plural, tempo } = require('./apresentacao-texto');
 const P = require('./apresentacao-painel');
 const I = require('./apresentacao-itens');
+const C = require('./apresentacao-comparar');
 const { layoutParte, FIXOS, R, PX } = require('./apresentacao-padrao');
 const { comTrocas } = require('./apresentacao-trocas');
 
@@ -89,6 +90,10 @@ const PAGINAS = {
     if (!serie || !serie.abertas) return [];
     const pico = serie.pontos.reduce((m, x) => (x.abertas > m.abertas ? x : m));
     return [{ titulo: `${demandas(serie.abertas)} em ${serie.nome}, pico ${serie.unidade === 'mes' ? 'em' : 'na'} ${pico.completo}` }];
+  },
+  comparativo(d, i) {
+    const c = C.montar(d, i);
+    return c ? [{ titulo: c.titulo, comparativo: c }] : [];
   },
   prazo({ painel: { serie } }) {
     if (!serie || !serie.entregues) return [];
@@ -173,7 +178,7 @@ function roteiro(d, opcoes) {
   const g = d.graficos;
   if (d.encontradas > d.linhas.length) avisos.push(`O filtro trouxe ${d.encontradas} demandas: os números e gráficos usam as primeiras ${d.linhas.length}. Diminua o período para ter todas.`);
   if (opcoes.graficos) {
-    parte(doAno, [{ tipo: 'tendencia' }, { tipo: 'prazo' }]);
+    parte(doAno || 'Comparativo', [{ tipo: 'tendencia' }, { tipo: 'comparativo', modo: 'meses' }, { tipo: 'prazo' }]);
     // Com um grupo só não há o que comparar
     const slides = [g.tipo.length > 1 && { tipo: 'tipos' }, ...['equipesolicitante', 'atendente', 'situacao'].map((campo) => g[campo].length > 1 && { tipo: 'barras', campo })].filter(Boolean);
     if (!slides.length) avisos.push('Gráficos: não há o que comparar nesse filtro (tudo cai no mesmo grupo).');
@@ -260,6 +265,15 @@ function desenhista(d, formas, fotos = () => null) {
     p.grafico(r, { pt: 12, ...opcoes, letra: TINTA, fundo: 'tx1', redondo: true }, efeito, ordem, opcoes.tipo === 'linhas' ? 0 : opcoes.itens.length);
   }
 
+  // Comparativo: colunas com a variação embaixo (a última em dourado) ou o antes e o depois lado a lado
+  function comparar(p, r, g, ordem, op = {}) {
+    if (g.series) { painel(p, r, { ...P.comparativo({ grafico: g }, CORES), ...op }, g.tipo === 'linhas' ? 'tracar' : 'subir', ordem); return; }
+    p.grafico(r, {
+      pt: 12, ...op, tipo: 'colunas', titulo: g.titulo, cor: 'accent2', letra: TINTA, fundo: 'tx1', redondo: true, esquerda: true,
+      itens: g.itens.map((i, k) => ({ ...i, cor: k === g.itens.length - 1 ? 'accent1' : 'accent2' })),
+    }, 'subir', ordem, g.itens.length);
+  }
+
   function tabela(p, s, efeito, ordem, dd = d, semPapel = false) {
     if (!semPapel) papel(p, s.cartao, efeito, ordem);
     const { colunas, cabecalho, pt, margem, alturas } = s.tabela;
@@ -305,6 +319,13 @@ function desenhista(d, formas, fotos = () => null) {
           itens: pontos.map((m) => ({ nome: m.rotulo, n: m.abertas, cor: m === pico ? 'accent1' : 'accent2' })),
         }, 'subir', 2, pontos.length);
       }
+      fim(5);
+    },
+    comparativo(p, s) {
+      const { grafico: g, destaques, nota } = s.comparativo;
+      const fim = topo(p, s, `Fonte: Mais System${nota ? `. ${nota}` : `, dados de ${d.data}.`}`);
+      destaques.forEach(([valor, legenda], i) => destaque(p, [ESQ, [320, 505, 686][i], 420], valor, legenda, 'left', i + 2, i ? { cor: 'tx1', traco: 'accent3' } : {}));
+      comparar(p, R(620, TOPO, 1172, FUNDO - TOPO), g, 2);
       fim(5);
     },
     prazo(p, s) {
@@ -496,6 +517,7 @@ function desenhista(d, formas, fotos = () => null) {
       const [, , w, h] = c;
       const raso = h < 300; // espaço baixo: letra menor e menos linhas na grade
       const cabem = Math.max(2, Math.floor((h - (g.series ? 130 : 90)) / (raso ? 40 : 46))); // barras: o resto vira "Outros"
+      if (b.grafico.startsWith('comparar:')) return comparar(p, R(...c), g.series ? { ...g, series: g.series.map((x) => x.nome) } : { ...g, itens: g.itens.map((i) => (w < 900 && g.itens.length > 6 ? { ...i, sub: '' } : i)) }, ordem, { compacto: w < 900 || h < 400, raso, pt: raso ? 10 : 12 });
       if (!g.series) return barras(p, R(...c), g.titulo, P.juntarResto(g.itens, cabem), ordem);
       const deitado = g.tipo === 'barras';
       return painel(p, R(...c), { ...g, itens: deitado ? P.juntarResto(g.itens, cabem) : g.itens, compacto: !deitado && (w < 900 || h < 400), raso, pt: raso ? 10 : 12 }, g.tipo === 'linhas' ? 'tracar' : deitado ? 'crescer' : 'subir', ordem);

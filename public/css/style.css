@@ -1726,6 +1726,7 @@ dialog.dialogo.seletor { width: min(880px, calc(100vw - 32px)); overflow-x: hidd
 .edap-toque { display: none; }
 .edap-dica { display: inline-flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-2); font-size: .85rem; color: var(--suave); }
 .edap-dica .material-symbols-outlined { font-size: 18px; }
+.edap-com { font-size: .85rem; color: var(--suave); }
 .edap-risco { width: 1px; height: 24px; background: var(--divisor); }
 .edap-tipos { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
 .edap-tipos .icone-botao[aria-pressed="true"], .edap-contexto > .icone-botao[aria-pressed="true"] { background: var(--primaria-clara); color: var(--primaria); }

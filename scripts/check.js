@@ -256,6 +256,10 @@ const pontosApres = ['2026-09-01', '2026-10-01', '2026-11-01', '2026-12-01'].map
 const linhasApres = [{ nome: 'Comercial <b> & "x"', no_prazo: 12, atrasadas: 3, sem_prazo: 1, total: 16 }, { nome: 'Sem equipe', no_prazo: 0, atrasadas: 1, sem_prazo: 0, total: 1 }];
 dadosApres.painel = { indicadores: { abertas: 30, entregues: 17, no_prazo: 12, atrasadas: 4, pct_no_prazo: 75, tempo_medio: 2.4 }, serie: apres.montarSerie(pontosApres, { nome: '2026', unidade: 'mes', dataHoje: '2026-12-28' }),
   quebras: ['solicitante', 'pessoa', 'subcategoria'].map((chave) => ({ chave, titulo: 'Por ' + chave, linhas: linhasApres })) };
+// Dois anos de histórico: o sistema começou em jul/2025 e dezembro de 2026 está no dia 10
+const comparativo = require('../src/services/apresentacao-comparar');
+const mesesApres = Array.from({ length: 24 }, (_, k) => { const n = k < 6 ? 0 : k < 12 ? 10 : 12; return { ini: `${k < 12 ? 2025 : 2026}-${String((k % 12) + 1).padStart(2, '0')}-01`, abertas: k === 23 ? 6 : n, entregues: n / 2, no_prazo: n / 2, atrasadas: 0 }; });
+dadosApres.painel.historico = comparativo.montarHistorico(mesesApres, mesesApres.map((m, k) => (k === 23 ? m : { ...m, abertas: m.abertas / 2 })), 10);
 const tudoApres = { agrupar: 'situacao', resumo: true, graficos: true, lista: true, fichas: true };
 const padraoApres = apres.modeloDoSistema();
 const analiseEx = apres.analisar(apres.modeloExemplo());
@@ -324,6 +328,27 @@ casos['apresentacao-ver-indisponivel'] = { view: 'apresentacao-ver', titulo: 'x'
   } catch (err) {
     falhas += 1;
     console.error(`FALHA apresentação editada: ${err.message}`);
+  }
+  // Comparativos: mês em andamento contra os mesmos dias, ano que começou no meio e o que não dá para comparar
+  try {
+    const C = comparativo;
+    const ver = (item) => { const c = C.montar(dadosApres, item); return c && [c.titulo, ...c.destaques.map((x) => x[0])].join(' | '); };
+    const espera = [
+      [{ modo: 'meses' }, 'Demandas abertas ficaram estáveis em dezembro | 138 | 0% | +20%'], // até o dia 10: 6 em nov. e 6 em dez.; no ano, de jul. a 10/12: 66 contra 55
+      [{ modo: 'anos' }, 'Demandas abertas cresceram 20% de 2025 para 2026 | +20% | 66 | 55'],
+      [{ modo: 'periodos', de: '2025-08', para: '2026-08' }, 'Demandas abertas cresceram 20% de agosto de 2025 para agosto de 2026 | +20% | 12 | 10'],
+      [{ modo: 'periodos', medida: 'atrasadas' }, 'Entregas com atraso: novembro e dezembro | – | 0 | 0'],
+    ];
+    for (const [item, certo] of espera) if (ver(item) !== certo) throw new Error(`${JSON.stringify(item)}: "${ver(item)}" em vez de "${certo}"`);
+    if (C.montar({ painel: { historico: null, serie: null } }, { modo: 'meses' }) || C.montar({ painel: { serie: dadosApres.painel.serie } }, { modo: 'anos' })) throw new Error('comparou sem ter o outro lado');
+    if (!C.montar({ painel: { serie: dadosApres.painel.serie } }, { modo: 'meses' })) throw new Error('apresentação salva antes do comparativo ficou sem o mês a mês');
+    const semana = { unidade: 'semana', nome: '2026', parcial: true, pontos: [4, 6, 1].map((abertas, k) => ({ abertas, rotulo: `${k + 1}/12`, completo: `semana de ${k + 1}/12` })) };
+    const so = C.montar({ painel: { serie: semana, historico: { dia: 20, meses: [mesesApres[23]].map((m) => ({ ...m, mes: '2026-12', ate_dia: m })) } } }, { modo: 'meses' });
+    if (!so || so.grafico.itens.map((i) => i.sub).join('|') !== '|+50%|' || so.destaques[1][0] !== '+50%') throw new Error('com um mês só, devia comparar semana a semana');
+    console.log('ok   comparativos');
+  } catch (err) {
+    falhas += 1;
+    console.error(`FALHA comparativos: ${err.message}`);
   }
   // Texto dos dados mudado clicando nele: sai na tela e no .pptx; se o dado mudar, a troca não vale mais
   try {

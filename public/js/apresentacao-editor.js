@@ -358,7 +358,7 @@
     pg.hidden = paginas.length < 2;
     $('edap-pagina').textContent = (pagina + 1) + ' / ' + paginas.length;
     var aviso = $('edap-aviso');
-    aviso.textContent = s.oculto ? 'Oculto na apresentação' : d && d.vazio ? (s.tipo === 'blocos' ? 'Vazio: não aparece na apresentação' : 'Sem dados neste período: não aparece') : '';
+    aviso.textContent = s.oculto ? 'Oculto na apresentação' : d && d.vazio ? (s.tipo === 'blocos' ? 'Vazio: não aparece na apresentação' : s.tipo === 'comparativo' ? 'Não há outro período para comparar: não aparece' : 'Sem dados neste período: não aparece') : '';
     aviso.hidden = !aviso.textContent;
     var f = $('edap-ferramentas');
     f.querySelector('[data-acao="subir"]').disabled = atual === 0;
@@ -620,10 +620,35 @@
     ]);
     return d;
   }
+  // Comparativo: em branco = o mais recente (acompanha os dados); a lista mostra o que está valendo
+  function doComparativo(s) {
+    var C = D.comparar;
+    var tem = function (lista, id) { return lista.some(function (o) { return o.id === id; }); };
+    var zerar = function () { s.ano = s.com = s.de = s.para = ''; s.trocas = []; };
+    var r = [escolha(s, 'modo', 'Comparar', C.modos, zerar), escolha(s, 'medida', 'O que contar', C.medidas)];
+    // Dois lados (anos ou períodos): o comparado é o anterior ao escolhido, se a pessoa não disser outro
+    var lados = function (lista, novo, velho) {
+      var v = {};
+      v.novo = tem(lista, s[novo]) ? s[novo] : (lista[0] || {}).id;
+      var outros = lista.filter(function (o) { return o.id !== v.novo; });
+      v.velho = tem(outros, s[velho]) ? s[velho] : ((outros.filter(function (o) { return o.id < v.novo; })[0] || outros[0]) || {}).id;
+      if (!outros.length) return;
+      r.push(escolha(v, 'velho', 'Comparar', outros, function () { s[velho] = v.velho; s[novo] = v.novo; }), el('span', { classe: 'edap-com', texto: 'com' }),
+        escolha(v, 'novo', 'Com', lista, function () { s[novo] = v.novo; if (s[velho] === v.novo) s[velho] = ''; }));
+    };
+    if (s.modo === 'meses' && C.anosDosMeses.length) {
+      var v = { ano: tem(C.anosDosMeses, s.ano) ? s.ano : C.anosDosMeses[0].id };
+      r.push(escolha(v, 'ano', 'Período', C.anosDosMeses, function () { s.ano = v.ano; }));
+    }
+    if (s.modo === 'anos') lados(C.periodos.ano, 'ano', 'com');
+    if (s.modo === 'periodos') { r.push(escolha(s, 'trecho', 'Tamanho do período', C.trechos, function () { s.de = s.para = ''; })); lados(C.periodos[s.trecho], 'para', 'de'); }
+    return r;
+  }
   function doSlide(s) {
     if (s.tipo === 'fixo') return [el('span', { classe: 'edap-dica' }, [icone('lock'), 'Slide da empresa'])];
     if (s.tipo === 'blocos') return [botaoDivisao(s)];
     if (s.tipo === 'proximos') return [s.passos.length < 4 ? el('button', { type: 'button', classe: 'botao secundario', onclick: function () { mudar(function () { s.passos.push({ titulo: 'Novo passo', detalhe: '' }); }); montarContexto(); } }, [icone('add'), 'Passo']) : null];
+    if (s.tipo === 'comparativo') return doComparativo(s);
     if (s.tipo === 'barras') return [escolha(s, 'campo', 'Demandas por', D.barras)];
     if (s.tipo === 'quebras') {
       var par = { a: s.chaves[0], b: s.chaves[1] || '' };

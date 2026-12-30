@@ -4,6 +4,7 @@
 // Slides de blocos: um layout (LAYOUTS) e, em cada espaço, um texto, uma foto, um número, um gráfico ou uma lista.
 const crypto = require('crypto');
 const { GRAFICOS, graficoDoBloco } = require('./apresentacao-painel');
+const C = require('./apresentacao-comparar');
 const { tempo } = require('./apresentacao-texto');
 
 const LIMITES = { slides: 150, titulo: 140, parte: 60, sub: 90, tituloBloco: 80, texto: 1200, legenda: 120, passoTitulo: 60, passoDetalhe: 180, escolhidas: 30, trocas: 300 };
@@ -14,6 +15,7 @@ const TIPOS = {
   pauta: { nome: 'Pauta', icone: 'format_list_numbered' },
   secao: { nome: 'Abertura de parte', icone: 'bookmark' },
   tendencia: { nome: 'Tendência no ano', icone: 'monitoring' },
+  comparativo: { nome: 'Comparativo', icone: 'compare_arrows' },
   prazo: { nome: 'Entregas no prazo, mês a mês', icone: 'event_available' },
   tipos: { nome: 'Por tipo de solicitação', icone: 'bar_chart' },
   barras: { nome: 'Gráfico de barras', icone: 'bar_chart' },
@@ -124,6 +126,7 @@ function normalizar(i) {
     case 'secao': return { ...item, sub: linha(i.sub, LIMITES.sub) };
     case 'fixo': return { ...item, parte: '', titulo: '', n: i.n === 1 ? 1 : 0 };
     case 'pauta': return { ...item, parte: '' };
+    case 'comparativo': return { ...item, ...C.normalizar(i) };
     case 'barras': return { ...item, campo: CAMPOS_BARRAS.includes(i.campo) ? i.campo : 'situacao' };
     case 'quebras': { const c = [...new Set(Array.isArray(i.chaves) ? i.chaves : [])].filter((k) => QUEBRAS.includes(k)).slice(0, 2); return { ...item, chaves: c.length ? c : ['categoria'] }; }
     case 'lista': return { ...item, por: POR.includes(i.por) ? i.por : 'situacao', grupo: linha(i.grupo, 200) };
@@ -188,6 +191,7 @@ function modelos(d) {
       slide('Gráfico e números', 'maiordois', [{ tipo: 'grafico', grafico: 'tipo' }, numero('abertas'), numero('entregues', true)], { titulo: 'O período em números' }),
       slide('Dois gráficos', 'dois', [{ tipo: 'grafico', grafico: 'situacao' }, { tipo: 'grafico', grafico: 'atendente' }], { titulo: 'Como as demandas estão' }),
       slide('Demandas escolhidas', 'um', [{ tipo: 'lista', lista: 'escolhidas', titulo: 'Destaques', demandas: d.linhas.slice(0, 5).map((l) => l.id) }], { titulo: 'Destaques do período' }),
+      { nome: 'Crescimento mês a mês', item: { tipo: 'comparativo', modo: 'meses' } }, { nome: 'Ano a ano', item: { tipo: 'comparativo', modo: 'anos' } }, { nome: 'Total por ano', item: { tipo: 'comparativo', modo: 'totais' } }, { nome: 'Comparar dois períodos', item: { tipo: 'comparativo', modo: 'periodos' } },
       { nome: 'Indicadores das entregas', item: { tipo: 'entregas' } }, { nome: 'Tendência no ano', item: { tipo: 'tendencia' } }, { nome: 'Entregas no prazo, mês a mês', item: { tipo: 'prazo' } },
       ...(quebras.length ? [{ nome: 'Entregas por grupo', item: { tipo: 'quebras', chaves: quebras.slice(0, 2) } }] : []),
       { nome: 'Por tipo de solicitação', item: { tipo: 'tipos' } }, { nome: 'Por equipe que pediu', item: { tipo: 'barras', campo: 'equipesolicitante' } }, { nome: 'Por atendente', item: { tipo: 'barras', campo: 'atendente' } }, { nome: 'Por situação', item: { tipo: 'barras', campo: 'situacao' } },

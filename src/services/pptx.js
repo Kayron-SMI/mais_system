@@ -274,7 +274,7 @@ class Pptx {
     this.gravar(parte, xmlGrafico(opcoes), TIPO.chart);
     this.gravarRels(parte, [{ id: 'rId1', tipo: `${REL}package`, alvo: plan }]);
     const id = this.novoRel(slide, 'chart', parte);
-    const descr = `${titulo}: ${itens.map((i) => `${i.nome} ${opcoes.series ? `(${opcoes.series.map((s, k) => `${s.nome.toLowerCase()} ${i.valores[k]}`).join(', ')})` : i.n}`).join(', ')}`;
+    const descr = `${titulo}: ${itens.map((i) => `${i.nome} ${opcoes.series ? `(${opcoes.series.map((s, k) => `${s.nome.toLowerCase()} ${i.valores[k] === null ? '–' : i.valores[k]}`).join(', ')})` : i.n}${i.sub ? ` (${i.sub})` : ''}`).join(', ')}`;
     return this.desenhar(slide, `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="__ID__" name="${esc(titulo)}" descr="${esc(descr)}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>${xfrm(r, 'p')}<a:graphic><a:graphicData uri="${NS.c}"><c:chart r:id="${id}"/></a:graphicData></a:graphic></p:graphicFrame>`)[0];
   }
 
@@ -522,15 +522,16 @@ function tabela(r, { colunas, linhas, alturas, cabecalho, pt, cores, margem, pap
 // Gráfico com mais de uma série: series = [{ nome, cor, alfa, letra }] e itens = [{ nome, valores: [um por série] }].
 // 'linhas' (uma por série) e 'colunas' (empilhadas) têm eixo com grade e a tabela dos números embaixo, com a legenda nela;
 // (compacto = sem a tabela, com a legenda embaixo, para espaços pequenos; raso = metade das linhas da grade);
+// agrupado = colunas lado a lado, em vez de empilhadas; valor null = sem ponto (ex.: mês que ainda não chegou);
 // 'barras' (deitadas, empilhadas) têm o número dentro de cada pedaço em que ele cabe e a legenda embaixo
-function xmlGraficoSeries({ tipo, titulo, series, itens, pt, letra: tinta = 'tx1', fundo = 'bg1', redondo = false, compacto = false, raso = false }) {
+function xmlGraficoSeries({ tipo, titulo, series, itens, pt, letra: tinta = 'tx1', fundo = 'bg1', redondo = false, compacto = false, raso = false, agrupado = false }) {
   const tinto = LINHA.replace('tx1', tinta);
   const letra = (tam, b, cor = tinta) => `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${N(tam * 100)}" b="${b ? 1 : 0}"><a:solidFill>${/^[0-9A-F]{6}$/i.test(cor) ? `<a:srgbClr val="${cor}"/>` : `<a:schemeClr val="${cor}"/>`}</a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="pt-BR"/></a:p></c:txPr>`;
   const n = itens.length;
   const deitado = tipo === 'barras';
   const emLinha = tipo === 'linhas';
   const total = (i) => i.valores.reduce((a, v) => a + v, 0);
-  const maior = Math.max(0, ...itens.map((i) => (emLinha ? Math.max(...i.valores) : total(i))));
+  const maior = Math.max(0, ...itens.map((i) => (emLinha || agrupado ? Math.max(...i.valores) : total(i))));
   const eixo = escala(maior);
   const vazio = '<c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/>';
   const linha = (cor, w, alfa) => `<a:ln w="${w}" cap="rnd">${cheio(cor, alfa)}<a:round/></a:ln>`;
@@ -543,11 +544,11 @@ function xmlGraficoSeries({ tipo, titulo, series, itens, pt, letra: tinta = 'tx1
     const rotulos = deitado ? `<c:dLbls>${pequenos.map(([, j]) => `<c:dLbl><c:idx val="${j}"/><c:delete val="1"/></c:dLbl>`).join('')}<c:numFmt formatCode="0" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${letra(pt, true, s.letra)}<c:dLblPos val="ctr"/>${vazio}</c:dLbls>` : '';
     return `<c:ser><c:idx val="${k}"/><c:order val="${k}"/><c:tx><c:strRef><c:f>Dados!$${col}$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>${esc(s.nome)}</c:v></c:pt></c:strCache></c:strRef></c:tx>${visual}${rotulos}`
       + `<c:cat><c:strRef><c:f>Dados!$A$2:$A$${n + 1}</c:f><c:strCache><c:ptCount val="${n}"/>${itens.map((i, j) => `<c:pt idx="${j}"><c:v>${esc(i.nome)}</c:v></c:pt>`).join('')}</c:strCache></c:strRef></c:cat>`
-      + `<c:val><c:numRef><c:f>Dados!$${col}$2:$${col}$${n + 1}</c:f><c:numCache><c:formatCode>0</c:formatCode><c:ptCount val="${n}"/>${itens.map((i, j) => `<c:pt idx="${j}"><c:v>${Number(i.valores[k]) || 0}</c:v></c:pt>`).join('')}</c:numCache></c:numRef></c:val>${emLinha ? '<c:smooth val="0"/>' : ''}</c:ser>`;
+      + `<c:val><c:numRef><c:f>Dados!$${col}$2:$${col}$${n + 1}</c:f><c:numCache><c:formatCode>0</c:formatCode><c:ptCount val="${n}"/>${itens.map((i, j) => (i.valores[k] === null ? '' : `<c:pt idx="${j}"><c:v>${Number(i.valores[k]) || 0}</c:v></c:pt>`)).join('')}</c:numCache></c:numRef></c:val>${emLinha ? '<c:smooth val="0"/>' : ''}</c:ser>`;
   }).join('');
   const eixos = '<c:axId val="111111111"/><c:axId val="222222222"/>';
   const area = (emLinha ? `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${ser}<c:marker val="1"/>${eixos}</c:lineChart>`
-    : `<c:barChart><c:barDir val="${deitado ? 'bar' : 'col'}"/><c:grouping val="stacked"/><c:varyColors val="0"/>${ser}<c:gapWidth val="${n > 5 ? 50 : 90}"/><c:overlap val="100"/>${eixos}</c:barChart>`)
+    : `<c:barChart><c:barDir val="${deitado ? 'bar' : 'col'}"/><c:grouping val="${agrupado ? 'clustered' : 'stacked'}"/><c:varyColors val="0"/>${ser}<c:gapWidth val="${n > 5 ? 50 : 90}"/><c:overlap val="${agrupado ? 0 : 100}"/>${eixos}</c:barChart>`)
     + `<c:catAx><c:axId val="111111111"/><c:scaling><c:orientation val="${deitado ? 'maxMin' : 'minMax'}"/></c:scaling><c:delete val="0"/><c:axPos val="${deitado ? 'l' : 'b'}"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln w="9525">${tinto}</a:ln></c:spPr>${letra(pt)}<c:crossAx val="222222222"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>`
     + `<c:valAx><c:axId val="222222222"/><c:scaling><c:orientation val="minMax"/><c:max val="${deitado ? maior || 1 : eixo.topo}"/><c:min val="0"/></c:scaling><c:delete val="${deitado ? 1 : 0}"/><c:axPos val="${deitado ? 't' : 'l'}"/>${deitado ? '' : `<c:majorGridlines><c:spPr><a:ln w="6350">${tinto}</a:ln></c:spPr></c:majorGridlines>`}<c:numFmt formatCode="0" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr>${letra(pt)}<c:crossAx val="111111111"/><c:crosses val="autoZero"/><c:crossBetween val="between"/>${deitado ? '' : `<c:majorUnit val="${eixo.passo * (raso ? 2 : 1)}"/>`}</c:valAx>`
     + (deitado || compacto ? '' : `<c:dTable><c:showHorzBorder val="1"/><c:showVertBorder val="0"/><c:showOutline val="0"/><c:showKeys val="1"/><c:spPr><a:noFill/><a:ln w="6350">${tinto}</a:ln></c:spPr>${letra(pt)}</c:dTable>`);
@@ -559,10 +560,12 @@ function xmlGraficoSeries({ tipo, titulo, series, itens, pt, letra: tinta = 'tx1
 }
 
 // tipo: 'barras' (deitadas), 'colunas' ou 'rosca'. cor = cor das barras; cada item pode ter a própria (item.cor).
+// item.sub = segunda linha debaixo do nome (ex.: a variação do mês).
 // letra e fundo são cores do tema (fundo null = transparente); redondo = cantos arredondados; semTitulo tira o título
 function xmlGrafico(opcoes) {
   return opcoes.series ? xmlGraficoSeries(opcoes) : xmlGraficoSimples(opcoes);
 }
+const comSub = (i) => (i.sub ? `${i.nome}\n${i.sub}` : i.nome);
 function xmlGraficoSimples({ tipo = 'barras', titulo, itens, cor, pt, letra: tinta = 'tx1', fundo = 'bg1', redondo = false, semTitulo = false, esquerda = false }) {
   const tinto = LINHA.replace('tx1', tinta);
   const letra = (tam, b) => `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${N(tam * 100)}" b="${b ? 1 : 0}"><a:solidFill><a:schemeClr val="${tinta}"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="pt-BR"/></a:p></c:txPr>`;
@@ -572,7 +575,7 @@ function xmlGraficoSimples({ tipo = 'barras', titulo, itens, cor, pt, letra: tin
   const pontos = itens.map((it, k) => (it.cor || rosca ? `<c:dPt><c:idx val="${k}"/>${rosca ? '' : '<c:invertIfNegative val="0"/>'}<c:bubble3D val="0"/><c:spPr>${cheio(it.cor || cor, it.alfa)}<a:ln><a:noFill/></a:ln></c:spPr></c:dPt>` : '')).join('');
   const rotulos = rosca ? '' : `<c:dLbls><c:numFmt formatCode="0" sourceLinked="0"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr>${letra(pt, true)}<c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>`;
   const serie = `<c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:strRef><c:f>Dados!$B$1</c:f><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Demandas</c:v></c:pt></c:strCache></c:strRef></c:tx><c:spPr>${cheio(cor)}</c:spPr>${rosca ? '' : '<c:invertIfNegative val="0"/>'}${pontos}${rotulos}`
-    + `<c:cat><c:strRef><c:f>Dados!$A$2:$A$${n + 1}</c:f><c:strCache><c:ptCount val="${n}"/>${itens.map((i, k) => `<c:pt idx="${k}"><c:v>${esc(i.nome)}</c:v></c:pt>`).join('')}</c:strCache></c:strRef></c:cat>`
+    + `<c:cat><c:strRef><c:f>Dados!$A$2:$A$${n + 1}</c:f><c:strCache><c:ptCount val="${n}"/>${itens.map((i, k) => `<c:pt idx="${k}"><c:v>${esc(comSub(i))}</c:v></c:pt>`).join('')}</c:strCache></c:strRef></c:cat>`
     + `<c:val><c:numRef><c:f>Dados!$B$2:$B$${n + 1}</c:f><c:numCache><c:formatCode>0</c:formatCode><c:ptCount val="${n}"/>${itens.map((i, k) => `<c:pt idx="${k}"><c:v>${Number(i.n) || 0}</c:v></c:pt>`).join('')}</c:numCache></c:numRef></c:val></c:ser>`;
   const area = rosca ? `<c:doughnutChart><c:varyColors val="0"/>${serie}<c:firstSliceAng val="0"/><c:holeSize val="80"/></c:doughnutChart>`
     : `<c:barChart><c:barDir val="${deitado ? 'bar' : 'col'}"/><c:grouping val="clustered"/><c:varyColors val="0"/>${serie}<c:gapWidth val="${n > 5 ? 50 : 80}"/><c:axId val="111111111"/><c:axId val="222222222"/></c:barChart>`
@@ -633,7 +636,7 @@ function planilha(titulo, itens, series = null) {
     '_rels/.rels': `${CAB}<Relationships xmlns="${NS.rel}"><Relationship Id="rId1" Type="${REL}officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     'xl/workbook.xml': `${CAB}<workbook xmlns="${M}" xmlns:r="${NS.r}"><sheets><sheet name="Dados" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': `${CAB}<Relationships xmlns="${NS.rel}"><Relationship Id="rId1" Type="${REL}worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
-    'xl/worksheets/sheet1.xml': `${CAB}<worksheet xmlns="${M}"><sheetData><row r="1">${txt('A1', titulo)}${nomes.map((s, j) => txt(`${col(j)}1`, s)).join('')}</row>${itens.map((i, k) => `<row r="${k + 2}">${txt(`A${k + 2}`, i.nome)}${(series ? i.valores : [i.n]).map((v, j) => `<c r="${col(j)}${k + 2}"><v>${Number(v) || 0}</v></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`,
+    'xl/worksheets/sheet1.xml': `${CAB}<worksheet xmlns="${M}"><sheetData><row r="1">${txt('A1', titulo)}${nomes.map((s, j) => txt(`${col(j)}1`, s)).join('')}</row>${itens.map((i, k) => `<row r="${k + 2}">${txt(`A${k + 2}`, comSub(i))}${(series ? i.valores : [i.n]).map((v, j) => (v === null ? '' : `<c r="${col(j)}${k + 2}"><v>${Number(v) || 0}</v></c>`)).join('')}</row>`).join('')}</sheetData></worksheet>`,
   };
   return zipSync(Object.fromEntries(Object.entries(arq).map(([k, v]) => [k, strToU8(v)])));
 }

@@ -4,6 +4,7 @@
 const { metricas } = require('./dashboards');
 const { DIAS_A_VENCER } = require('./demandas');
 const { corta } = require('./apresentacao-texto');
+const C = require('./apresentacao-comparar');
 const { hoje } = require('../helpers');
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -27,21 +28,25 @@ function montarSerie(serie, { nome, unidade, dataHoje }) {
 }
 
 // recorte: { todas: true } ou { escopo }, como em listarDemandas; filtros: { status, responsavel, tipo, categoria, solicitante }
-// Devolve { indicadores, quebras, serie }: indicadores e quebras do período; serie = mês a mês no ano em que ele termina
+// Devolve { indicadores, quebras, serie, historico }: historico = os últimos 5 anos mês a mês (apresentacao-comparar.js); indicadores e quebras do período; serie = mês a mês no ano em que ele termina
 // (ou semana a semana, quando o ano só tem um mês com demandas)
 async function painel(recorte, filtros, periodo, dataHoje = hoje()) {
   const extra = { responsavel: filtros.responsavel, tipo: filtros.tipo, categoria: filtros.categoria, solicitante: filtros.solicitante, aVencer: filtros.status === 'a_vencer' ? DIAS_A_VENCER : null };
-  const ler = (agrupamento, de, ate) => metricas({ ...(STATUS[filtros.status] || { status: filtros.status }), agrupamento, de, ate }, { ...recorte, extra });
+  const ler = (agrupamento, de, ate, { ateDia = null, soSerie = false } = {}) => metricas({ ...(STATUS[filtros.status] || { status: filtros.status }), agrupamento, de, ate }, { ...recorte, soSerie, extra: { ...extra, ateDia } });
   const fim = periodo.ate && periodo.ate < dataHoje ? periodo.ate : dataHoje;
   const ano = fim.slice(0, 4);
   const janeiro = `${ano}-01-01`;
-  const [doPeriodo, doAno] = await Promise.all([ler('anual', periodo.de || '2000-01-01', periodo.ate || dataHoje), ler('mensal', janeiro, fim)]);
+  const inicio = `${ano - 4}-01-01`;
+  // Mês pela metade: os outros são lidos também só até o mesmo dia
+  const dia = Number(fim.slice(8));
+  const ateDia = dia < new Date(Date.UTC(ano, Number(fim.slice(5, 7)), 0)).getUTCDate() ? dia : null;
+  const [doPeriodo, doAno, meses, cortados] = await Promise.all([ler('anual', periodo.de || '2000-01-01', periodo.ate || dataHoje), ler('mensal', janeiro, fim), ler('mensal', inicio, fim, { soSerie: true }), ateDia && ler('mensal', inicio, fim, { soSerie: true, ateDia })]);
   let serie = montarSerie(doAno.serie, { nome: ano, unidade: 'mes', dataHoje });
   if (!serie) {
     const dentro = periodo.de > janeiro && periodo.de < fim;
     serie = montarSerie((await ler('semanal', dentro ? periodo.de : janeiro, fim)).serie, { nome: dentro ? periodo.nome : ano, unidade: 'semana', dataHoje });
   }
-  return { indicadores: doPeriodo.indicadores, serie, quebras: Object.entries(doPeriodo.quebras).map(([chave, q]) => ({ chave, ...q })).filter((q) => q.linhas.length > 1) };
+  return { indicadores: doPeriodo.indicadores, serie, historico: C.montarHistorico(meses.serie, cortados && cortados.serie, ateDia), quebras: Object.entries(doPeriodo.quebras).map(([chave, q]) => ({ chave, ...q })).filter((q) => q.linhas.length > 1) };
 }
 
 // ---------- Gráficos ----------
@@ -65,6 +70,11 @@ function quebra(q, cores, max = 30) {
   return { tipo: 'barras', titulo: q.titulo, series, itens: itens(q.linhas, series, (l) => `${corta(l.nome.replace(/^Outros .*/, 'Outros'), max)} (${l.total})`) };
 }
 
+// c = o que apresentacao-comparar.js montou: colunas com a variação embaixo, ou duas séries (o antes e o depois)
+function comparativo({ grafico: g }, cores) {
+  return g.series ? { ...g, series: g.series.map((nome, k) => ({ nome, ...(k ? cores.entregues : cores.abertas) })) } : { ...g };
+}
+
 const NOMES = { equipe: 'por equipe', solicitante: 'por equipe que pediu', pessoa: 'por atendente', categoria: 'por tipo', subcategoria: 'por categoria' };
 const tituloQuebras = (chaves) => `Entregas ${chaves.map((c) => NOMES[c]).join(' e ')}`;
 // Duas quebras por slide, lado a lado como na tela Dashboards: [[chave, chave], ...]
@@ -77,6 +87,7 @@ function paresDeQuebras(p) {
 // Gráficos que um bloco do editor pode mostrar
 const GRAFICOS = {
   tendencia: 'Tendência: abertas e entregues', prazo: 'Entregas no prazo e atrasadas', tipo: 'Demandas por tipo', equipesolicitante: 'Demandas por equipe que pediu', atendente: 'Demandas por atendente', situacao: 'Demandas por situação',
+  'comparar:meses': 'Crescimento mês a mês', 'comparar:anos': 'Ano a ano', 'comparar:totais': 'Total por ano', 'comparar:periodos': 'Este mês e o anterior',
   ...Object.fromEntries(Object.entries(NOMES).map(([k, n]) => [`quebra:${k}`, `Entregas ${n}`])),
 };
 const SEM_CORES = { abertas: {}, entregues: {}, prazo: [{}, {}, {}] };
@@ -86,6 +97,7 @@ function graficoDoBloco(d, chave, cores = SEM_CORES) {
   const titulo = GRAFICOS[chave];
   if (chave === 'tendencia') return serie ? { ...tendencia(serie, cores), titulo } : null;
   if (chave === 'prazo') return serie && serie.entregues ? { ...prazo(serie, cores), titulo } : null;
+  if (chave.startsWith('comparar:')) { const c = C.montar(d, { modo: chave.slice(9) }); return c ? comparativo(c, cores) : null; }
   if (chave.startsWith('quebra:')) { const q = quebras.find((x) => x.chave === chave.slice(7)); return q ? { ...quebra(q, cores, 26), titulo } : null; }
   const lista = d.graficos[chave];
   return lista && lista.length ? { tipo: 'barras', titulo, itens: lista } : null;
@@ -98,4 +110,4 @@ function juntarResto(lista, max) {
   return [...lista.slice(0, max - 1), outros];
 }
 
-module.exports = { painel, montarSerie, tendencia, prazo, quebra, tituloQuebras, paresDeQuebras, GRAFICOS, graficoDoBloco, juntarResto };
+module.exports = { painel, montarSerie, tendencia, prazo, quebra, comparativo, tituloQuebras, paresDeQuebras, GRAFICOS, graficoDoBloco, juntarResto };
