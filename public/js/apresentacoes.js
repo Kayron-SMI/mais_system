@@ -1,9 +1,8 @@
-// Apresentações: baixar o .pptx (com indicador, porque montar leva um instante) e os formulários de modelos por fetch
+// Apresentações: baixar o .pptx (com indicador, porque montar leva um instante; também no editor) e os formulários de modelos por fetch
 // (o CSRF vai no cabeçalho: o arquivo do modelo não passa pelo leitor de imagens global).
 (function () {
   var dlg = document.getElementById('dlg-modelos');
   var barra = document.getElementById('carregando');
-  if (!dlg) return;
 
   function ocupado(botao, sim) {
     if (barra) barra.hidden = !sim;
@@ -41,6 +40,11 @@
     }).then(function () { ocupado(link, false); });
   });
 
+  // Menus ⋯ fecham ao clicar fora, ao escolher uma opção ou com Esc
+  document.addEventListener('click', function (e) { document.querySelectorAll('details.menu-pontos[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; }); });
+  document.addEventListener('keydown', function (e) { var d = e.key === 'Escape' && document.querySelector('details.menu-pontos[open]'); if (d) { d.open = false; d.querySelector('summary').focus(); } });
+
+  if (!dlg) return; // o resto é da tela Nova apresentação
   var enviando = false;
   dlg.addEventListener('click', function (e) { if (!enviando && (e.target === dlg || e.target.closest('[data-fechar]'))) dlg.close(); });
   dlg.addEventListener('cancel', function (e) { if (enviando) e.preventDefault(); });

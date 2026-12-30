@@ -227,15 +227,15 @@ async function dados(opcoesLista, contexto) {
   return preparar(rows.slice(0, MAX_DEMANDAS), { ...contexto, total: rows.length, encontradas: total });
 }
 
-// Último andamento visível ao solicitante (nunca apontamento nem evento interno)
+// Último andamento visível ao solicitante (nunca apontamento nem evento interno). Sem plano: o de todas (apresentação salva)
 async function preencherAndamentos(d, plano) {
-  const ids = [...new Set(plano.slides.flatMap((s) => (s.ficha !== undefined ? [d.linhas[s.ficha].id] : s.linhas && s.tipo !== 'pendentes' ? s.linhas.map((i) => d.linhas[i].id) : [])))];
+  const ids = !plano ? [...new Set([...d.linhas, ...d.pendentes.linhas].map((l) => l.id))] : [...new Set(plano.slides.flatMap((s) => (s.ficha !== undefined ? [d.linhas[s.ficha].id] : s.linhas && s.tipo !== 'pendentes' ? s.linhas.map((i) => d.linhas[i].id) : [])))];
   if (!ids.length) return;
   const { rows } = await db.query(
     `SELECT DISTINCT ON (demanda_id) demanda_id, texto, criado_em FROM eventos
       WHERE demanda_id = ANY($1::int[]) AND tipo = 'andamento' AND NOT interno AND COALESCE(trim(texto), '') <> '' ORDER BY demanda_id, criado_em DESC, id DESC`, [ids]);
   const m = new Map(rows.map((r) => [r.demanda_id, `${fmtData(r.criado_em)}: ${r.texto.trim()}`]));
-  d.linhas.forEach((l) => { l.andamento = m.get(l.id) || ''; });
+  [...d.linhas, ...(plano ? [] : d.pendentes.linhas)].forEach((l) => { l.andamento = m.get(l.id) || ''; });
 }
 
 // ---------- Plano dos slides ----------
@@ -245,7 +245,7 @@ const daTabela = (l) => ({ ...l, titulo: corta(l.titulo, 150), descricao: corta(
 
 // opcoes: { agrupar, resumo, graficos, lista, fichas }. Devolve { slides: [{ base, tipo, titulo, ... }], avisos }
 function planejar(a, configBruta, d, opcoes) {
-  if (a.mais) return mais.planejar(a, d, { ...opcoes, agrupar: AGRUPAR[opcoes.agrupar] ? opcoes.agrupar : 'situacao' });
+  if (a.mais) return mais.planejar(d, { ...opcoes, agrupar: AGRUPAR[opcoes.agrupar] ? opcoes.agrupar : 'situacao' });
   const config = lerConfig(a, configBruta);
   const por = AGRUPAR[opcoes.agrupar] ? opcoes.agrupar : 'situacao';
   const slides = [];
@@ -308,7 +308,7 @@ function planejar(a, configBruta, d, opcoes) {
       }
       // Os gráficos da tela Dashboards
       if (d.painel && d.painel.serie && d.painel.serie.entregues) slides.push({ ...c, tipo: 'painel', chaves: ['tendencia', 'prazo'], titulo: `Abertas e entregues em ${d.painel.serie.nome}`, icone: 'monitoring' });
-      if (d.painel) P.paresDeQuebras(d.painel).forEach((q) => slides.push({ ...c, tipo: 'painel', ...q, icone: 'bar_chart' }));
+      if (d.painel) P.paresDeQuebras(d.painel).forEach((chaves) => slides.push({ ...c, tipo: 'painel', chaves, titulo: P.tituloQuebras(chaves), icone: 'bar_chart' }));
       if (!quais.length) avisos.push('Gráficos: não há o que comparar nesse filtro (tudo cai no mesmo grupo).');
     }
     if (opcoes.lista) {
@@ -357,8 +357,9 @@ function cartoesResumo(d, r, cores) {
   )).join('');
 }
 
-function gerar(buffer, a, d, plano) {
-  if (a.mais) return mais.gerar(buffer, a, d, plano);
+// fotos (só no padrão Mais Internet, vindas do editor): Map id -> { buffer, mime, largura, altura }
+function gerar(buffer, a, d, plano, fotos) {
+  if (a.mais) return mais.gerar(buffer, d, plano, fotos);
   const x = new X.Pptx(buffer);
   const k = escala(a);
   const gerais = valoresGerais(d);

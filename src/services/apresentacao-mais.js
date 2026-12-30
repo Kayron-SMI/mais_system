@@ -1,15 +1,20 @@
 // Padrão Mais Internet das Apresentações: a ordem dos slides, onde cada informação fica e as animações, iguais às do
 // deck "Entregas Equipe de Sistemas", com os indicadores e gráficos da tela Dashboards (d.painel, apresentacao-painel.js)
-// e o que ela não tem: pendentes, tipos com as categorias, situação, lista, detalhe e próximos passos. Os layouts, o fundo e os slides fixos vêm de apresentacao-padrao.js.
+// e o que ela não tem: pendentes, tipos com as categorias, situação, lista e detalhe. Os layouts, o fundo e os slides fixos vêm de apresentacao-padrao.js.
+// Etapas: roteiro() (os itens que entram, conforme o que foi marcado) -> expandir() (cada item vira uma ou mais páginas,
+// com os dados) -> desenhar() (as formas). O desenho é um só e sai em dois lugares: no .pptx (gerar(), com pptx.js) e na
+// tela, no editor e no link público (apresentacao-web.js). Os itens são o que o editor guarda (apresentacao-itens.js).
 // Regras do padrão:
 // - Missão/valores e Nossas 4 chaves entram como são, sem nada por cima;
 // - nada é desenhado abaixo de FUNDO (a faixa branca com o logo e os selos) nem fora das margens laterais;
 // - tudo entra sozinho, sem clique, com deslocamentos curtos; cada barra dos gráficos cresce na sua vez.
 // Medidas em pixels de um slide de 1920 x 1080. Cores: só as do tema do modelo.
-const X = require('./pptx');
+const pptx = require('./pptx');
 const { PT, corta, quebrar, caber, paginar, grupos, plural, tempo } = require('./apresentacao-texto');
 const P = require('./apresentacao-painel');
+const I = require('./apresentacao-itens');
 const { layoutParte, FIXOS, R, PX } = require('./apresentacao-padrao');
+const { comTrocas } = require('./apresentacao-trocas');
 
 const MAX_LISTA = 300;
 const MAX_FICHAS = 60;
@@ -25,10 +30,12 @@ const TINTA = 'bg2'; // texto sobre cartão branco
 const VERDE = 'accent5';
 const VERMELHO = 'accent6';
 const CORES = { abertas: { cor: 'accent3' }, entregues: { cor: 'accent1:65' }, prazo: [{ cor: VERDE, letra: 'tx1' }, { cor: VERMELHO, letra: 'tx1' }, { cor: 'accent2', letra: TINTA }] };
+const MARCA = 'Mais Internet';
+const TELA = { L: 1920 * PX, A: 1080 * PX };
 
 const maiuscula = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const pct = (n, total) => `${Math.round((n / total) * 100)}%`;
-const semNome = (t) => /^(Sem |Outros )/.test(t);
+const semNome = (t) => /^(Sem |Outros\b)/.test(t);
 const lider = (itens) => itens.find((i) => !semNome(i.nome)) || null;
 const juntar = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} e ${l[l.length - 1]}` : l[0]);
 const corEntrega = (e) => (e === 'No prazo' ? VERDE : ['Em atraso', 'Vencida'].includes(e) ? VERMELHO : TINTA);
@@ -45,23 +52,7 @@ function encaixe(texto, wPx, hPx, max, min) {
   return { t: caber(texto, w, h, min, { letra: NEGRITO, linha: 1.2 }), pt: min };
 }
 
-// ---------- Plano ----------
-
-// Próximos passos: um por linha, "Título: detalhe"; sem nada escrito, saem do que está vencido, a vencer ou sem atendente
-function lerPassos(texto, d) {
-  const escritos = String(texto || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 4).map((l) => {
-    const i = l.indexOf(':');
-    return i > 0 && i < 60 ? { titulo: l.slice(0, i).trim(), detalhe: maiuscula(l.slice(i + 1).trim()) } : { titulo: l, detalhe: '' };
-  });
-  if (escritos.length) return escritos;
-  const { vencidas } = d.resumo;
-  const { avencer, semAtendente, dias } = d.extras;
-  const passos = [];
-  if (vencidas) passos.push({ titulo: 'Zerar os atrasos', detalhe: `Tratar ${plural(vencidas, 'demanda vencida', 'demandas vencidas')}${avencer ? ` e ${avencer} que ${avencer === 1 ? 'vence' : 'vencem'} em até ${dias} dias` : ''}` });
-  else if (avencer) passos.push({ titulo: 'Cumprir os próximos prazos', detalhe: `${demandas(avencer)} ${avencer === 1 ? 'vence' : 'vencem'} em até ${dias} dias` });
-  if (semAtendente) passos.push({ titulo: 'Definir os responsáveis', detalhe: `${demandas(semAtendente)} em aberto sem atendente` });
-  return passos;
-}
+// ---------- Páginas de cada tipo de slide ----------
 
 // Lista: a 1ª página de cada grupo tem a rosca (parte do total) à esquerda; as outras usam a largura toda
 const COL_CURTA = [['numero', 'Nº', 0.7], ['titulo', 'Demanda', 4.6], ['atendente', 'Atendente', 1.8], ['entrega', 'Entrega', 1.25]];
@@ -73,111 +64,169 @@ const dentro = (c) => R(c[0] + PAPEL.x, c[1] + PAPEL.y, c[2] - 2 * PAPEL.x, c[3]
 const CARTAO_CURTO = [720, TOPO, 1072, FUNDO - TOPO];
 const CARTAO_LARGO = [ESQ, TOPO, LARG, FUNDO - TOPO];
 const CARTAO_PENDENTES = [ESQ, TOPO, 1204, FUNDO - TOPO];
-function pagina(indices, d, a, cartao, colunas, tirar) {
-  const t = paginar(indices, d, dentro(cartao), a, tirar, { colunas, tamanho: 12, titulo: MAX_TITULO, ...MEDIDA });
+function pagina(indices, d, cartao, colunas, tirar) {
+  const t = paginar(indices, d, dentro(cartao), TELA, tirar, { colunas, tamanho: 12, titulo: MAX_TITULO, ...MEDIDA });
   return t.paginas.map((p) => ({ cartao, linhas: p.linhas, tabela: { ...t, paginas: undefined, alturas: p.alturas } }));
 }
 
-// opcoes: { agrupar, resumo, graficos, lista, fichas, proximos, passos }
-function planejar(a, d, opcoes) {
-  const avisos = [];
-  const partes = []; // [{ nome, slides }]: cada parte é um item da pauta e numera a etiqueta dos slides
-  const parte = (nome, slides) => { if (slides.length) partes.push({ nome, slides }); };
-  const { total } = d.resumo;
-  const g = d.graficos;
-  const pend = d.pendentes; // todas as em aberto agora (não só as do período), como em "Em aberto agora" dos Dashboards
-  const { serie, indicadores: k } = d.painel;
-  if (d.encontradas > d.linhas.length) avisos.push(`O filtro trouxe ${d.encontradas} demandas: os números e gráficos usam as primeiras ${d.linhas.length}. Diminua o período para ter todas.`);
-
-  if (opcoes.graficos) {
-    if (serie) {
-      const doAno = [];
-      const pico = serie.pontos.reduce((m, x) => (x.abertas > m.abertas ? x : m));
-      if (serie.abertas) doAno.push({ tipo: 'tendencia', icone: 'monitoring', titulo: `${demandas(serie.abertas)} em ${serie.nome}, pico ${serie.unidade === 'mes' ? 'em' : 'na'} ${pico.completo}` });
-      const comPrazo = serie.no_prazo + serie.atrasadas;
-      if (serie.entregues) doAno.push({ tipo: 'prazo', icone: 'event_available', titulo: comPrazo ? `${pct(serie.no_prazo, comPrazo)} das entregas dentro do prazo` : `${plural(serie.entregues, 'entrega', 'entregas')} em ${serie.nome}` });
-      parte(`Demandas em ${serie.nome}`, doAno);
-    }
-    const slides = [];
-    const t = lider(g.tipo);
-    if (g.tipo.length > 1) slides.push({ tipo: 'tipos', icone: 'bar_chart', titulo: t ? `${t.nome}: ${t.n} de ${demandas(total)}` : 'Demandas por tipo' });
+const TITULO_BARRAS = {
+  equipesolicitante: ({ graficos: g }) => {
     const eq = g.equipesolicitante;
     const top = eq.filter((i) => !semNome(i.nome)).slice(0, 2);
-    if (eq.length > 1) slides.push({ tipo: 'barras', campo: 'equipesolicitante', rotulo: 'Demandas por equipe que pediu', icone: 'bar_chart', titulo: eq.length === 2 && eq[0].n === eq[1].n ? 'Pedidos divididos por igual' : top.length ? `${juntar((eq.length > 2 ? top : top.slice(0, 1)).map((i) => i.nome))} ${eq.length > 2 && top.length > 1 ? 'lideram' : 'lidera'} os pedidos` : 'Quem pediu' });
-    if (g.atendente.length > 1) slides.push({ tipo: 'barras', campo: 'atendente', rotulo: 'Demandas por atendente', icone: 'bar_chart', titulo: 'Como as demandas estão divididas' });
-    if (g.situacao.length > 1) slides.push({ tipo: 'barras', campo: 'situacao', rotulo: 'Demandas por situação', icone: 'bar_chart', titulo: `${d.resumo.encerradas} de ${demandas(total)} ${d.resumo.encerradas === 1 ? 'encerrada' : 'encerradas'}` });
-    if (!slides.length) avisos.push('Gráficos: não há o que comparar nesse filtro (tudo cai no mesmo grupo).');
-    parte(`${maiuscula(d.periodo)} em números`, slides);
-  }
-  if (opcoes.resumo) {
+    return eq.length === 2 && eq[0].n === eq[1].n ? 'Pedidos divididos por igual' : top.length ? `${juntar((eq.length > 2 ? top : top.slice(0, 1)).map((i) => i.nome))} ${eq.length > 2 && top.length > 1 ? 'lideram' : 'lidera'} os pedidos` : 'Quem pediu';
+  },
+  atendente: () => 'Como as demandas estão divididas',
+  situacao: (d) => `${d.resumo.encerradas} de ${demandas(d.resumo.total)} ${d.resumo.encerradas === 1 ? 'encerrada' : 'encerradas'}`,
+};
+const ROTULO_BARRAS = { equipesolicitante: 'Demandas por equipe que pediu', atendente: 'Demandas por atendente', situacao: 'Demandas por situação' };
+
+// Cada tipo devolve as páginas prontas para desenhar, com o título automático. [] = não há dados para mostrar
+const PAGINAS = {
+  capa: (d, i) => [{ titulo: d.titulo, sub: i.sub || maiuscula(d.periodo) }],
+  fixo: (d, i) => [{ titulo: FIXOS[i.n].nome, n: i.n }],
+  pauta: (d, i, partes) => (partes.length ? [{ titulo: 'O que vamos apresentar', partes }] : []),
+  tendencia({ painel: { serie } }) {
+    if (!serie || !serie.abertas) return [];
+    const pico = serie.pontos.reduce((m, x) => (x.abertas > m.abertas ? x : m));
+    return [{ titulo: `${demandas(serie.abertas)} em ${serie.nome}, pico ${serie.unidade === 'mes' ? 'em' : 'na'} ${pico.completo}` }];
+  },
+  prazo({ painel: { serie } }) {
+    if (!serie || !serie.entregues) return [];
+    const comPrazo = serie.no_prazo + serie.atrasadas;
+    return [{ titulo: comPrazo ? `${pct(serie.no_prazo, comPrazo)} das entregas dentro do prazo` : `${plural(serie.entregues, 'entrega', 'entregas')} em ${serie.nome}` }];
+  },
+  tipos(d) {
+    const t = lider(d.graficos.tipo);
+    return d.graficos.tipo.length ? [{ titulo: t ? `${t.nome}: ${t.n} de ${demandas(d.resumo.total)}` : 'Demandas por tipo' }] : [];
+  },
+  barras: (d, i) => (d.graficos[i.campo].length ? [{ campo: i.campo, rotulo: ROTULO_BARRAS[i.campo], titulo: TITULO_BARRAS[i.campo](d) }] : []),
+  pendentes({ pendentes: pend }) {
     const abertas = pend.linhas.map((l, i) => i).filter((i) => !pend.linhas[i].encerrada);
-    if (abertas.length) {
-      const [p] = pagina(abertas.slice(0, 20), pend, a, CARTAO_PENDENTES, COL_PENDENTES);
-      parte('Pendentes', [{ tipo: 'pendentes', icone: 'pending_actions', titulo: `${demandas(abertas.length)} em aberto, ${pend.resumo.vencidas ? plural(pend.resumo.vencidas, 'vencida', 'vencidas') : 'nenhuma vencida'}`, ...p }]);
-    }
-  }
-  const entregas = [];
-  if (opcoes.resumo && (k.entregues || (serie && serie.entregues))) entregas.push({ tipo: 'entregas', icone: 'task_alt', titulo: !k.entregues ? 'Nenhuma entrega no período ainda' : `${plural(k.entregues, 'entrega', 'entregas')}${k.pct_no_prazo === null ? '' : !k.atrasadas ? (k.entregues === 1 ? ', no prazo' : ', nenhuma em atraso') : `, ${k.pct_no_prazo}% no prazo`}` });
-  if (opcoes.graficos) P.paresDeQuebras(d.painel).forEach((q) => entregas.push({ tipo: 'quebras', icone: 'bar_chart', ...q }));
-  parte('Entregas', entregas);
-  if (opcoes.lista) {
-    const slides = [];
-    if (d.linhas.length > MAX_LISTA) avisos.push(`A lista mostra as primeiras ${MAX_LISTA} demandas (na ordem do prazo). Os números e gráficos contam todas.`);
-    for (const gr of grupos(d, opcoes.agrupar, MAX_LISTA)) {
-      const [primeira] = pagina(gr.indices, d, a, CARTAO_CURTO, COL_CURTA, opcoes.agrupar);
+    if (!abertas.length) return [];
+    const { emaberto, vencidas } = pend.resumo;
+    return [{ titulo: `${demandas(emaberto)} em aberto, ${vencidas ? plural(vencidas, 'vencida', 'vencidas') : 'nenhuma vencida'}`, ...pagina(abertas.slice(0, 20), pend, CARTAO_PENDENTES, COL_PENDENTES)[0] }];
+  },
+  entregas({ painel: { serie, indicadores: k } }) {
+    if (!k.entregues && !(serie && serie.entregues)) return [];
+    return [{ titulo: !k.entregues ? 'Nenhuma entrega no período ainda' : `${plural(k.entregues, 'entrega', 'entregas')}${k.pct_no_prazo === null ? '' : !k.atrasadas ? (k.entregues === 1 ? ', no prazo' : ', nenhuma em atraso') : `, ${k.pct_no_prazo}% no prazo`}` }];
+  },
+  quebras(d, i) {
+    const chaves = i.chaves.filter((c) => d.painel.quebras.some((q) => q.chave === c));
+    return chaves.length ? [{ chaves, titulo: P.tituloQuebras(chaves) }] : [];
+  },
+  lista(d, i) {
+    return grupos(d, i.por, MAX_LISTA).filter((gr) => !i.grupo || gr.nome === i.grupo).flatMap((gr) => {
+      if (!gr.indices.length) return [];
+      const [primeira] = pagina(gr.indices, d, CARTAO_CURTO, COL_CURTA, i.por);
       const resto = gr.indices.slice(primeira.linhas.length);
-      const paginas = [primeira, ...(resto.length ? pagina(resto, d, a, CARTAO_LARGO, COL_LARGA, opcoes.agrupar) : [])];
+      const paginas = [primeira, ...(resto.length ? pagina(resto, d, CARTAO_LARGO, COL_LARGA, i.por) : [])];
       const rosca = gr.nome ? { n: gr.indices.length, legenda: 'das demandas' } : { n: d.resumo.encerradas, legenda: 'encerradas' };
-      paginas.forEach((p, i) => slides.push({ tipo: 'lista', icone: 'table_rows', titulo: `${gr.nome || 'Demandas'} (${gr.indices.length})${paginas.length > 1 ? ` – ${i + 1} de ${paginas.length}` : ''}`, rosca: i ? null : rosca, ...p }));
+      return paginas.map((p, n) => ({ sufixo: paginas.length > 1 ? ` – ${n + 1} de ${paginas.length}` : '', titulo: `${gr.nome || 'Demandas'} (${gr.indices.length})`, rosca: n ? null : rosca, ...p }));
+    });
+  },
+  ficha(d, i) {
+    for (const origem of ['linhas', 'pendentes']) {
+      const linhas = origem === 'linhas' ? d.linhas : d.pendentes.linhas;
+      const ficha = linhas.findIndex((l) => l.id === i.demanda);
+      if (ficha >= 0) return [{ origem, ficha, titulo: `Demanda ${linhas[ficha].numero}: ${linhas[ficha].titulo}`, noSlide: `Demanda ${linhas[ficha].numero}` }];
     }
-    parte('Lista das demandas', slides);
+    return [];
+  },
+  proximos: (d, i) => (i.passos.length ? [{ passos: i.passos, titulo: i.passos.length === 1 ? 'O foco daqui para a frente' : `${['Duas', 'Três', 'Quatro'][i.passos.length - 2]} frentes para o próximo período` }] : []),
+  secao: (d, i, partes) => [{ titulo: i.parte || 'Título da parte', sub: i.sub, partes }],
+  blocos: (d, i, partes, fotos) => (i.blocos.some((b) => I.temConteudo(b, d, fotos)) ? [{ layout: i.layout, blocos: i.blocos, titulo: I.tituloBlocos(i) }] : []),
+  fim: (d, i) => [{ titulo: 'Obrigado!', sub: i.sub || 'Perguntas?' }],
+};
+
+// Itens (o que o editor guarda) -> páginas. Devolve [{ item, paginas, auto, fora }], na ordem; fora = não aparece na
+// apresentação (oculto ou sem dados). A pauta, a numeração das partes e a dos slides contam só o que aparece.
+// fotos(id) = { largura, altura, ... } ou null
+function expandir(d, itens, fotos = () => null) {
+  const semPauta = itens.map((item) => ({ item, paginas: item.tipo === 'pauta' ? [] : PAGINAS[item.tipo](d, item, [], fotos) }));
+  const partes = [...new Set(semPauta.filter((x) => !x.item.oculto && x.paginas.length && x.item.parte).map((x) => x.item.parte))];
+  let numero = 0;
+  return semPauta.map(({ item, paginas }) => {
+    const prontas = item.tipo === 'pauta' ? PAGINAS.pauta(d, item, partes) : paginas;
+    const fora = !!item.oculto || !prontas.length;
+    const n = partes.indexOf(item.parte);
+    const etiqueta = item.tipo === 'pauta' ? 'Pauta' : !item.parte ? MARCA : n < 0 ? item.parte : `${String(n + 1).padStart(2, '0')} · ${item.parte}`;
+    const { icone } = I.TIPOS[item.tipo];
+    return {
+      item, fora, vazio: !prontas.length, auto: prontas.length ? prontas[0].noSlide || prontas[0].titulo : '',
+      paginas: prontas.map((p, pg) => {
+        if (!fora) numero += 1;
+        const titulo = (item.titulo || p.titulo) + (p.sufixo || '');
+        return { ...p, tipo: item.tipo, icone, etiqueta, titulo, trocas: (item.trocas || []).filter((t) => t.pg === pg), noSlide: item.titulo || p.noSlide || titulo, numero: fora ? null : numero };
+      }),
+    };
+  });
+}
+
+// ---------- Roteiro ----------
+
+// Os itens da apresentação automática. opcoes: { agrupar, resumo, graficos, lista, fichas }
+function roteiro(d, opcoes) {
+  const avisos = [];
+  const itens = [{ tipo: 'capa' }, ...FIXOS.map((f, n) => ({ tipo: 'fixo', n })), { tipo: 'pauta' }];
+  const parte = (nome, novos) => novos.forEach((i) => { if (PAGINAS[i.tipo](d, i, []).length) itens.push({ parte: nome, ...i }); });
+  const { numeros, doAno } = nomesPartes(d);
+  const g = d.graficos;
+  if (d.encontradas > d.linhas.length) avisos.push(`O filtro trouxe ${d.encontradas} demandas: os números e gráficos usam as primeiras ${d.linhas.length}. Diminua o período para ter todas.`);
+  if (opcoes.graficos) {
+    parte(doAno, [{ tipo: 'tendencia' }, { tipo: 'prazo' }]);
+    // Com um grupo só não há o que comparar
+    const slides = [g.tipo.length > 1 && { tipo: 'tipos' }, ...['equipesolicitante', 'atendente', 'situacao'].map((campo) => g[campo].length > 1 && { tipo: 'barras', campo })].filter(Boolean);
+    if (!slides.length) avisos.push('Gráficos: não há o que comparar nesse filtro (tudo cai no mesmo grupo).');
+    parte(numeros, slides);
+  }
+  if (opcoes.resumo) parte('Pendentes', [{ tipo: 'pendentes' }]);
+  if (opcoes.resumo) parte('Entregas', [{ tipo: 'entregas' }]);
+  if (opcoes.graficos) parte('Entregas', P.paresDeQuebras(d.painel).map((chaves) => ({ tipo: 'quebras', chaves })));
+  if (opcoes.lista) {
+    if (d.linhas.length > MAX_LISTA) avisos.push(`A lista mostra as primeiras ${MAX_LISTA} demandas (na ordem do prazo). Os números e gráficos contam todas.`);
+    parte('Lista das demandas', [{ tipo: 'lista', por: opcoes.agrupar, grupo: '' }]);
   }
   if (opcoes.fichas) {
     if (d.linhas.length > MAX_FICHAS) avisos.push(`Um slide por demanda: só as primeiras ${MAX_FICHAS}.`);
-    parte('Demandas em detalhe', grupos(d, opcoes.agrupar, MAX_LISTA).flatMap((gr) => gr.indices).slice(0, MAX_FICHAS).map((i) => ({ tipo: 'ficha', icone: 'description', ficha: i, titulo: `Demanda ${d.linhas[i].numero}: ${d.linhas[i].titulo}` })));
+    parte('Demandas em detalhe', grupos(d, opcoes.agrupar, MAX_LISTA).flatMap((gr) => gr.indices).slice(0, MAX_FICHAS).map((i) => ({ tipo: 'ficha', demanda: d.linhas[i].id })));
   }
-  if (opcoes.proximos) {
-    const passos = lerPassos(opcoes.passos, pend);
-    parte('Próximos passos', passos.length ? [{ tipo: 'proximos', icone: 'flag', passos, titulo: passos.length === 1 ? 'O foco daqui para a frente' : `${['Duas', 'Três', 'Quatro'][passos.length - 2]} frentes para o próximo período` }] : []);
-  }
+  if (new Set(itens.map((i) => i.parte).filter(Boolean)).size < 2) itens.splice(3, 1); // com uma parte só, a pauta não diz nada
+  itens.push({ tipo: 'fim' });
+  return { itens: itens.map((i) => I.normalizar(i)), avisos };
+}
+// Nomes de partes que dependem do período (o editor troca quando os dados são atualizados)
+const nomesPartes = (d) => ({ doAno: d.painel.serie ? `Demandas em ${d.painel.serie.nome}` : '', numeros: `${maiuscula(d.periodo)} em números` });
 
-  const slides = [
-    { tipo: 'capa', icone: 'slideshow', titulo: d.titulo },
-    ...FIXOS.map((f, i) => ({ tipo: 'fixo', icone: 'lock', titulo: f.nome, n: i })),
-  ];
-  if (partes.length > 1) slides.push({ tipo: 'pauta', icone: 'format_list_numbered', titulo: 'O que vamos apresentar', etiqueta: 'Pauta', partes: partes.map((p) => p.nome) });
-  partes.forEach((p, i) => p.slides.forEach((s) => slides.push({ ...s, etiqueta: `${String(i + 1).padStart(2, '0')} · ${p.nome}` })));
-  slides.push({ tipo: 'fim', icone: 'waving_hand', titulo: 'Obrigado!' });
-  return { slides, avisos };
+const visiveis = (expandidos) => expandidos.filter((x) => !x.fora).flatMap((x) => x.paginas);
+function planejar(d, opcoes) {
+  const { itens, avisos } = roteiro(d, opcoes);
+  return { slides: visiveis(expandir(d, itens)), avisos };
 }
 
-// ---------- Montagem ----------
+// ---------- Desenho ----------
 
-function gerar(buffer, a, d, plano) {
-  const x = new X.Pptx(buffer);
-  const [slidesFixos, marca] = [x.slides, 'Mais Internet'];
+// X = quem transforma as formas em arquivo ou em tela: { caixa, grupo, tabela, reservado }, com as medidas em EMU.
+// p = o pincel de um slide: por(forma, efeito, ordem, texto|'fundo'), grafico(r, opcoes, efeito, ordem, categorias),
+// foto(r, foto, { modo, foco, descr }, efeito, ordem), bloco(i) (o que vier depois é do bloco i) e vazio(r, icone, texto) (só no editor).
+// Cada desenho entra com o efeito e a ordem (1 = junto com o título)
+// ed: num texto, o campo do item que ele mostra ({ k: 'titulo' }, { k: 'bloco', i, c }...), para o editor saber o que
+// muda quando a pessoa clica nele; texto sem ed vem dos dados e passa por apresentacao-trocas.js.
+// X.edita = desenho para o editor: aparecem os campos vazios (fantasma), que não saem na apresentação
+function desenhista(d, formas, fotos = () => null) {
+  const { formas: X, pincel } = comTrocas(formas);
+  const { edita } = formas;
   const { serie, indicadores: k } = d.painel;
-  const pend = d.pendentes;
+  const pend = d.pendentes; // todas as em aberto agora (não só as do período), como em "Em aberto agora" dos Dashboards
   const fonte = `Fonte: Mais System. ${d.contagem}: ${d.periodo}.`;
   const fonteEntregas = `Fonte: Mais System. Entregas concluídas: ${d.periodo}.`;
   const doAno = () => `Fonte: Mais System, ${serie.nome}.${serie.parcial ? ` ${maiuscula(serie.pontos[serie.pontos.length - 1].completo)} parcial.` : ''}`;
-
-  // Cada desenho entra com o efeito e a ordem (1 = junto com o título)
-  function pintor(sl) {
-    const itens = [];
-    return {
-      itens,
-      por: (xml, efeito, ordem, textoOuFundo) => x.desenhar(sl, xml).forEach((id) => itens.push({ id, efeito, ordem, texto: textoOuFundo })),
-      grafico: (r, opcoes, efeito, ordem, categorias) => itens.push({ id: x.grafico(sl, r, opcoes), efeito, ordem, categorias }),
-    };
-  }
   const reservado = (tipo, idx, nome, linhas, extra) => X.reservado({ tipo, idx }, nome, linhas, extra);
 
   // Etiqueta, título, fonte e número do slide, sempre nos mesmos lugares
   function topo(p, s, comFonte) {
-    const t = encaixe(s.titulo, LARG, 84, 32, 20);
-    p.por(reservado('body', '10', 'Etiqueta', [s.etiqueta]), 'fade', 1, true);
-    p.por(reservado('title', '0', 'Título', [t.t], { sz: t.pt < 32 ? t.pt : null }), 'left', 1, true);
+    const t = encaixe(s.noSlide, LARG, 84, 32, 20);
+    p.por(reservado('body', '10', 'Etiqueta', [s.etiqueta], s.tipo === 'pauta' ? {} : { ed: { k: 'parte' } }), 'fade', 1, true);
+    p.por(reservado('title', '0', 'Título', [t.t], { sz: t.pt < 32 ? t.pt : null, ed: { k: 'titulo' } }), 'left', 1, true);
     return (ordem) => {
       if (comFonte) p.por(reservado('body', '11', 'Fonte', [corta(comFonte, 84)]), 'fade', ordem, true);
       p.por(reservado('sldNum', '4', 'Número do slide', [], { campo: true }), 'fade', ordem, true);
@@ -208,11 +257,11 @@ function gerar(buffer, a, d, plano) {
 
   // Gráfico da tela Dashboards num cartão branco
   function painel(p, r, opcoes, efeito, ordem) {
-    p.grafico(r, { ...opcoes, pt: 12, letra: TINTA, fundo: 'tx1', redondo: true }, efeito, ordem, opcoes.tipo === 'linhas' ? 0 : opcoes.itens.length);
+    p.grafico(r, { pt: 12, ...opcoes, letra: TINTA, fundo: 'tx1', redondo: true }, efeito, ordem, opcoes.tipo === 'linhas' ? 0 : opcoes.itens.length);
   }
 
-  function tabela(p, s, efeito, ordem, dd = d) {
-    papel(p, s.cartao, efeito, ordem);
+  function tabela(p, s, efeito, ordem, dd = d, semPapel = false) {
+    if (!semPapel) papel(p, s.cartao, efeito, ordem);
     const { colunas, cabecalho, pt, margem, alturas } = s.tabela;
     const linhas = s.linhas.map((i) => colunas.map((c) => {
       const l = dd.linhas[i];
@@ -226,14 +275,17 @@ function gerar(buffer, a, d, plano) {
   const desenhos = {
     pauta(p, s) {
       const fim = topo(p, s);
-      const porColuna = Math.ceil(s.partes.length / 2);
-      s.partes.forEach((nome, i) => {
-        const [cx, cy] = [i < porColuna ? ESQ : 992, 340 + (i % porColuna) * 110];
-        const t = encaixe(nome, 680, 60, 16, 12);
-        p.por(X.grupo(R(cx, cy, 800, 86), nome, X.caixa(R(cx, cy, 104, 80), [{ runs: [{ t: String(i + 1).padStart(2, '0'), pt: 22, b: true, cor: 'accent1' }] }], { ancora: 'ctr', nome: 'Número' })
-          + X.caixa(R(cx + 104, cy, 696, 80), [{ runs: [{ t: t.t, pt: t.pt, b: true }] }], { ancora: 'ctr', nome }) + X.caixa(R(cx, cy + 84, 800, 2), [], { fundo: 'accent3', nome: 'Linha' })), 'left', i + 2);
+      const partes = s.partes.length > 12 ? [...s.partes.slice(0, 11), `E mais ${s.partes.length - 11}`] : s.partes;
+      const porColuna = Math.ceil(partes.length / 2);
+      const passo = Math.min(110, 516 / porColuna); // com muitas partes, as linhas ficam mais juntas
+      const h = passo - 30;
+      partes.forEach((nome, i) => {
+        const [cx, cy] = [i < porColuna ? ESQ : 992, 340 + (i % porColuna) * passo];
+        const t = encaixe(nome, 680, h - 20, 16, 12);
+        p.por(X.grupo(R(cx, cy, 800, h + 6), nome, X.caixa(R(cx, cy, 104, h), [{ runs: [{ t: String(i + 1).padStart(2, '0'), pt: 22, b: true, cor: 'accent1' }] }], { ancora: 'ctr', nome: 'Número' })
+          + X.caixa(R(cx + 104, cy, 696, h), [{ runs: [{ t: t.t, pt: t.pt, b: true, ed: { k: 'pauta', de: nome } }] }], { ancora: 'ctr', nome }) + X.caixa(R(cx, cy + h + 4, 800, 2), [], { fundo: 'accent3', nome: 'Linha' })), 'left', i + 2);
       });
-      fim(s.partes.length + 2);
+      fim(partes.length + 2);
     },
     tendencia(p, s) {
       const fim = topo(p, s, doAno());
@@ -336,8 +388,8 @@ function gerar(buffer, a, d, plano) {
       fim(3);
     },
     ficha(p, s) {
-      const l = d.linhas[s.ficha];
-      const fim = topo(p, { ...s, titulo: `Demanda ${l.numero}` }, fonte);
+      const l = (s.origem === 'pendentes' ? pend : d).linhas[s.ficha];
+      const fim = topo(p, s, fonte);
       const [cx, cy, w, h] = [ESQ, 300, LARG, FUNDO - 300];
       const m = 48;
       const larg = w - 2 * m;
@@ -375,41 +427,146 @@ function gerar(buffer, a, d, plano) {
       const fim = topo(p, s);
       const n = s.passos.length;
       const h = n > 2 ? 256 : 330;
-      s.passos.forEach((q, i) => cartaoTexto(p, [ESQ + (i % 2) * 848, (n > 2 ? 316 : 360) + Math.floor(i / 2) * (h + 24), 816, h], [[String(i + 1).padStart(2, '0'), n > 2 ? 24 : 32], [q.titulo, n > 2 ? 18 : 20], ...(q.detalhe ? [[q.detalhe, n > 2 ? 13 : 15]] : [])], i === n - 1, i + 2, 48));
+      s.passos.forEach((q, i) => { p.bloco(i); cartaoTexto(p, [ESQ + (i % 2) * 848, (n > 2 ? 316 : 360) + Math.floor(i / 2) * (h + 24), 816, h], [[String(i + 1).padStart(2, '0'), n > 2 ? 24 : 32], [q.titulo || (edita ? 'Título' : ''), n > 2 ? 18 : 20, { k: 'passo', i, c: 'titulo' }, !q.titulo], ...(q.detalhe || edita ? [[q.detalhe || 'Detalhe', n > 2 ? 13 : 15, { k: 'passo', i, c: 'detalhe' }, !q.detalhe]] : [])], i === n - 1, i + 2, 48); });
+      p.bloco(null);
       fim(n + 2);
     },
   };
 
-  const cartao = (c, dourado) => X.caixa(R(...c), [], { fundo: dourado ? 'accent1' : 'accent4', alfa: dourado ? 0 : 92, borda: { cor: dourado ? 'accent1' : 'accent3', w: 9525 }, raio: 16 * PX, nome: 'Cartão' });
-  // Cartão com número, título e texto; o último da série é dourado
+  const cartaoCores = (dourado) => ({ fundo: dourado ? 'accent1' : 'accent4', alfa: dourado ? 0 : 92, borda: { cor: dourado ? 'accent1' : 'accent3', w: 9525 }, raio: 16 * PX });
+  const cartao = (c) => X.caixa(R(...c), [], { ...cartaoCores(false), nome: 'Cartão' });
+  // Cartão com número, título e texto ([texto, letra, ed, fantasma]); o último da série é dourado
   function cartaoTexto(p, c, [num, tit, sub], dourado, ordem, margem = 36) {
     const w = c[2] - 2 * margem;
     const cor = (claro) => (dourado ? TINTA : claro);
     const v = encaixe(num[0], w, 80, num[1], 18);
     const t = encaixe(tit[0], w, tit[1] * 2 * 1.3 * (margem > 40 ? 2 : 1), tit[1], 12);
-    const pars = [{ runs: [{ t: v.t, pt: v.pt, b: true, cor: cor('accent1') }], depois: 4 }, { runs: [{ t: t.t, pt: t.pt, b: true, cor: cor('tx1') }], depois: 4 }];
-    if (sub) pars.push({ runs: [{ t: caber(sub[0], (w * PX) / PT, sub[1] * LINHA * 2.05, sub[1], MEDIDA), pt: sub[1], cor: cor('tx2') }] });
-    p.por(X.caixa(R(...c), pars, { fundo: dourado ? 'accent1' : 'accent4', alfa: dourado ? 0 : 92, borda: { cor: dourado ? 'accent1' : 'accent3', w: 9525 }, raio: 16 * PX, margem: margem * PX * 0.75, ancora: 'ctr', nome: tit[0] }), 'rise', ordem, 'fundo');
+    const pars = [{ runs: [{ t: v.t, pt: v.pt, b: true, cor: cor('accent1') }], depois: 4 }, { runs: [{ t: t.t, pt: t.pt, b: true, cor: cor('tx1'), ed: tit[2], fantasma: tit[3] }], depois: 4 }];
+    if (sub) pars.push({ runs: [{ t: caber(sub[0], (w * PX) / PT, sub[1] * LINHA * 2.05, sub[1], MEDIDA), pt: sub[1], cor: cor('tx2'), ed: sub[2], fantasma: sub[3] }] });
+    p.por(X.caixa(R(...c), pars, { ...cartaoCores(dourado), margem: margem * PX * 0.75, ancora: 'ctr', nome: tit[0] }), 'rise', ordem, 'fundo');
   }
 
+  // ---------- Blocos (slides montados no editor) ----------
+  const VAZIO = { texto: ['notes', 'Escreva o texto'], foto: ['add_photo_alternate', 'Adicione uma foto'], numero: ['pin', 'Sem dados'], grafico: ['bar_chart', 'Sem dados neste período'], lista: ['table_rows', 'Nenhuma demanda'], vazio: ['add_box', 'Escolha o que entra aqui'] };
+  const blocos = {
+    texto(p, c, b, ordem, i) {
+      const m = 36;
+      const w = c[2] - 2 * m;
+      const h = c[3] - 2 * 30;
+      const cor = (claro) => (b.destaque ? TINTA : claro);
+      const pars = [];
+      let sobra = h;
+      if (b.titulo || edita) {
+        const t = encaixe(b.titulo || 'Título', w, 100, c[3] > 300 ? 22 : 18, 13);
+        pars.push({ runs: [{ t: t.t, pt: t.pt, b: true, cor: cor('accent1'), ed: { k: 'bloco', i, c: 'titulo' }, fantasma: !b.titulo }], depois: 6 });
+        if (b.titulo) sobra -= quebrar(t.t, (w * PX) / PT, t.pt, NEGRITO).length * t.pt * LINHA * 2 + 16;
+      }
+      if (b.texto) {
+        const linhas = b.texto.split('\n').map((l) => l.replace(/^\s*[-*•]\s+/, '•  '));
+        const usa = (pt) => linhas.reduce((a, l) => a + quebrar(l, (w * PX) / PT, pt, LETRA).length * pt * LINHA * 2 + 8, 0);
+        const pt = [20, 18, 16, 14, 13].find((q) => usa(q) <= sobra) || 12;
+        const cabem = usa(pt) <= sobra ? linhas : caber(linhas.join('\n'), (w * PX) / PT, ((sobra * 0.86) * PX) / PT, pt, MEDIDA).split('\n');
+        cabem.forEach((l) => pars.push({ runs: [{ t: l, pt, cor: cor('tx1'), ed: { k: 'bloco', i, c: 'texto' } }], depois: 4 }));
+      } else if (edita) pars.push({ runs: [{ t: 'Escreva o texto', pt: 16, cor: cor('tx1'), ed: { k: 'bloco', i, c: 'texto' }, fantasma: true }], depois: 4 });
+      p.por(X.caixa(R(...c), pars, { ...cartaoCores(b.destaque), margem: m * PX, margemY: 30 * PX, ancora: 'ctr', nome: b.titulo || 'Texto' }), 'rise', ordem, 'fundo');
+    },
+    numero(p, c, b, ordem, i) {
+      const n = I.NUMEROS[b.numero].ver(d);
+      const grande = c[3] > 300;
+      cartaoTexto(p, c, [[n.valor, grande ? 60 : 40], [b.legenda || n.legenda, grande ? 18 : 15, { k: 'bloco', i, c: 'legenda' }], [n.sub, 12]], b.destaque, ordem);
+    },
+    foto(p, c, b, ordem, i) {
+      const f = fotos(b.foto);
+      const [x, y, w, h] = c;
+      const legenda = b.legenda ? caber(b.legenda, ((w - 48) * PX) / PT, 40, 13, MEDIDA) : '';
+      const pe = legenda ? 14 + quebrar(legenda, ((w - 48) * PX) / PT, 13, LETRA).length * 36 : 0;
+      // Moldura do padrão: cartão com borda e cantos arredondados, igual aos outros, com a foto dentro
+      p.por(X.caixa(R(...c), [], { ...cartaoCores(false), alfa: 0, nome: 'Moldura' }), 'rise', ordem, 'fundo');
+      const m = 12;
+      let q = [x + m, y + m, w - 2 * m, h - 2 * m - pe];
+      if (b.modo === 'inteira') { // a foto toda aparece, centralizada
+        const e = Math.min(q[2] / f.largura, q[3] / f.altura);
+        q = [q[0] + (q[2] - f.largura * e) / 2, q[1] + (q[3] - f.altura * e) / 2, f.largura * e, f.altura * e];
+      }
+      p.foto(R(...q), f, { modo: b.modo, foco: b.foco, descr: b.legenda || 'Foto' }, 'rise', ordem);
+      if (legenda) p.por(X.caixa(R(x + 24, y + h - pe - 8, w - 48, pe), [{ runs: [{ t: legenda, pt: 13, cor: 'tx2', ed: { k: 'bloco', i, c: 'legenda' } }] }], { ancora: 'ctr', alinhar: 'ctr', nome: 'Legenda' }), 'rise', ordem, true);
+    },
+    grafico(p, c, b, ordem) {
+      const g = P.graficoDoBloco(d, b.grafico, CORES);
+      const [, , w, h] = c;
+      const raso = h < 300; // espaço baixo: letra menor e menos linhas na grade
+      const cabem = Math.max(2, Math.floor((h - (g.series ? 130 : 90)) / (raso ? 40 : 46))); // barras: o resto vira "Outros"
+      if (!g.series) return barras(p, R(...c), g.titulo, P.juntarResto(g.itens, cabem), ordem);
+      const deitado = g.tipo === 'barras';
+      return painel(p, R(...c), { ...g, itens: deitado ? P.juntarResto(g.itens, cabem) : g.itens, compacto: !deitado && (w < 900 || h < 400), raso, pt: raso ? 10 : 12 }, g.tipo === 'linhas' ? 'tracar' : deitado ? 'crescer' : 'subir', ordem);
+    },
+    lista(p, c, b, ordem, i) {
+      const l = I.LISTAS[b.lista].ver(d, b);
+      const [x, y, w, h] = c;
+      const colunas = w > 1000 ? COL_CURTA : w > 700 ? COL_CURTA.filter(([n]) => n !== 'atendente') : [['numero', 'Nº', 1], ['titulo', 'Demanda', 4.6]];
+      const area = [x, y + 44, w, h - 38];
+      const [t] = pagina(l.linhas.map((_, n) => n), l, area, colunas);
+      papel(p, c, 'scale', ordem);
+      p.por(X.caixa(R(x + 40, y + 16, w - 80, 44), [{ runs: [{ t: corta(b.titulo || l.nome, Math.floor((w - 80) / 20)), pt: 14, b: true, cor: TINTA, ed: { k: 'bloco', i, c: 'titulo' } }, { fixo: true, t: `   ${t.linhas.length < l.total ? `${t.linhas.length} de ${l.total}` : l.total}`, pt: 12, cor: TINTA, suave: true }] }], { ancora: 'ctr', nome: 'Título da lista' }), 'scale', ordem, true);
+      tabela(p, t, 'scale', ordem, l, true);
+    },
+  };
+  desenhos.blocos = (p, s) => {
+    const doPeriodo = s.blocos.some((b) => ['numero', 'grafico', 'lista'].includes(b.tipo) && I.temConteudo(b, d, fotos));
+    const fim = topo(p, s, doPeriodo ? `Fonte: Mais System, ${d.periodo}. Dados de ${d.data}.` : '');
+    I.LAYOUTS[s.layout].caixas.forEach(([x, y, w, h], i) => {
+      const b = s.blocos[i];
+      const c = [ESQ + x, TOPO + y, w, h];
+      p.bloco(i);
+      if (b && (I.temConteudo(b, d, fotos) || (edita && b.tipo === 'texto'))) blocos[b.tipo](p, c, b, i + 2, i);
+      else p.vazio(R(...c), ...VAZIO[(b && b.tipo) || 'vazio']);
+    });
+    p.bloco(null);
+    fim(s.blocos.length + 2);
+  };
+
+  const ABERTURAS = ['capa', 'secao', 'fim'];
+  // Um slide (menos os fixos, que são só a arte)
+  return function desenhar(pincelDoSlide, s) {
+    const p = pincel(pincelDoSlide, s);
+    if (!ABERTURAS.includes(s.tipo)) { desenhos[s.tipo](p, s); return; }
+    const capa = s.tipo === 'capa';
+    const t = encaixe(s.titulo, LARG, capa ? 390 : 150, 60, 28);
+    const [n, nome] = s.etiqueta.split(' · '); // abertura de parte: "02 · Entregas"; com o título igual ao nome, "Parte 02"
+    const etiqueta = s.tipo === 'secao' ? (nome === s.titulo ? `Parte ${n}` : s.etiqueta) : s.titulo.includes(d.equipe) || !capa ? MARCA : `${MARCA} · ${d.equipe}`;
+    p.por(reservado('body', '10', 'Etiqueta', [corta(etiqueta, 60)], s.tipo === 'secao' ? { ed: { k: 'parte' } } : {}), 'fade', 1, true);
+    p.por(reservado('ctrTitle', '0', 'Título', [t.t], { sz: t.pt < 60 ? t.pt : null, ed: { k: 'titulo' } }), 'rise', 2, true);
+    if (s.sub || edita) p.por(reservado('subTitle', '1', 'Subtítulo', [corta(s.sub || 'Subtítulo', 90)], { ed: { k: 'sub' }, fantasma: !s.sub }), 'fade', 4, true);
+  };
+}
+
+// ---------- PowerPoint ----------
+
+const LAYOUT = { capa: 'capa', fim: 'fim', secao: 'fim' };
+const transicao = (tipo) => (['capa', 'secao', 'pauta', 'fixo'].includes(tipo) ? 'fade' : 'push');
+
+// fotos: Map id -> { buffer, mime, largura, altura }
+function gerar(buffer, d, plano, fotos = new Map()) {
+  const x = new pptx.Pptx(buffer);
+  const slidesFixos = x.slides;
+  const desenhar = desenhista(d, pptx, (id) => fotos.get(id) || null);
   for (const s of plano.slides) {
     if (s.tipo === 'fixo') {
-      const sl = x.novoSlide({ slide: slidesFixos[s.n] });
-      x.animar(sl, [], 'fade'); // a arte já aparece inteira: só a passagem é suave
+      x.animar(x.novoSlide({ slide: slidesFixos[s.n] }), [], transicao('fixo')); // a arte já aparece inteira: só a passagem é suave
       continue;
     }
-    const sl = x.novoSlide({ layout: layoutParte(['capa', 'fim'].includes(s.tipo) ? s.tipo : 'titulo') });
-    const p = pintor(sl);
-    if (s.tipo === 'capa' || s.tipo === 'fim') {
-      const capa = s.tipo === 'capa';
-      const t = capa ? encaixe(d.titulo, LARG, 390, 60, 28) : { t: s.titulo, pt: 60 };
-      p.por(reservado('body', '10', 'Etiqueta', [d.titulo.includes(d.equipe) || !capa ? marca : corta(`${marca} · ${d.equipe}`, 60)]), 'fade', 1, true);
-      p.por(reservado('ctrTitle', '0', 'Título', [t.t], { sz: t.pt < 60 ? t.pt : null }), 'rise', 2, true);
-      p.por(reservado('subTitle', '1', 'Subtítulo', [capa ? maiuscula(d.periodo) : 'Perguntas?']), 'fade', 4, true);
-    } else desenhos[s.tipo](p, s);
-    x.animar(sl, p.itens, ['capa', 'pauta'].includes(s.tipo) ? 'fade' : 'push');
+    const sl = x.novoSlide({ layout: layoutParte(LAYOUT[s.tipo] || 'titulo') });
+    const itens = [];
+    const p = {
+      por: (xml, efeito, ordem, textoOuFundo) => x.desenhar(sl, xml).forEach((id) => itens.push({ id, efeito, ordem, texto: textoOuFundo })),
+      grafico: (r, opcoes, efeito, ordem, categorias) => itens.push({ id: x.grafico(sl, r, opcoes), efeito, ordem, categorias }),
+      foto: (r, f, opcoes, efeito, ordem) => itens.push({ id: x.foto(sl, r, f, { ...opcoes, raio: 10 * PX }), efeito, ordem }),
+      bloco() {}, vazio() {},
+    };
+    desenhar(p, s);
+    x.animar(sl, itens, transicao(s.tipo));
   }
   return x.salvar({ titulo: d.titulo, autor: d.autor });
 }
 
-module.exports = { planejar, gerar };
+module.exports = { roteiro, expandir, visiveis, planejar, gerar, desenhista, transicao, nomesPartes, encaixe };

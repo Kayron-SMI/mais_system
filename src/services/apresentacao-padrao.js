@@ -34,6 +34,7 @@ const LIVRE = (ancora) => `<a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" anchor=
 const RECT = {
   titulo: R(128, 168, 1664, 88), corpo: R(128, 310, 1664, 546), numero: R(1592, 876, 200, 36), etiqueta: R(128, 122, 1664, 40), fonte: R(128, 876, 1030, 36),
   capaEtiqueta: R(128, 306, 1400, 44), capaTitulo: R(128, 366, 1664, 394), capaTraco: R(128, 780, 160, 8), capaSub: R(128, 812, 1030, 56),
+  traco: R(128, 262, 96, 6),
   fimEtiqueta: R(128, 396, 1400, 44), fimTitulo: R(128, 450, 1664, 150), fimTraco: R(128, 610, 160, 8), fimSub: R(128, 642, 1200, 56),
 };
 
@@ -68,7 +69,7 @@ const abertura = (nome, tipo, r, sz) => layout(nome, tipo, etiqueta(r.etiqueta) 
   + faixa(5, r.traco) + ph(3, 'Subtítulo', 'type="subTitle" idx="1"', r.sub, { corpo: LIVRE('t'), estilo: nivel(sz, 'accent2', false), texto: texto('Subtítulo') }));
 
 function montar(slides) {
-  const comum = etiqueta(RECT.etiqueta) + ph(2, 'Título', 'type="title"', null, { texto: texto('Título do slide') }) + faixa(5, R(128, 262, 96, 6))
+  const comum = etiqueta(RECT.etiqueta) + ph(2, 'Título', 'type="title"', null, { texto: texto('Título do slide') }) + faixa(5, RECT.traco)
     + ph(7, 'Fonte', 'type="body" sz="quarter" idx="11"', RECT.fonte, { corpo: LIVRE('ctr'), estilo: nivel(1200, 'accent2', false), texto: texto('Fonte') }) + ph(9, 'Número do slide', 'type="sldNum" sz="quarter" idx="4"', null, { texto: numero });
   const midias = [...new Set(slides.map((s) => s.imagem).filter(Boolean))];
   const arq = {
@@ -122,4 +123,4 @@ function modeloExemplo() {
 }
 
 let padrao = null;
-module.exports = { modeloPadrao: () => (padrao = padrao || montar(fixos())), modeloExemplo, layoutParte, FIXOS, R, PX };
+module.exports = { modeloPadrao: () => (padrao = padrao || montar(fixos())), modeloExemplo, layoutParte, FIXOS, RECT, R, PX };

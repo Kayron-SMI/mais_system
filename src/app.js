@@ -25,6 +25,8 @@ const modulos = path.join(__dirname, '..', 'node_modules');
 const cacheLongo = { maxAge: '30d', immutable: true };
 app.use('/vendor/roboto', express.static(path.join(modulos, '@fontsource', 'roboto', 'files'), cacheLongo));
 app.use('/vendor/material-symbols', express.static(path.join(modulos, 'material-symbols'), cacheLongo));
+// Fundo e slides fixos das apresentações (editor e link público)
+app.use('/apresentacao-arte', express.static(path.join(__dirname, 'assets', 'apresentacao'), { maxAge: '1d' }));
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/img/icone.png'));
 app.use(express.urlencoded({ extended: false }));
 
@@ -63,7 +65,7 @@ app.use(async (req, res, next) => {
   res.locals.notifRecentes = [];
   res.locals.notifUltima = 0; // maior id das notificações do usuário: o navegador avisa só as que chegarem depois
   res.locals.cadastrosPendentes = 0; // pedidos de cadastro aguardando aprovação (só para quem tem a função Usuários)
-  if (req.usuario && req.method === 'GET' && !req.path.startsWith('/anexos/') && req.path !== '/notificacoes/contagem' && req.path !== '/avisos') {
+  if (req.usuario && req.method === 'GET' && !req.path.startsWith('/anexos/') && !/^\/(apresentacoes|apresentacao)\/[^/]+\/foto\//.test(req.path) && req.path !== '/notificacoes/contagem' && req.path !== '/avisos') {
     [res.locals.notifQtd, res.locals.notifRecentes, res.locals.cadastrosPendentes, res.locals.notifUltima] = await Promise.all([
       contarNaoLidas(req.usuario.id),
       listarNotificacoes(req.usuario.id, { somenteNaoLidas: true, limite: 6 }),
@@ -101,6 +103,8 @@ app.use('/anexos', exigirLogin, require('./routes/anexos'));
 app.use('/formularios', exigirLogin, exigirFuncao('formularios'), require('./routes/formularios'));
 // Formulário público (link /f/<token>): sem login, a menos que o formulário exija
 app.use('/f', require('./routes/formulario-publico'));
+// Link público de uma apresentação (/apresentacao/<token>): sem login, só com o link ligado por quem criou
+app.use('/apresentacao', require('./routes/apresentacao-publica'));
 
 app.get('/', exigirLogin, (req, res) => {
   res.redirect(helpers.telaInicial(req.usuario));

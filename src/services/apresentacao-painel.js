@@ -66,14 +66,36 @@ function quebra(q, cores, max = 30) {
 }
 
 const NOMES = { equipe: 'por equipe', solicitante: 'por equipe que pediu', pessoa: 'por atendente', categoria: 'por tipo', subcategoria: 'por categoria' };
-// Duas quebras por slide, lado a lado como na tela Dashboards: [{ titulo, chaves }]
+const tituloQuebras = (chaves) => `Entregas ${chaves.map((c) => NOMES[c]).join(' e ')}`;
+// Duas quebras por slide, lado a lado como na tela Dashboards: [[chave, chave], ...]
 function paresDeQuebras(p) {
   const pares = [];
-  for (let i = 0; i < p.quebras.length; i += 2) {
-    const chaves = p.quebras.slice(i, i + 2).map((q) => q.chave);
-    pares.push({ titulo: `Entregas ${chaves.map((c) => NOMES[c]).join(' e ')}`, chaves });
-  }
+  for (let i = 0; i < p.quebras.length; i += 2) pares.push(p.quebras.slice(i, i + 2).map((q) => q.chave));
   return pares;
 }
 
-module.exports = { painel, montarSerie, tendencia, prazo, quebra, paresDeQuebras };
+// Gráficos que um bloco do editor pode mostrar
+const GRAFICOS = {
+  tendencia: 'Tendência: abertas e entregues', prazo: 'Entregas no prazo e atrasadas', tipo: 'Demandas por tipo', equipesolicitante: 'Demandas por equipe que pediu', atendente: 'Demandas por atendente', situacao: 'Demandas por situação',
+  ...Object.fromEntries(Object.entries(NOMES).map(([k, n]) => [`quebra:${k}`, `Entregas ${n}`])),
+};
+const SEM_CORES = { abertas: {}, entregues: {}, prazo: [{}, {}, {}] };
+// Opções do gráfico para o desenho; null = sem dados
+function graficoDoBloco(d, chave, cores = SEM_CORES) {
+  const { serie, quebras } = d.painel;
+  const titulo = GRAFICOS[chave];
+  if (chave === 'tendencia') return serie ? { ...tendencia(serie, cores), titulo } : null;
+  if (chave === 'prazo') return serie && serie.entregues ? { ...prazo(serie, cores), titulo } : null;
+  if (chave.startsWith('quebra:')) { const q = quebras.find((x) => x.chave === chave.slice(7)); return q ? { ...quebra(q, cores, 26), titulo } : null; }
+  const lista = d.graficos[chave];
+  return lista && lista.length ? { tipo: 'barras', titulo, itens: lista } : null;
+}
+// Só as primeiras max barras; o resto vira "Outros"
+function juntarResto(lista, max) {
+  if (lista.length <= max) return lista;
+  const resto = lista.slice(max - 1);
+  const outros = resto[0].valores ? { nome: `Outros (${resto.reduce((a, i) => a + i.valores.reduce((x, y) => x + y, 0), 0)})`, valores: resto[0].valores.map((_, k) => resto.reduce((a, i) => a + i.valores[k], 0)) } : { nome: 'Outros', n: soma(resto, 'n') };
+  return [...lista.slice(0, max - 1), outros];
+}
+
+module.exports = { painel, montarSerie, tendencia, prazo, quebra, tituloQuebras, paresDeQuebras, GRAFICOS, graficoDoBloco, juntarResto };

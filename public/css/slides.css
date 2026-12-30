@@ -1,0 +1,104 @@
+/* Slides das Apresentações na tela: miniaturas e editor (/apresentacoes/:id/editar) e visualizador (/apresentacao/<token>).
+   O HTML vem pronto de src/services/apresentacao-web.js, em pixels de um slide de 1920 x 1080 multiplicados por --u.
+   As cores são as do padrão Mais Internet: aqui não valem o tema claro/escuro nem as variáveis do style.css. */
+@font-face { font-family: 'Roboto'; font-weight: 400; font-display: swap; src: url('/vendor/roboto/roboto-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Roboto'; font-weight: 700; font-display: swap; src: url('/vendor/roboto/roboto-latin-700-normal.woff2') format('woff2'); }
+
+.slide { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #111c3a; container-type: inline-size; }
+.s-dentro { --u: calc(100cqw / 1920); position: absolute; inset: 0; color: #fff; font-family: 'Segoe UI', Roboto, Arial, sans-serif; line-height: 1.33; text-align: left; }
+.s-fundo { background: url('/apresentacao-arte/fundo.jpg') center / 100% 100% no-repeat; }
+.s-dentro * { box-sizing: border-box; }
+.s-dentro > *, .s-base > * { position: absolute; pointer-events: auto; }
+.s-base { pointer-events: none; position: absolute; width: calc(var(--u) * 1920); height: calc(var(--u) * 1080); }
+.s-arte { inset: 0; width: 100%; height: 100%; }
+.s-cx { display: flex; flex-direction: column; }
+.s-cx p { margin: 0; font-size: calc(var(--u) * 12); line-height: 1.24; white-space: pre-wrap; overflow-wrap: break-word; }
+.s-foto { display: block; object-fit: cover; }
+.s-graf svg { display: block; width: 100%; height: 100%; font-family: inherit; }
+.s-tabela { font-size: calc(var(--u) * 12); border-collapse: collapse; table-layout: fixed; line-height: 1.33; }
+.s-tabela th, .s-tabela td { text-align: left; vertical-align: middle; overflow-wrap: break-word; border: 0; background: none; }
+.s-tabela tr:not(:last-child) td, .s-tabela thead th { border-bottom: max(.5px, calc(var(--u) * 1)) solid rgba(19, 33, 58, .18); }
+
+/* Espaços reservados do layout */
+.s-traco { border-radius: 99px; background: #f2c230; }
+.slide .s-titulo, .s-etiqueta, .s-fonte, .s-numero, .s-abertura, .s-sub { display: flex; align-items: center; margin: 0; }
+.slide .s-titulo { font-size: calc(var(--u) * 64); font-weight: 700; line-height: 1.2; color: #fff; }
+.s-abertura { align-items: flex-start; font-size: calc(var(--u) * 120); font-weight: 700; line-height: 1.1; color: #fff; }
+.s-etiqueta { font-size: calc(var(--u) * 24); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #f2c230; }
+.s-sub { align-items: flex-start; font-size: calc(var(--u) * 32); color: #bfd3e6; }
+.s-fonte, .s-numero { font-size: calc(var(--u) * 24); color: #bfd3e6; }
+.s-numero { justify-content: flex-end; }
+
+/* Espaço vazio (só no editor) */
+.s-vazio { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3em; border: calc(var(--u) * 3) dashed #7d97b8; background: rgba(27, 42, 82, .55); color: #bfd3e6; }
+.s-vazio .material-symbols-outlined { font-size: 2.4em; }
+
+/* Entradas: tocam sozinhas quando o slide entra em cena (.anima.ativo), na ordem --o. Deslocamentos curtos, como no .pptx */
+.anima.ativo .an { animation: s-fade .5s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--o) * .22s); }
+.anima.ativo .ef-rise { animation-name: s-rise; }
+.anima.ativo .ef-left { animation-name: s-left; }
+.anima.ativo .ef-right { animation-name: s-right; }
+.anima.ativo .ef-scale { animation-name: s-scale; }
+.anima.ativo .ef-pop { animation-name: s-pop; }
+.g-cresce, .g-sobe { transform-box: fill-box; }
+.g-cresce { transform-origin: left center; }
+.g-sobe { transform-origin: center bottom; }
+.anima.ativo .g-cresce { animation: s-cresce .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--o, 1) * .22s + var(--i) * 70ms + .15s); }
+.anima.ativo .g-sobe { animation: s-sobe .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--o, 1) * .22s + var(--i) * 60ms + .15s); }
+.anima.ativo .g-surge { animation: s-fade .4s ease-out both; animation-delay: calc(var(--o, 1) * .22s + var(--i) * 80ms + .55s); }
+.anima.ativo .g-traca { stroke-dasharray: 1; animation: s-traca 1.2s ease-in-out both; animation-delay: calc(var(--o, 1) * .22s + .2s); }
+.anima.ativo .g-volta { animation: s-volta 1.2s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--o, 1) * .22s + .1s); }
+@keyframes s-fade { from { opacity: 0; } }
+@keyframes s-rise { from { opacity: 0; transform: translateY(calc(var(--u) * 48)); } }
+@keyframes s-left { from { opacity: 0; transform: translateX(calc(var(--u) * -56)); } }
+@keyframes s-right { from { opacity: 0; transform: translateX(calc(var(--u) * 56)); } }
+@keyframes s-scale { from { opacity: 0; transform: scale(.94); } }
+@keyframes s-pop { from { opacity: 0; transform: scale(.88); } }
+@keyframes s-cresce { from { transform: scaleX(0); } }
+@keyframes s-sobe { from { transform: scaleY(0); } }
+@keyframes s-traca { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes s-volta { from { stroke-dasharray: 0 100; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .anima.ativo .an, .anima.ativo [class*="g-"] { animation: none; }
+}
+
+/* ---------- Visualizador (views/apresentacao-ver.ejs) ---------- */
+body.ver { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; background: #0b1226; color: #fff; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+.ver-palco { display: grid; place-items: center; width: 100%; height: 100%; outline: none; touch-action: pan-y pinch-zoom; }
+.ver-palco > .slide { grid-area: 1 / 1; width: min(100vw, calc(100vh * 16 / 9)); width: min(100vw, calc(100dvh * 16 / 9)); }
+.ver-palco > .slide[hidden] { display: none; }
+.anima.ativo > .tr-fade { animation: s-fade .45s ease-out both; }
+.anima.ativo > .tr-push { animation: v-frente .4s cubic-bezier(.2, .8, .2, 1) both; }
+.anima.ativo.volta > .tr-push { animation-name: v-tras; }
+@keyframes v-frente { from { opacity: 0; transform: translateX(3%); } }
+@keyframes v-tras { from { opacity: 0; transform: translateX(-3%); } }
+.ver-barra { position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid #3d5a80; border-radius: 12px; background: rgba(11, 18, 38, .88); transition: opacity .2s ease; }
+.ver-botao { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #fff; cursor: pointer; text-decoration: none; transition: background-color .15s ease; }
+.ver-botao:hover { background: rgba(255, 255, 255, .14); }
+.ver-botao:focus-visible, .ver-link:focus-visible { outline: 2px solid #f2c230; outline-offset: 2px; }
+.ver-botao[disabled] { opacity: .35; cursor: default; background: transparent; }
+.ver-botao[hidden] { display: none; }
+.ver-conta { min-width: 5em; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+.quieto { cursor: none; }
+.quieto .ver-barra { opacity: 0; }
+.quieto .ver-barra:focus-within { opacity: 1; }
+.ver-andamento { position: fixed; inset: auto 0 0; height: 3px; background: rgba(255, 255, 255, .12); }
+.ver-andamento i { display: block; height: 100%; background: #f2c230; transform: scaleX(0); transform-origin: left; transition: transform .2s ease; }
+.ver-so-leitor { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ver-vazio { display: grid; place-content: center; justify-items: center; height: 100%; padding: 24px; text-align: center; }
+.ver-vazio .material-symbols-outlined { font-size: 56px; color: #bfd3e6; }
+.ver-vazio h1 { margin: 16px 0 8px; font-size: 24px; }
+.ver-vazio p { margin: 0; color: #dee1e6; }
+.ver-link { margin-top: 24px; padding: 10px 16px; border-radius: 4px; color: #f2c230; }
+@page { size: 13.333in 7.5in; margin: 0; }
+@media print {
+  body.ver { height: auto; overflow: visible; background: none; }
+  .ver-barra, .ver-andamento { display: none; }
+  .ver-palco { display: block; height: auto; }
+  .ver-palco > .slide, .ver-palco > .slide[hidden] { display: block; width: 100%; break-after: page; break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .anima.ativo > .s-dentro, .anima.ativo.volta > .s-dentro { animation: none; }
+  .ver-andamento i, .ver-barra { transition: none; }
+}

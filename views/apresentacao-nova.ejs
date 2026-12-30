@@ -1,0 +1,201 @@
+<%- include('partials/header') %>
+<%
+  // Filtro + modelo + conteúdo num formulário só (GET, aplica na hora); a prévia à direita diz os slides que vão sair.
+  const sel = function (a, b) { return String(a) === String(b) ? 'selected' : ''; };
+  const marcado = modelo.analise.marcados;
+  const cats = opcoes.categorias.filter(function (c) { return !filtros.tipo || String(c.tipo_id) === filtros.tipo; });
+  // Slides e layouts do modelo, para os ajustes de Modelos
+  const bases = function (m, atual, soSlides) { %>
+    <% if (m.analise.slides.length) { %><optgroup label="Slides do arquivo"><% m.analise.slides.forEach(function (s) { %><option value="slide:<%= s.n %>" <%= sel('slide:' + s.n, atual) %>>Slide <%= s.n %><%= s.titulo ? ' – ' + s.titulo : '' %></option><% }) %></optgroup><% } %>
+    <% if (!soSlides) { %><optgroup label="Layouts"><% m.analise.layouts.forEach(function (l) { %><option value="layout:<%= l.parte %>" <%= sel('layout:' + l.parte, atual) %>><%= l.nome %></option><% }) %></optgroup><% } %>
+  <% };
+%>
+<div class="apres-topo">
+  <a class="icone-botao escuro" href="/apresentacoes<%= pasta ? '?pasta=' + pasta : '' %>" title="Voltar" aria-label="Voltar para Apresentações"><span class="material-symbols-outlined">arrow_back</span></a>
+  <h1><%= titulo %></h1>
+</div>
+
+<div class="apres">
+  <form class="apres-form" method="get" action="/apresentacoes/nova" id="form-apres" data-filtro-auto data-filtro-swap>
+    <input type="hidden" name="f" value="1">
+    <% if (pasta) { %><input type="hidden" name="pasta" value="<%= pasta %>"><% } %>
+    <section class="cartao">
+      <label class="apres-nome">Nome da apresentação <input name="nome" maxlength="120" value="<%= nome %>" placeholder="Ex.: Reunião de resultados de janeiro" autocomplete="off"></label>
+      <div class="apres-campos">
+        <label>Período
+          <select name="periodo">
+            <optgroup label="Mês"><% periodos.meses.forEach(function (p) { %><option value="<%= p.valor %>" <%= sel(p.valor, filtros.periodo) %>><%= p.nome %></option><% }) %></optgroup>
+            <optgroup label="Ano"><% periodos.anos.forEach(function (p) { %><option value="<%= p.valor %>" <%= sel(p.valor, filtros.periodo) %>><%= p.nome %></option><% }) %></optgroup>
+            <optgroup label="Outros"><option value="datas" <%= sel('datas', filtros.periodo) %>>Escolher as datas</option><option value="todo" <%= sel('todo', filtros.periodo) %>>Todo o período</option></optgroup>
+          </select>
+        </label>
+        <% if (equipes.length > 1) { %>
+        <label>Equipe
+          <select name="equipe"><option value=""><%= todas ? 'Todas as equipes' : 'Todas as suas equipes' %></option><% equipes.forEach(function (e) { %><option value="<%= e.id %>" <%= sel(e.id, filtros.equipe) %>><%= e.nome %></option><% }) %></select>
+        </label>
+        <% } %>
+        <label id="ap-resp" data-filtro-parte>Atendente
+          <select name="responsavel"><option value="">Todos</option><option value="sem" <%= sel('sem', filtros.responsavel) %>>Sem atendente</option><% atendentes.forEach(function (u) { %><option value="<%= u.id %>" <%= sel(u.id, filtros.responsavel) %>><%= u.nome %></option><% }) %></select>
+        </label>
+        <div class="apres-datas" id="ap-datas" data-filtro-parte><% if (filtros.periodo === 'datas') { %>
+          <label>De <input type="date" name="de" value="<%= filtros.de %>"></label>
+          <label>Até <input type="date" name="ate" value="<%= filtros.ate %>"></label>
+        <% } %></div>
+      </div>
+    </section>
+
+    <% const ativos = [filtros.base !== 'abertura', filtros.status !== 'todas', filtros.tipo, filtros.categoria, filtros.solicitante].filter(Boolean).length; %>
+    <details class="cartao apres-dobra">
+      <summary><span class="material-symbols-outlined" aria-hidden="true">filter_alt</span><strong>Mais filtros</strong><span id="ap-ativos" data-filtro-parte><% if (ativos) { %><span class="selo"><%= ativos %></span><% } %></span><span class="material-symbols-outlined seta" aria-hidden="true">expand_more</span></summary>
+      <div class="apres-campos">
+        <label>Contar as demandas
+          <select name="base"><% Object.keys(basesPeriodo).forEach(function (k) { %><option value="<%= k %>" <%= sel(k, filtros.base) %>><%= basesPeriodo[k] %></option><% }) %></select>
+        </label>
+        <label>Situação
+          <select name="status"><% Object.keys(statusLista).forEach(function (k) { %><option value="<%= k %>" <%= sel(k, filtros.status) %>><%= statusLista[k] %></option><% }) %>
+            <optgroup label="Por andamento"><% tipos.forEach(function (t) { %><option value="<%= t.id %>" <%= sel(t.id, filtros.status) %>><%= t.nome %></option><% }) %></optgroup></select>
+        </label>
+        <label id="ap-tipo" data-filtro-parte>Tipo de solicitação
+          <select name="tipo"><option value="">Todos os tipos</option><% opcoes.tipos.forEach(function (c) { %><option value="<%= c.id %>" <%= sel(c.id, filtros.tipo) %>><%= c.nome %></option><% }) %></select>
+        </label>
+        <label id="ap-cat" data-filtro-parte>Categoria
+          <select name="categoria" <%= cats.length ? '' : 'disabled' %>><option value=""><%= cats.length ? 'Todas as categorias' : 'Nenhuma categoria' %></option><% cats.forEach(function (c) { %><option value="<%= c.id %>" <%= sel(c.id, filtros.categoria) %>><%= c.nome %></option><% }) %></select>
+        </label>
+        <label id="ap-sol" data-filtro-parte>Solicitante
+          <select name="solicitante"><option value="">Todos</option><% opcoes.solicitantes.forEach(function (u) { %><option value="<%= u.id %>" <%= sel(u.id, filtros.solicitante) %>><%= u.nome %></option><% }) %></select>
+        </label>
+      </div>
+    </details>
+
+    <details class="cartao apres-dobra">
+      <summary><span class="material-symbols-outlined" aria-hidden="true">slideshow</span><strong>Conteúdo e modelo</strong><span class="material-symbols-outlined seta" aria-hidden="true">expand_more</span></summary>
+      <div id="ap-partes" data-filtro-parte>
+        <% if (marcado) { %>
+          <p class="dica">Os marcadores deste modelo dizem o que entra.</p>
+          <% ['resumo', 'graficos', 'lista', 'fichas'].forEach(function (n) { if (filtros[n]) { %><input type="hidden" name="<%= n %>" value="1"><% } }) %>
+        <% } else { %>
+          <div class="apres-partes" role="group" aria-label="O que entra">
+            <% [['resumo', 'Números'], ['graficos', 'Gráficos'], ['lista', 'Lista das demandas'], ['fichas', 'Um slide por demanda']].forEach(function (c) { %>
+            <label class="check"><input type="checkbox" name="<%= c[0] %>" value="1" <%= filtros[c[0]] ? 'checked' : '' %>><span><%= c[1] %></span></label>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+      <div class="apres-campos">
+        <label>Título da capa <input name="titulo" maxlength="120" value="<%= filtros.titulo %>" placeholder="Automático" autocomplete="off"></label>
+        <label>Separar a lista por
+          <select name="agrupar"><% Object.keys(agrupamentos).forEach(function (k) { %><option value="<%= k %>" <%= sel(k, filtros.agrupar) %>><%= agrupamentos[k] %></option><% }) %></select>
+        </label>
+        <label>Modelo
+          <select name="modelo"><% modelos.forEach(function (m) { %><option value="<%= m.id %>" <%= sel(m.id, filtros.modelo) %>><%= m.nome %><%= m.padrao || m.meu ? '' : ' (de ' + (m.dono_nome || 'outra pessoa') + ')' %></option><% }) %></select>
+        </label>
+        <p class="apres-gerir"><button type="button" class="botao-texto" data-abrir-modelos aria-haspopup="dialog" aria-controls="dlg-modelos"><span class="material-symbols-outlined">upload_file</span>Importar ou ajustar modelos</button></p>
+      </div>
+    </details>
+  </form>
+
+  <section class="cartao apres-previa" id="ap-previa" data-filtro-parte aria-label="Prévia dos slides">
+    <% if (!plano.slides.length) { %>
+      <p class="vazio">Nenhuma demanda com esse filtro.</p>
+    <% } else { %>
+      <p class="apres-conta" role="status"><strong><%= resumo.total %></strong> <%= resumo.total === 1 ? 'demanda' : 'demandas' %> · <strong><%= plano.slides.length %></strong> <%= plano.slides.length === 1 ? 'slide' : 'slides' %></p>
+      <% if (modelo.padrao) { %>
+      <form method="post" action="/apresentacoes/nova">
+        <%- include('partials/csrf') %>
+        <input type="hidden" name="consulta" value="<%= consulta %>">
+        <button class="botao"><span class="material-symbols-outlined">edit</span>Criar e editar</button>
+      </form>
+      <a class="botao secundario" href="/apresentacoes/gerar?<%= consulta %>" data-gerar><span class="material-symbols-outlined">download</span>Baixar PowerPoint</a>
+      <% } else { %>
+      <a class="botao" href="/apresentacoes/gerar?<%= consulta %>" data-gerar><span class="material-symbols-outlined">download</span>Baixar PowerPoint</a>
+      <p class="dica">Só o padrão Mais Internet pode ser editado aqui.</p>
+      <% } %>
+      <% plano.avisos.forEach(function (a) { %><p class="apres-aviso"><span class="material-symbols-outlined" aria-hidden="true">info</span><span><%= a %></span></p><% }) %>
+      <details class="apres-ver" open><summary>Slides<span class="material-symbols-outlined seta" aria-hidden="true">expand_more</span></summary>
+      <ol class="apres-slides" tabindex="0" aria-label="Lista dos slides">
+        <% plano.slides.forEach(function (s, i) { %>
+        <li><span class="apres-n"><%= i + 1 %></span><span class="apres-t"><%= s.ficha !== undefined && s.tipo === 'modelo' ? 'Demanda ' + (i + 1) : s.grupo || s.titulo || 'Slide do modelo' %></span></li>
+        <% }) %>
+      </ol></details>
+    <% } %>
+  </section>
+</div>
+
+<dialog class="dialogo dialogo-largo" id="dlg-modelos" aria-labelledby="dlg-modelos-titulo">
+  <button type="button" class="icone-botao escuro dialogo-fechar" data-fechar title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
+  <div class="dialogo-corpo">
+    <h2 id="dlg-modelos-titulo"><span class="material-symbols-outlined">upload_file</span> Modelos</h2>
+    <form method="post" action="/apresentacoes/modelos" enctype="multipart/form-data" data-form-modelo="importar" class="cartao-interno">
+      <%- include('partials/csrf') %>
+      <h3><span class="material-symbols-outlined">add</span>Importar um modelo</h3>
+      <p class="dica">Qualquer apresentação com o visual da empresa serve. O sistema aproveita a capa, os fundos, as cores e as fontes, e troca os textos de exemplo pelos dados. Depois de importar, dá para escolher aqui quais slides ou layouts usar.</p>
+      <div class="aviso erro" role="alert" data-erro hidden><span class="material-symbols-outlined">error</span><span></span></div>
+      <div class="apres-campos">
+        <label>Arquivo (.pptx ou .potx, até <%= maxMb %> MB) <input type="file" name="arquivo" accept=".pptx,.potx" required></label>
+        <label>Nome <input name="nome" maxlength="100" placeholder="O nome do arquivo" autocomplete="off"></label>
+      </div>
+      <label class="check"><input type="checkbox" name="para_todos" value="1"><span>Disponível para todos<small class="bloco">Quem tem a função Apresentações pode usar e baixar este arquivo. Desmarcado, só você.</small></span></label>
+      <button class="botao"><span class="material-symbols-outlined">upload</span>Importar</button>
+    </form>
+
+    <% const importados = modelos.filter(function (m) { return !m.padrao; }); %>
+    <% if (importados.length) { %>
+    <h3 class="apres-sub">Seus modelos e os compartilhados</h3>
+    <% importados.forEach(function (m) { %>
+    <details class="apres-modelo">
+      <summary><span class="material-symbols-outlined seta" aria-hidden="true">chevron_right</span><strong><%= m.nome %></strong>
+        <span class="selo"><%= m.para_todos ? 'Para todos' : 'Só você' %></span><% if (m.analise.marcados) { %> <span class="selo">Com marcadores</span><% } %>
+        <small><%= m.meu ? 'Importado por você' : 'De ' + (m.dono_nome || 'outra pessoa') %> em <%= fmtData(m.criado_em) %></small></summary>
+      <div class="apres-modelo-corpo">
+        <% if (m.analise.desconhecidas.length) { %><p class="apres-aviso"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>Marcador que não existe e vai aparecer como está: <% m.analise.desconhecidas.forEach(function (x) { %><code>{{<%= x %>}}</code> <% }) %></span></p><% } %>
+        <% if (m.administra) { %>
+        <form method="post" action="/apresentacoes/modelos/<%= m.id %>" data-form-modelo="salvar">
+          <%- include('partials/csrf') %>
+          <div class="aviso erro" role="alert" data-erro hidden><span class="material-symbols-outlined">error</span><span></span></div>
+          <div class="apres-campos">
+            <label class="apres-largo">Nome <input name="nome" maxlength="100" value="<%= m.nome %>" required></label>
+            <% if (!m.analise.marcados) { %>
+            <label>Capa <select name="capa"><% bases(m, m.config.capa) %></select></label>
+            <label>Slides de conteúdo <select name="conteudo"><% bases(m, m.config.conteudo) %></select></label>
+            <label>Encerramento <select name="fim"><option value="">Sem encerramento</option><% bases(m, m.config.fim, true) %></select></label>
+            <label>Espaço livre no pé do slide <select name="rodape"><option value="">Automático</option><% rodapes.forEach(function (r) { %><option value="<%= r %>" <%= sel(r, m.config.rodape) %>><%= r %>% da altura</option><% }) %></select><small class="bloco">Aumente se o conteúdo cobrir o logo ou os selos</small></label>
+            <% } %>
+          </div>
+          <% if (!m.analise.marcados && m.analise.slides.length > 1) { %>
+          <fieldset class="apres-partes">
+            <legend>Slides que entram como estão, depois da capa (missão, valores...)</legend>
+            <% m.analise.slides.slice(1).forEach(function (s) { %><label class="check"><input type="checkbox" name="fixos" value="<%= s.n %>" <%= m.config.fixos.includes(s.n) ? 'checked' : '' %>><span>Slide <%= s.n %><% if (s.titulo) { %><small class="bloco"><%= s.titulo %></small><% } %></span></label><% }) %>
+          </fieldset>
+          <% } %>
+          <label class="check"><input type="checkbox" name="para_todos" value="1" <%= m.para_todos ? 'checked' : '' %>><span>Disponível para todos</span></label>
+          <button class="botao"><span class="material-symbols-outlined">save</span>Salvar</button>
+        </form>
+        <% } %>
+        <div class="apres-modelo-acoes">
+          <a class="botao-texto" href="/apresentacoes/modelos/<%= m.id %>/baixar" download><span class="material-symbols-outlined">download</span>Baixar o arquivo</a>
+          <% if (m.administra) { %>
+          <form method="post" action="/apresentacoes/modelos/<%= m.id %>/excluir" data-form-modelo="excluir" data-confirmar="Excluir o modelo &quot;<%= m.nome %>&quot;?<%= m.para_todos ? ' Ele some para todos.' : '' %>">
+            <%- include('partials/csrf') %>
+            <button class="botao-texto perigo"><span class="material-symbols-outlined">delete</span>Excluir</button>
+          </form>
+          <% } %>
+        </div>
+      </div>
+    </details>
+    <% }) %>
+    <% } %>
+
+    <details class="apres-modelo">
+      <summary><span class="material-symbols-outlined seta" aria-hidden="true">chevron_right</span><strong>Marcadores: escolher onde cada coisa entra</strong><small>Opcional</small></summary>
+      <div class="apres-modelo-corpo">
+        <p class="dica">Escreva os marcadores no seu modelo, no PowerPoint. Com um marcador de conteúdo ou de demanda, os slides do arquivo passam a mandar. <a href="/apresentacoes/exemplo" download>Baixe um exemplo pronto</a> e adapte.</p>
+        <% [['Conteúdo (sozinho numa caixa de texto, do tamanho que deve ocupar)', marcas.blocos, ''], ['Textos', marcas.gerais, ''], ['De cada demanda: numa linha de tabela, a linha se repete; fora de tabela, o slide se repete', marcas.demanda, 'demanda.']].forEach(function (g) { %>
+        <h4><%= g[0] %></h4>
+        <dl class="apres-marcas"><% Object.keys(g[1]).forEach(function (k) { %><div><dt><code>{{<%= g[2] + k %>}}</code></dt><dd><%= g[1][k] %></dd></div><% }) %></dl>
+        <% }) %>
+      </div>
+    </details>
+  </div>
+</dialog>
+<script src="/js/apresentacoes.js"></script>
+<%- include('partials/footer') %>

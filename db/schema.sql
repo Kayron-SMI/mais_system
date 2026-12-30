@@ -721,3 +721,44 @@ INSERT INTO configuracoes (chave, valor) VALUES ('migracao_apresentacoes', 'feit
 -- v1.71.0: Kanban, posição dentro do grupo de cada ordenação automática (mesmo prazo, mesma prioridade, mesmo dia):
 -- { "prazo": { "g": "2026-12-30", "p": 2 }, ... }. Só vale enquanto a demanda estiver no grupo "g". kanban_posicao = Minha ordem
 ALTER TABLE demandas ADD COLUMN IF NOT EXISTS kanban_grupos JSONB;
+
+
+-- v1.72.0: apresentações salvas (editor e link público). slides = itens do editor; dados = a foto dos números e das demandas
+-- no momento em que foram lidos (dados_em); filtros = o filtro usado, para ler de novo. versao evita que duas abas se
+-- sobrescrevam. O link (/apresentacao/<token>) só abre com publico = TRUE.
+CREATE TABLE IF NOT EXISTS apresentacoes (
+  id            SERIAL PRIMARY KEY,
+  usuario_id    INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  titulo        TEXT NOT NULL,
+  slides        JSONB NOT NULL DEFAULT '[]'::jsonb,
+  filtros       JSONB NOT NULL DEFAULT '{}'::jsonb,
+  dados         JSONB NOT NULL,
+  dados_em      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  versao        INTEGER NOT NULL DEFAULT 1,
+  token         TEXT NOT NULL UNIQUE,
+  publico       BOOLEAN NOT NULL DEFAULT FALSE,
+  criado_em     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS apresentacoes_usuario ON apresentacoes (usuario_id, atualizado_em DESC);
+CREATE TABLE IF NOT EXISTS apresentacao_fotos (
+  id              SERIAL PRIMARY KEY,
+  apresentacao_id INTEGER NOT NULL REFERENCES apresentacoes(id) ON DELETE CASCADE,
+  arquivo         TEXT NOT NULL,
+  mime            TEXT NOT NULL,
+  largura         INTEGER NOT NULL,
+  altura          INTEGER NOT NULL,
+  tamanho         INTEGER NOT NULL DEFAULT 0,
+  criado_em       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS apresentacao_fotos_apresentacao ON apresentacao_fotos (apresentacao_id);
+
+-- v1.73.0: pastas de apresentações (de cada pessoa). Excluir a pasta não exclui as apresentações: elas voltam para fora
+CREATE TABLE IF NOT EXISTS apresentacao_pastas (
+  id         SERIAL PRIMARY KEY,
+  usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+  nome       TEXT NOT NULL,
+  criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS apresentacao_pastas_usuario ON apresentacao_pastas (usuario_id);
+ALTER TABLE apresentacoes ADD COLUMN IF NOT EXISTS pasta_id INTEGER REFERENCES apresentacao_pastas(id) ON DELETE SET NULL;

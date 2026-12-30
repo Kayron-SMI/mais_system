@@ -256,18 +256,36 @@ const pontosApres = ['2026-09-01', '2026-10-01', '2026-11-01', '2026-12-01'].map
 const linhasApres = [{ nome: 'Comercial <b> & "x"', no_prazo: 12, atrasadas: 3, sem_prazo: 1, total: 16 }, { nome: 'Sem equipe', no_prazo: 0, atrasadas: 1, sem_prazo: 0, total: 1 }];
 dadosApres.painel = { indicadores: { abertas: 30, entregues: 17, no_prazo: 12, atrasadas: 4, pct_no_prazo: 75, tempo_medio: 2.4 }, serie: apres.montarSerie(pontosApres, { nome: '2026', unidade: 'mes', dataHoje: '2026-12-28' }),
   quebras: ['solicitante', 'pessoa', 'subcategoria'].map((chave) => ({ chave, titulo: 'Por ' + chave, linhas: linhasApres })) };
-const tudoApres = { agrupar: 'situacao', resumo: true, graficos: true, lista: true, fichas: true, proximos: true, passos: 'Reunião </textarea> "x": detalhe' };
+const tudoApres = { agrupar: 'situacao', resumo: true, graficos: true, lista: true, fichas: true };
 const padraoApres = apres.modeloDoSistema();
 const analiseEx = apres.analisar(apres.modeloExemplo());
 const importadoApres = { id: 4, nome: 'Empresa <b>"x"', meu: true, administra: true, para_todos: true, criado_em: new Date(), analise: { ...analiseEx, marcados: false, desconhecidas: ['errado'] }, config: apres.lerConfig({ ...analiseEx, marcados: false }) };
-casos.apresentacoes = { titulo: 'Apresentações', modelo: padraoApres, modelos: [importadoApres, { ...importadoApres, id: 5, meu: false, administra: false, dono_nome: 'Bruna', analise: analiseEx }, padraoApres], plano: apres.planejar(padraoApres.analise, {}, dadosApres, tudoApres), resumo: dadosApres.resumo,
+casos['apresentacao-nova'] = { titulo: 'Nova apresentação', nome: 'Reunião "x" <b>', pasta: 3, modelo: padraoApres, modelos: [importadoApres, { ...importadoApres, id: 5, meu: false, administra: false, dono_nome: 'Bruna', analise: analiseEx }, padraoApres], plano: apres.planejar(padraoApres.analise, {}, dadosApres, tudoApres), resumo: dadosApres.resumo,
   filtros: { periodo: 'datas', de: '2026-12-01', ate: '', base: 'abertura', equipe: null, responsavel: '', status: 'todas', tipo: '1', categoria: '', solicitante: '', modelo: 0, titulo: '"><b>', ...tudoApres },
   equipes: [{ id: 1, nome: 'Sistemas (T.I)' }, { id: 2, nome: 'Marketing' }], todas: true, atendentes: equipe, tipos, opcoes: { tipos: [{ id: 1, nome: 'Voalle' }], categorias: [], solicitantes: [{ id: 2, nome: 'Bruna' }] },
   periodos: { meses: [{ valor: 'mes:2026-12', nome: 'dezembro de 2026' }], anos: [{ valor: 'ano:2026', nome: '2026' }] }, statusLista: { todas: 'Todas' }, basesPeriodo: { abertura: 'Abertas no período' }, agrupamentos: apres.AGRUPAR, rodapes: apres.RODAPES, maxMb: apres.MAX_MB,
-  marcas: { gerais: apres.MARCAS_GERAIS, blocos: apres.MARCAS_BLOCO, demanda: apres.MARCAS_DEMANDA }, consulta: 'f=1' };
-casos['apresentacoes-marcadores'] = { ...casos.apresentacoes, view: 'apresentacoes', modelo: { ...importadoApres, analise: analiseEx }, plano: apres.planejar(analiseEx, {}, dadosApres, tudoApres) };
-casos['apresentacoes-importado'] = { ...casos.apresentacoes, view: 'apresentacoes', modelo: importadoApres, plano: apres.planejar(importadoApres.analise, importadoApres.config, dadosApres, tudoApres) };
-casos['apresentacoes-vazio'] = { ...casos.apresentacoes, view: 'apresentacoes', modelos: [padraoApres], plano: { slides: [], avisos: [] }, equipes: [] };
+  marcas: { gerais: apres.MARCAS_GERAIS, blocos: apres.MARCAS_BLOCO, demanda: apres.MARCAS_DEMANDA }, consulta: 'f=1&titulo="><b>' };
+const salvasEx = [{ id: 1, titulo: 'Reunião "x" <b>', publico: true, link: 'http://localhost/apresentacao/abc', periodo: 'dezembro de 2026', capa: '<div></div>', pasta_id: null }, { id: 2, titulo: 'Outra', publico: false, link: 'x', periodo: '2026', capa: '', pasta_id: 1 }];
+casos.apresentacoes = { titulo: 'Apresentações', pasta: null, pastas: [{ id: 1, nome: 'Diretoria <b>', n: 1 }], total: 2, salvas: salvasEx };
+casos['apresentacoes-pasta'] = { ...casos.apresentacoes, view: 'apresentacoes', pasta: { id: 1, nome: 'Diretoria <b>', n: 1 }, salvas: [salvasEx[1]] };
+casos['apresentacoes-vazia'] = { ...casos.apresentacoes, view: 'apresentacoes', pastas: [], total: 0, salvas: [] };
+casos['apresentacao-nova-marcadores'] = { ...casos['apresentacao-nova'], view: 'apresentacao-nova', modelo: { ...importadoApres, analise: analiseEx }, plano: apres.planejar(analiseEx, {}, dadosApres, tudoApres) };
+casos['apresentacao-nova-importado'] = { ...casos['apresentacao-nova'], view: 'apresentacao-nova', modelo: importadoApres, plano: apres.planejar(importadoApres.analise, importadoApres.config, dadosApres, tudoApres) };
+casos['apresentacao-nova-vazio'] = { ...casos['apresentacao-nova'], view: 'apresentacao-nova', modelos: [padraoApres], plano: { slides: [], avisos: [] }, equipes: [] };
+// Editor, visualizador e link público: o padrão mais um slide de cada modelo da galeria, com fotos deitadas e em pé
+const salvasApres = require('../src/services/apresentacoes-salvas');
+const itensApres = require('../src/services/apresentacao-itens');
+const mais = require('../src/services/apresentacao-mais');
+const pngEx = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const fotosEx = new Map([1, 2].map((id) => [id, { id, mime: 'image/png', largura: id * 800, altura: 1200, buffer: pngEx, url: `/apresentacoes/1/foto/${id}` }]));
+const daGaleria = itensApres.modelos(dadosApres).flatMap((g) => g.modelos).map(({ item }, i) => (item.blocos ? { ...item, blocos: item.blocos.map((b, k) => (b.tipo === 'foto' ? { ...b, foto: 1 + ((i + k) % 2), modo: k % 2 ? 'inteira' : 'preencher', legenda: k ? 'Legenda <b>' : '' } : b)) } : item));
+const dCongelado = { ...JSON.parse(JSON.stringify(salvasApres.congelar({ ...dadosApres, pendentes: dadosApres }))), titulo: 'Entregas </script> "x"' }; // como volta do banco
+const salvaEx = { id: 1, titulo: dCongelado.titulo, versao: 1, publico: true, token: 'abc', dados_em: new Date(), filtros: { periodo: 'ano:2020', de: '', ate: '', base: 'abertura' }, d: dCongelado, fotos: fotosEx,
+  itens: itensApres.normalizarLista([...mais.roteiro(dadosApres, tudoApres).itens, ...daGaleria, { tipo: 'blocos', layout: 'um', blocos: [{ tipo: 'foto' }] }]) };
+casos['apresentacao-editor'] = { titulo: salvaEx.titulo, telaCheia: true, a: salvaEx, periodos: casos['apresentacao-nova'].periodos, filtros: salvaEx.filtros, basesPeriodo: { abertura: 'Abertas no período' },
+  dados: { id: 1, titulo: salvaEx.titulo, versao: 1, slides: salvaEx.itens, desenhos: salvasApres.paraEditor(salvaEx), publico: true, link: 'http://localhost/apresentacao/abc', ...salvasApres.opcoesEditor(salvaEx) } };
+casos['apresentacao-ver'] = { titulo: salvaEx.titulo, slides: salvasApres.paraApresentar(salvaEx), voltar: null };
+casos['apresentacao-ver-indisponivel'] = { view: 'apresentacao-ver', titulo: 'x', slides: [], voltar: null, indisponivel: true };
 
 (async () => {
   let falhas = 0;
@@ -292,6 +310,42 @@ casos['apresentacoes-vazio'] = { ...casos.apresentacoes, view: 'apresentacoes', 
       falhas += 1;
       console.error(`FALHA .pptx ${nome}: ${err.message}`);
     }
+  }
+  try {
+    const plano = { slides: mais.visiveis(mais.expandir(salvaEx.d, salvaEx.itens, (id) => fotosEx.get(id) || null)) };
+    const gerado = mais.gerar(apres.modeloPadrao(), salvaEx.d, plano, fotosEx);
+    conferirArea(gerado);
+    const n = apres.analisar(gerado).slides.length;
+    const web = casos['apresentacao-ver'].slides;
+    if (n !== plano.slides.length || web.length !== n) throw new Error(`${n} slides no arquivo, ${plano.slides.length} no plano e ${web.length} na tela`);
+    if (web.some((s) => /data-bloco|data-ed|data-fantasma|s-vazio|<b>|<\/script/.test(s.html))) throw new Error('o link público mostra espaço vazio do editor ou texto sem escapar');
+    if (mais.roteiro(dadosApres, tudoApres).itens.some((i) => i.tipo === 'proximos')) throw new Error('Próximos passos voltou para o padrão');
+    console.log('ok   apresentação editada (.pptx e tela)');
+  } catch (err) {
+    falhas += 1;
+    console.error(`FALHA apresentação editada: ${err.message}`);
+  }
+  // Texto dos dados mudado clicando nele: sai na tela e no .pptx; se o dado mudar, a troca não vale mais
+  try {
+    const itens = structuredClone(salvaEx.itens);
+    const desenhos = salvasApres.paraEditor(salvaEx);
+    let feitas = 0;
+    itens.forEach((it) => {
+      const marca = [...String(desenhos[it.id]?.paginas?.[0] || '').matchAll(/ data-ed="([^"]*)"/g)].map((m) => JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))).find((e) => e.k === 'dado');
+      if (!marca || it.oculto) return;
+      it.trocas = [{ pg: 0, onde: marca.onde, n: marca.n, de: marca.de, para: 'Zq7' }, { pg: 0, onde: marca.onde, n: marca.n, de: `${marca.de} antigo`, para: 'Velho9' }];
+      feitas += 1;
+    });
+    const trocada = { ...salvaEx, itens };
+    const web = salvasApres.paraApresentar(trocada).map((x) => x.html).join('');
+    const x = new pptx.Pptx(mais.gerar(apres.modeloPadrao(), salvaEx.d, { slides: mais.visiveis(mais.expandir(salvaEx.d, itens, (id) => fotosEx.get(id) || null)) }, fotosEx));
+    const noArquivo = x.slides.map((p) => x.xml(p).documentElement.textContent).join('');
+    if (!feitas || web.split('Zq7').length - 1 < feitas || !noArquivo.includes('Zq7')) throw new Error(`${feitas} trocas feitas, ${web.split('Zq7').length - 1} na tela`);
+    if (/Velho9/.test(web + noArquivo) || /data-ed/.test(web)) throw new Error('uma troca antiga continuou valendo ou as marcas do editor saíram na apresentação');
+    console.log(`ok   textos trocados no slide (${feitas})`);
+  } catch (err) {
+    falhas += 1;
+    console.error(`FALHA textos trocados no slide: ${err.message}`);
   }
   for (const [view, dados] of Object.entries(casos)) {
     try {

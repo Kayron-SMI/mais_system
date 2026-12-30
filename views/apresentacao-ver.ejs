@@ -1,0 +1,43 @@
+<%
+  // Apresentação em tela cheia: link público (/apresentacao/<token>) e botão Apresentar do editor. Página própria, sem o
+  // menu do sistema. slides = [{ titulo, html }], já desenhados pelo servidor.
+%><!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title><%= titulo %> · Mais Internet</title>
+  <link rel="icon" type="image/png" href="/img/icone.png">
+  <meta name="theme-color" content="#0b1226">
+  <link rel="stylesheet" href="/vendor/material-symbols/outlined.css">
+  <link rel="stylesheet" href="/css/slides.css">
+</head>
+<body class="ver">
+<% if (!slides.length) { %>
+  <main class="ver-vazio">
+    <span class="material-symbols-outlined" aria-hidden="true"><%= locals.indisponivel ? 'link_off' : 'visibility_off' %></span>
+    <h1><%= locals.indisponivel ? 'Esta apresentação não está disponível' : 'Nenhum slide para mostrar' %></h1>
+    <p><%= locals.indisponivel ? 'O link foi desligado ou trocado. Peça um novo a quem enviou.' : 'Todos os slides estão ocultos ou sem dados.' %></p>
+    <% if (voltar) { %><a class="ver-link" href="<%= voltar %>">Voltar ao editor</a><% } %>
+  </main>
+<% } else { %>
+  <h1 class="ver-so-leitor"><%= titulo %></h1>
+  <main class="ver-palco" id="ver-palco" tabindex="-1">
+    <% slides.forEach(function (s, i) { %>
+    <section class="slide anima" aria-roledescription="slide" aria-label="<%= i + 1 %> de <%= slides.length %>: <%= s.titulo %>" <%= i ? 'hidden' : '' %>><%- s.html %></section>
+    <% }) %>
+  </main>
+  <nav class="ver-barra" id="ver-barra" aria-label="Controles da apresentação">
+    <% if (voltar) { %><a class="ver-botao" href="<%= voltar %>" title="Voltar ao editor" aria-label="Voltar ao editor"><span class="material-symbols-outlined">edit</span></a><% } %>
+    <button type="button" class="ver-botao" data-ir="-1" title="Anterior (←)" aria-label="Slide anterior"><span class="material-symbols-outlined">chevron_left</span></button>
+    <span class="ver-conta" id="ver-conta" aria-live="polite">1 / <%= slides.length %></span>
+    <button type="button" class="ver-botao" data-ir="1" title="Próximo (→)" aria-label="Próximo slide"><span class="material-symbols-outlined">chevron_right</span></button>
+    <button type="button" class="ver-botao" id="ver-cheia" title="Tela cheia (F)" aria-label="Tela cheia"><span class="material-symbols-outlined">fullscreen</span></button>
+  </nav>
+  <div class="ver-andamento" aria-hidden="true"><i id="ver-andamento"></i></div>
+  <script src="/js/apresentacao-ver.js"></script>
+<% } %>
+</body>
+</html>

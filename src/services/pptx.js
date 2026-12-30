@@ -278,6 +278,22 @@ class Pptx {
     return this.desenhar(slide, `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="__ID__" name="${esc(titulo)}" descr="${esc(descr)}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>${xfrm(r, 'p')}<a:graphic><a:graphicData uri="${NS.c}"><c:chart r:id="${id}"/></a:graphicData></a:graphic></p:graphicFrame>`)[0];
   }
 
+  // Foto com cantos arredondados. foto: { buffer, mime, largura, altura }; modo 'preencher' corta o que sobra (foco:
+  // 'inicio', 'centro' ou 'fim'); 'inteira' = a caixa já tem a proporção da foto
+  foto(slide, r, foto, { modo = 'preencher', foco = 'centro', raio = 0, descr = 'Foto' } = {}) {
+    this.fotos = this.fotos || new Map();
+    if (!this.fotos.has(foto)) { // a mesma foto em dois slides entra uma vez só no arquivo
+      const parte = `ppt/media/foto${1001 + this.seq++}.${foto.mime === 'image/png' ? 'png' : 'jpg'}`;
+      this.gravar(parte, new Uint8Array(foto.buffer), foto.mime);
+      this.fotos.set(foto, parte);
+    }
+    const id = this.novoRel(slide, 'image', this.fotos.get(foto));
+    const { dx, dy } = modo === 'preencher' ? corte(r, foto) : { dx: 0, dy: 0 };
+    const antes = { inicio: 0, centro: 0.5, fim: 1 }[foco];
+    const mil = (n) => N(n * 100000);
+    return this.desenhar(slide, `<p:pic><p:nvPicPr><p:cNvPr id="__ID__" name="Foto" descr="${esc(descr)}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${id}"/><a:srcRect l="${mil(dx * antes)}" t="${mil(dy * antes)}" r="${mil(dx * (1 - antes))}" b="${mil(dy * (1 - antes))}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrm(r)}<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${N(Math.min(50000, (raio / Math.min(r.w, r.h)) * 100000))}"/></a:avLst></a:prstGeom></p:spPr></p:pic>`)[0];
+  }
+
   // Fecha a apresentação: só os slides gerados, sem sobras do modelo (slides de exemplo, anotações, comentários)
   salvar({ titulo, autor }) {
     const d = this.xml(this.pres);
@@ -341,6 +357,13 @@ class Pptx {
     }
     return Buffer.from(zipSync(saida));
   }
+}
+
+// Parte da foto (0 a 1) que sobra na largura e na altura quando ela preenche a caixa
+function corte(r, { largura, altura }) {
+  const caixa = r.w / r.h;
+  const foto = largura / altura;
+  return foto > caixa ? { dx: 1 - caixa / foto, dy: 0 } : { dx: 0, dy: 1 - foto / caixa };
 }
 
 // ---------- Leitura das formas ----------
@@ -469,11 +492,11 @@ const cheio = (cor, alfa) => { const [nome, brilho] = cor.split(':'); return `<a
 const grupo = (r, nome, xml) => `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="__ID__" name="${esc(nome)}"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr>${xfrm(r).replace('</a:xfrm>', `<a:chOff x="${N(r.x)}" y="${N(r.y)}"/><a:chExt cx="${N(r.w)}" cy="${N(r.h)}"/></a:xfrm>`)}</p:grpSpPr>${xml}</p:grpSp>`;
 // Caixa de texto. pars: [{ runs: [{ t, pt, b, cor, suave }], depois }]; painel = fundo do tema com borda fina.
 // Com fundo (cor do tema), alfa (%), borda { cor, w } e raio (EMU), vira cartão, etiqueta ou faixa
-function caixa(r, pars, { painel = false, margem = 0, ancora = 't', alinhar = 'l', nome = 'Texto', fundo = null, alfa = 0, borda = null, raio = 0 } = {}) {
+function caixa(r, pars, { painel = false, margem = 0, margemY = margem, ancora = 't', alinhar = 'l', nome = 'Texto', fundo = null, alfa = 0, borda = null, raio = 0 } = {}) {
   return `<p:sp><p:nvSpPr><p:cNvPr id="__ID__" name="${esc(nome)}"/><p:cNvSpPr${painel || fundo ? '' : ' txBox="1"'}/><p:nvPr/></p:nvSpPr><p:spPr>${xfrm(r)}`
     + (fundo ? `<a:prstGeom prst="${raio ? 'roundRect' : 'rect'}"><a:avLst>${raio ? `<a:gd name="adj" fmla="val ${N(Math.min(50000, (raio / Math.min(r.w, r.h)) * 100000))}"/>` : ''}</a:avLst></a:prstGeom>${cheio(fundo, alfa)}<a:ln${borda ? ` w="${N(borda.w)}">${cheio(borda.cor)}` : '><a:noFill/>'}</a:ln>`
       : painel ? `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${N(Math.min(16000, (76200 / Math.min(r.w, r.h)) * 100000))}"/></a:avLst></a:prstGeom><a:solidFill><a:schemeClr val="bg1"/></a:solidFill><a:ln w="9525">${LINHA}</a:ln>` : '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/>')
-    + `</p:spPr><p:txBody><a:bodyPr wrap="square" lIns="${N(margem)}" tIns="${N(margem)}" rIns="${N(margem)}" bIns="${N(margem)}" anchor="${ancora}"><a:noAutofit/></a:bodyPr><a:lstStyle/>`
+    + `</p:spPr><p:txBody><a:bodyPr wrap="square" lIns="${N(margem)}" tIns="${N(margemY)}" rIns="${N(margem)}" bIns="${N(margemY)}" anchor="${ancora}"><a:noAutofit/></a:bodyPr><a:lstStyle/>`
     + (pars.length ? pars : [{ runs: [] }]).map((q) => `<a:p><a:pPr marL="0" indent="0" algn="${alinhar}"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="${N((q.depois || 0) * 100)}"/></a:spcAft><a:buNone/></a:pPr>${runs(q.runs)}</a:p>`).join('')
     + '</p:txBody></p:sp>';
 }
@@ -498,8 +521,9 @@ function tabela(r, { colunas, linhas, alturas, cabecalho, pt, cores, margem, pap
 
 // Gráfico com mais de uma série: series = [{ nome, cor, alfa, letra }] e itens = [{ nome, valores: [um por série] }].
 // 'linhas' (uma por série) e 'colunas' (empilhadas) têm eixo com grade e a tabela dos números embaixo, com a legenda nela;
+// (compacto = sem a tabela, com a legenda embaixo, para espaços pequenos; raso = metade das linhas da grade);
 // 'barras' (deitadas, empilhadas) têm o número dentro de cada pedaço em que ele cabe e a legenda embaixo
-function xmlGraficoSeries({ tipo, titulo, series, itens, pt, letra: tinta = 'tx1', fundo = 'bg1', redondo = false }) {
+function xmlGraficoSeries({ tipo, titulo, series, itens, pt, letra: tinta = 'tx1', fundo = 'bg1', redondo = false, compacto = false, raso = false }) {
   const tinto = LINHA.replace('tx1', tinta);
   const letra = (tam, b, cor = tinta) => `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${N(tam * 100)}" b="${b ? 1 : 0}"><a:solidFill>${/^[0-9A-F]{6}$/i.test(cor) ? `<a:srgbClr val="${cor}"/>` : `<a:schemeClr val="${cor}"/>`}</a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="pt-BR"/></a:p></c:txPr>`;
   const n = itens.length;
@@ -525,12 +549,12 @@ function xmlGraficoSeries({ tipo, titulo, series, itens, pt, letra: tinta = 'tx1
   const area = (emLinha ? `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${ser}<c:marker val="1"/>${eixos}</c:lineChart>`
     : `<c:barChart><c:barDir val="${deitado ? 'bar' : 'col'}"/><c:grouping val="stacked"/><c:varyColors val="0"/>${ser}<c:gapWidth val="${n > 5 ? 50 : 90}"/><c:overlap val="100"/>${eixos}</c:barChart>`)
     + `<c:catAx><c:axId val="111111111"/><c:scaling><c:orientation val="${deitado ? 'maxMin' : 'minMax'}"/></c:scaling><c:delete val="0"/><c:axPos val="${deitado ? 'l' : 'b'}"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln w="9525">${tinto}</a:ln></c:spPr>${letra(pt)}<c:crossAx val="222222222"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>`
-    + `<c:valAx><c:axId val="222222222"/><c:scaling><c:orientation val="minMax"/><c:max val="${deitado ? maior || 1 : eixo.topo}"/><c:min val="0"/></c:scaling><c:delete val="${deitado ? 1 : 0}"/><c:axPos val="${deitado ? 't' : 'l'}"/>${deitado ? '' : `<c:majorGridlines><c:spPr><a:ln w="6350">${tinto}</a:ln></c:spPr></c:majorGridlines>`}<c:numFmt formatCode="0" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr>${letra(pt)}<c:crossAx val="111111111"/><c:crosses val="autoZero"/><c:crossBetween val="between"/>${deitado ? '' : `<c:majorUnit val="${eixo.passo}"/>`}</c:valAx>`
-    + (deitado ? '' : `<c:dTable><c:showHorzBorder val="1"/><c:showVertBorder val="0"/><c:showOutline val="0"/><c:showKeys val="1"/><c:spPr><a:noFill/><a:ln w="6350">${tinto}</a:ln></c:spPr>${letra(pt)}</c:dTable>`);
+    + `<c:valAx><c:axId val="222222222"/><c:scaling><c:orientation val="minMax"/><c:max val="${deitado ? maior || 1 : eixo.topo}"/><c:min val="0"/></c:scaling><c:delete val="${deitado ? 1 : 0}"/><c:axPos val="${deitado ? 't' : 'l'}"/>${deitado ? '' : `<c:majorGridlines><c:spPr><a:ln w="6350">${tinto}</a:ln></c:spPr></c:majorGridlines>`}<c:numFmt formatCode="0" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr>${letra(pt)}<c:crossAx val="111111111"/><c:crosses val="autoZero"/><c:crossBetween val="between"/>${deitado ? '' : `<c:majorUnit val="${eixo.passo * (raso ? 2 : 1)}"/>`}</c:valAx>`
+    + (deitado || compacto ? '' : `<c:dTable><c:showHorzBorder val="1"/><c:showVertBorder val="0"/><c:showOutline val="0"/><c:showKeys val="1"/><c:spPr><a:noFill/><a:ln w="6350">${tinto}</a:ln></c:spPr>${letra(pt)}</c:dTable>`);
   const run = `sz="${N(pt * 116)}" b="1"`;
   return `${CAB}<c:chartSpace xmlns:c="${NS.c}" xmlns:a="${NS.a}" xmlns:r="${NS.r}"><c:date1904 val="0"/><c:roundedCorners val="${redondo ? 1 : 0}"/><c:chart>`
     + `<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr ${run}/></a:pPr><a:r><a:rPr lang="pt-BR" ${run}>${cheio(tinta)}</a:rPr><a:t>${esc(titulo)}</a:t></a:r></a:p></c:rich></c:tx><c:layout><c:manualLayout><c:xMode val="edge"/><c:yMode val="edge"/><c:x val="0.02"/><c:y val="0.03"/></c:manualLayout></c:layout><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>`
-    + `<c:plotArea><c:layout/>${area}<c:spPr><a:noFill/></c:spPr></c:plotArea>${deitado ? `<c:legend><c:legendPos val="b"/><c:overlay val="0"/>${letra(pt)}</c:legend>` : ''}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>`
+    + `<c:plotArea><c:layout/>${area}<c:spPr><a:noFill/></c:spPr></c:plotArea>${deitado || compacto ? `<c:legend><c:legendPos val="b"/><c:overlay val="0"/>${letra(pt)}</c:legend>` : ''}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>`
     + `<c:spPr>${fundo ? `${cheio(fundo)}<a:ln w="9525">${tinto}</a:ln>` : '<a:noFill/><a:ln><a:noFill/></a:ln>'}</c:spPr>${letra(pt)}<c:externalData r:id="rId1"><c:autoUpdate val="0"/></c:externalData></c:chartSpace>`;
 }
 

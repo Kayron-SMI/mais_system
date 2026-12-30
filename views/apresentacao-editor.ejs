@@ -1,0 +1,113 @@
+<%- include('partials/header') %>
+<link rel="stylesheet" href="/css/slides.css">
+<%
+  // Editor da apresentação: slides em pastas à esquerda (recolhíveis) e o slide grande. Os textos são editados clicando
+  // neles; a barra em cima do slide muda conforme o que está escolhido. Tudo é montado e salvo por
+  // public/js/apresentacao-editor.js; o desenho dos slides vem pronto do servidor (o mesmo do link público e do .pptx).
+  const sel = function (a, b) { return String(a) === String(b) ? 'selected' : ''; };
+%>
+<script>document.documentElement.classList.add('menu-recolhido');</script>
+<div class="edap-barra" id="edap" data-csrf="<%= csrfToken %>">
+  <a class="icone-botao escuro" href="/apresentacoes<%= a.pasta_id ? '?pasta=' + a.pasta_id : '' %>" title="Voltar" aria-label="Voltar para Apresentações"><span class="material-symbols-outlined">arrow_back</span></a>
+  <input class="edap-titulo" id="edap-titulo" maxlength="120" value="<%= a.titulo %>" title="Nome da apresentação" aria-label="Nome da apresentação" autocomplete="off">
+  <p class="editor-status" id="edap-status" role="status"><span class="material-symbols-outlined" aria-hidden="true">cloud_done</span><span>Salvo</span></p>
+  <div class="edap-acoes">
+    <button type="button" class="icone-botao escuro" id="edap-desfazer" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled><span class="material-symbols-outlined">undo</span></button>
+    <button type="button" class="icone-botao escuro" data-abrir="dlg-dados" aria-haspopup="dialog" title="Período dos dados" aria-label="Período dos dados"><span class="material-symbols-outlined">calendar_month</span></button>
+    <a class="icone-botao escuro" href="/apresentacoes/<%= a.id %>/baixar" data-gerar data-antes title="Baixar em PowerPoint" aria-label="Baixar em PowerPoint"><span class="material-symbols-outlined">download</span></a>
+    <button type="button" class="icone-botao escuro" data-abrir="dlg-link" aria-haspopup="dialog" title="Link público" aria-label="Link público"><span class="material-symbols-outlined">share</span></button>
+    <a class="botao" href="/apresentacoes/<%= a.id %>/apresentar" target="_blank" rel="noopener" id="edap-apresentar"><span class="material-symbols-outlined">play_arrow</span>Apresentar</a>
+  </div>
+</div>
+
+<div class="edap tela-corpo" id="edap-corpo">
+  <aside class="edap-tiras" aria-label="Slides">
+    <div class="edap-novo">
+      <button type="button" class="botao" id="edap-adicionar" aria-haspopup="dialog" title="Adicionar slide" aria-label="Adicionar slide"><span class="material-symbols-outlined">add</span><span class="edap-rot">Slide</span></button>
+      <button type="button" class="icone-botao escuro" id="edap-fotos" title="Adicionar fotos" aria-label="Adicionar fotos"><span class="material-symbols-outlined">add_photo_alternate</span></button>
+      <button type="button" class="icone-botao escuro" id="edap-recolher" aria-controls="edap-lista"><span class="material-symbols-outlined">left_panel_close</span></button>
+    </div>
+    <ol id="edap-lista"></ol>
+  </aside>
+
+  <section class="edap-palco" aria-label="Slide">
+    <div class="edap-ferramentas" id="edap-ferramentas" role="toolbar" aria-label="Ferramentas do slide">
+      <div class="edap-contexto" id="edap-contexto"></div>
+      <div class="edap-do-slide">
+        <button type="button" class="icone-botao escuro edap-toque" data-acao="subir" title="Mover para antes (Alt+↑)" aria-label="Mover para antes"><span class="material-symbols-outlined">arrow_upward</span></button>
+        <button type="button" class="icone-botao escuro edap-toque" data-acao="descer" title="Mover para depois (Alt+↓)" aria-label="Mover para depois"><span class="material-symbols-outlined">arrow_downward</span></button>
+        <button type="button" class="icone-botao escuro" data-acao="duplicar" title="Duplicar slide" aria-label="Duplicar slide"><span class="material-symbols-outlined">content_copy</span></button>
+        <button type="button" class="icone-botao escuro" data-acao="ocultar" title="Ocultar slide" aria-label="Ocultar slide"><span class="material-symbols-outlined">visibility</span></button>
+        <button type="button" class="icone-botao escuro" data-acao="excluir" title="Excluir slide" aria-label="Excluir slide"><span class="material-symbols-outlined">delete</span></button>
+      </div>
+    </div>
+    <div class="edap-area"><div class="slide" id="edap-slide"></div></div>
+    <div class="edap-pe">
+      <p class="edap-aviso" id="edap-aviso" hidden></p>
+      <div class="edap-paginas" id="edap-paginas" hidden>
+        <button type="button" class="icone-botao escuro" data-pagina="-1" title="Página anterior" aria-label="Página anterior"><span class="material-symbols-outlined">chevron_left</span></button>
+        <span id="edap-pagina" aria-live="polite"></span>
+        <button type="button" class="icone-botao escuro" data-pagina="1" title="Próxima página" aria-label="Próxima página"><span class="material-symbols-outlined">chevron_right</span></button>
+      </div>
+    </div>
+  </section>
+</div>
+<input type="file" id="edap-arquivo" accept="image/*" multiple hidden>
+
+<dialog class="dialogo dialogo-largo edap-galeria" id="dlg-galeria" aria-labelledby="dlg-galeria-titulo">
+  <button type="button" class="icone-botao escuro dialogo-fechar" data-fechar title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
+  <div class="dialogo-corpo">
+    <h2 id="dlg-galeria-titulo"><span class="material-symbols-outlined">add_box</span> Adicionar slide</h2>
+    <div class="edap-abas" id="edap-abas" role="group" aria-label="Tipo de modelo"></div>
+    <div id="edap-modelos" aria-live="polite"></div>
+  </div>
+</dialog>
+
+<dialog class="dialogo" id="dlg-dados" aria-labelledby="dlg-dados-titulo">
+  <button type="button" class="icone-botao escuro dialogo-fechar" data-fechar title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
+  <form class="dialogo-corpo" id="form-dados">
+    <h2 id="dlg-dados-titulo"><span class="material-symbols-outlined">database</span> Dados da apresentação</h2>
+    <p class="dica">Lidos em <strong><%= fmtDataHora(a.dados_em) %></strong>. Atualizar mantém os slides, textos e fotos.</p>
+    <div class="aviso erro" role="alert" data-erro hidden><span class="material-symbols-outlined">error</span><span></span></div>
+    <label>Período
+      <select name="periodo">
+        <optgroup label="Mês"><% periodos.meses.forEach(function (p) { %><option value="<%= p.valor %>" <%= sel(p.valor, filtros.periodo) %>><%= p.nome %></option><% }) %></optgroup>
+        <optgroup label="Ano"><% periodos.anos.forEach(function (p) { %><option value="<%= p.valor %>" <%= sel(p.valor, filtros.periodo) %>><%= p.nome %></option><% }) %></optgroup>
+        <optgroup label="Outros"><option value="todo" <%= sel('todo', filtros.periodo) %>>Todo o período</option><option value="datas" <%= sel('datas', filtros.periodo) %>>Escolher as datas</option></optgroup>
+        <% if (!/^(todo|datas)$/.test(filtros.periodo) && !periodos.meses.concat(periodos.anos).some(function (p) { return p.valor === filtros.periodo; })) { %><option value="<%= filtros.periodo %>" selected><%= a.d.periodo %></option><% } %>
+      </select>
+    </label>
+    <div class="apres-datas" data-datas <%= filtros.periodo === 'datas' ? '' : 'hidden' %>>
+      <label>De <input type="date" name="de" value="<%= filtros.de %>"></label>
+      <label>Até <input type="date" name="ate" value="<%= filtros.ate %>"></label>
+    </div>
+    <label>Contar as demandas
+      <select name="base"><% Object.keys(basesPeriodo).forEach(function (k) { %><option value="<%= k %>" <%= sel(k, filtros.base) %>><%= basesPeriodo[k] %></option><% }) %></select>
+    </label>
+    <button class="botao"><span class="material-symbols-outlined">sync</span>Atualizar dados</button>
+  </form>
+</dialog>
+
+<dialog class="dialogo" id="dlg-link" aria-labelledby="dlg-link-titulo">
+  <button type="button" class="icone-botao escuro dialogo-fechar" data-fechar title="Fechar" aria-label="Fechar"><span class="material-symbols-outlined">close</span></button>
+  <div class="dialogo-corpo">
+    <h2 id="dlg-link-titulo"><span class="material-symbols-outlined">link</span> Link público</h2>
+    <label class="check"><input type="checkbox" id="edap-publico" <%= a.publico ? 'checked' : '' %>><span>Qualquer pessoa com o link pode ver</span></label>
+    <div id="edap-link" <%= a.publico ? '' : 'hidden' %>>
+      <label>Endereço <input id="edap-url" readonly value="<%= dados.link %>"></label>
+      <div class="dialogo-acoes">
+        <button type="button" class="botao" id="edap-copiar" data-copiar="<%= dados.link %>"><span class="material-symbols-outlined">content_copy</span>Copiar link</button>
+        <a class="botao secundario" id="edap-abrir" href="<%= dados.link %>" target="_blank" rel="noopener"><span class="material-symbols-outlined">open_in_new</span>Abrir</a>
+        <button type="button" class="botao-texto" id="edap-novo-link"><span class="material-symbols-outlined">autorenew</span>Trocar o endereço</button>
+      </div>
+      <p class="apres-aviso"><span class="material-symbols-outlined" aria-hidden="true">info</span><span>Os nomes e as demandas dos slides ficam visíveis para quem abrir.</span></p>
+    </div>
+  </div>
+</dialog>
+
+<script type="application/json" id="edap-dados"><%- JSON.stringify(dados).replace(/</g, '\\u003c') %></script>
+<script src="/js/seletor.js"></script>
+<script src="/js/formularios.js"></script>
+<script src="/js/apresentacoes.js"></script>
+<script src="/js/apresentacao-editor.js"></script>
+<%- include('partials/footer') %>

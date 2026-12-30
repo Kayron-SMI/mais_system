@@ -555,9 +555,9 @@ function montarEvolucao(pesquisas, { ver = 'geral', a = null, b = null } = {}) {
   };
 }
 
-function linkPublico(req, token) {
+function linkPublico(req, token, pasta = 'f') {
   const base = (process.env.APP_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
-  return `${base}/f/${token}`;
+  return `${base}/${pasta}/${token}`;
 }
 
 module.exports = {
